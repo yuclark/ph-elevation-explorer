@@ -86,96 +86,85 @@ function gaussianPass5(
 }
 
 /**
- * Remove isolated 1-3px SRTM radar/building/tower spikes and pits before smoothing.
- * Real mountains and ridges rise continuously across a 3px (~115m) neighborhood,
- * whereas urban radar glitches shoot sharply above flat surrounding terrain.
+ * Fast insertion sort for small fixed-length Float32Array buffers (n <= 16).
  */
-function despikeElevations(raw: Float32Array, w: number, h: number): Float32Array {
-  const n = w * h;
-  const pass1 = new Float32Array(raw);
+function sortSmall(arr: Float32Array, len: number): void {
+  for (let i = 1; i < len; i++) {
+    const key = arr[i];
+    let j = i - 1;
+    while (j >= 0 && arr[j] > key) {
+      arr[j + 1] = arr[j];
+      j--;
+    }
+    arr[j + 1] = key;
+  }
+}
+
+/**
+ * Percentile-ring outlier rejection at a given pixel radius.
+ * Uses p25/p50/p75 (IQR) of a 16-point ring instead of min/max so that even
+ * wide (3-6px) or clustered urban radar spikes cannot mask each other.
+ */
+function despikeRingPass(
+  src: Float32Array,
+  w: number,
+  h: number,
+  radius: number,
+  maxIqr: number,
+  maxExcess: number
+): Float32Array {
+  const out = new Float32Array(src);
   const wMax = w - 1;
   const hMax = h - 1;
 
-  // Pass 1: 3x3 single-pixel spike/pit rejection via 8-neighbor bounds
-  const ring8 = new Float32Array(8);
-  for (let y = 0; y < h; y++) {
-    const ym = (y > 0 ? y - 1 : 0) * w;
-    const y0 = y * w;
-    const yp = (y < hMax ? y + 1 : hMax) * w;
-
-    for (let x = 0; x < w; x++) {
-      const xm = x > 0 ? x - 1 : 0;
-      const xp = x < wMax ? x + 1 : wMax;
-      const idx = y0 + x;
-      const v = raw[idx];
-
-      ring8[0] = raw[ym + xm];
-      ring8[1] = raw[ym + x];
-      ring8[2] = raw[ym + xp];
-      ring8[3] = raw[y0 + xm];
-      ring8[4] = raw[y0 + xp];
-      ring8[5] = raw[yp + xm];
-      ring8[6] = raw[yp + x];
-      ring8[7] = raw[yp + xp];
-
-      let min8 = ring8[0];
-      let max8 = ring8[0];
-      let sum8 = 0;
-      for (let k = 0; k < 8; k++) {
-        const nk = ring8[k];
-        if (nk < min8) min8 = nk;
-        if (nk > max8) max8 = nk;
-        sum8 += nk;
-      }
-
-      if (v - max8 > 16 || min8 - v > 16) {
-        pass1[idx] = sum8 * 0.125;
-      }
-    }
+  // 16 evenly spaced points on a circle of given radius
+  const offsets: [number, number][] = [];
+  for (let k = 0; k < 16; k++) {
+    const angle = (k * Math.PI * 2) / 16;
+    offsets.push([Math.round(Math.cos(angle) * radius), Math.round(Math.sin(angle) * radius)]);
   }
 
-  // Pass 2: Multi-pixel urban needle spike rejection using a radius-3px (~115m) ring
-  const out = new Float32Array(pass1);
-  const offsets: [number, number][] = [
-    [-3, -1], [-3, 0], [-3, 1],
-    [-1, -3], [0, -3], [1, -3],
-    [3, -1], [3, 0], [3, 1],
-    [-1, 3], [0, 3], [1, 3],
-    [-2, -2], [2, -2], [-2, 2], [2, 2],
-  ];
+  const samples = new Float32Array(16);
 
   for (let y = 0; y < h; y++) {
     const y0 = y * w;
     for (let x = 0; x < w; x++) {
       const idx = y0 + x;
-      const v = pass1[idx];
+      const v = src[idx];
 
-      let ringMin = Infinity;
-      let ringMax = -Infinity;
-      let ringSum = 0;
-      for (let k = 0; k < offsets.length; k++) {
+      for (let k = 0; k < 16; k++) {
         const sx = Math.max(0, Math.min(wMax, x + offsets[k][0]));
         const sy = Math.max(0, Math.min(hMax, y + offsets[k][1]));
-        const sv = pass1[sy * w + sx];
-        if (sv < ringMin) ringMin = sv;
-        if (sv > ringMax) ringMax = sv;
-        ringSum += sv;
+        samples[k] = src[sy * w + sx];
       }
 
-      const ringMean = ringSum / offsets.length;
-      const ringSpread = ringMax - ringMin;
+      sortSmall(samples, 16);
+      const p25 = samples[3];
+      const p50 = samples[7];
+      const p75 = samples[11];
+      const iqr = p75 - p25;
 
-      // If surrounding 115m ring is flat/gentle (< 42m spread) but center shoots > 18m above ringMax
-      // (or drops > 18m below ringMin), it is a radar/skyscraper spike or void pit — replace with ringMean.
-      if (ringSpread < 42 && (v - ringMax > 18 || ringMin - v > 18)) {
-        out[idx] = ringMean;
-      } else if (ringMean < 140 && Math.abs(v - ringMean) > 45 && ringSpread < 65) {
-        out[idx] = ringMean;
+      if (iqr < maxIqr && (v - p75 > maxExcess || p25 - v > maxExcess)) {
+        out[idx] = p50;
       }
     }
   }
 
   return out;
+}
+
+/**
+ * Remove isolated and clustered SRTM radar/building/tower spikes and pits before smoothing.
+ * Runs two percentile-ring passes (radius 5px ~190m and radius 9px ~340m at z=12) so
+ * single-pixel, wide (3-6px), and clustered 200m+ urban cones are completely eliminated
+ * while continuous real hills, escarpments, and volcanoes remain untouched.
+ */
+function despikeElevations(raw: Float32Array, w: number, h: number): Float32Array {
+  // Pass 1: Catch 1-4px spikes & pits using a 5px (~190m) percentile ring
+  const pass1 = despikeRingPass(raw, w, h, 5, 34, 16);
+  // Pass 2: Catch wider 5-8px urban cones & clusters using a 9px (~340m) percentile ring
+  const pass2 = despikeRingPass(pass1, w, h, 9, 44, 20);
+  return pass2;
 }
 
 /**

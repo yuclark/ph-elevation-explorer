@@ -1,5 +1,6 @@
 "use client";
 
+import { Eye } from "lucide-react";
 import {
   formatElevation,
   getActiveContourInterval,
@@ -20,6 +21,8 @@ interface ElevationHudProps {
   bearing: number;
   unit: ElevationUnit;
   showTerrain: boolean;
+  streetViewMode: boolean;
+  onToggleStreetViewMode: () => void;
 }
 
 export function ElevationHud({
@@ -29,6 +32,8 @@ export function ElevationHud({
   bearing,
   unit,
   showTerrain,
+  streetViewMode,
+  onToggleStreetViewMode,
 }: ElevationHudProps) {
   const contourInterval = getActiveContourInterval(zoom, unit);
 
@@ -89,13 +94,28 @@ export function ElevationHud({
           </div>
         </div>
 
-        {/* Hairline telemetry strip */}
-        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#ede7db]/10 pt-1.5 font-mono text-[10px] tabular-nums text-[#938d82] sm:mt-2 sm:gap-4 sm:text-[10.5px]">
+        {/* Hairline telemetry strip + Street View trigger */}
+        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#ede7db]/10 pt-1.5 font-mono text-[10px] tabular-nums text-[#938d82] sm:mt-2 sm:gap-3 sm:text-[10.5px]">
           <span className="truncate sm:hidden">{formattedCoords}</span>
           <span className="hidden sm:inline">{formattedCoordsFull}</span>
-          {contourInterval && (
-            <span className="shrink-0 text-[#d4955a]">{contourInterval}</span>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            {contourInterval && (
+              <span className="hidden text-[#d4955a] sm:inline">{contourInterval}</span>
+            )}
+            <button
+              type="button"
+              onClick={onToggleStreetViewMode}
+              title="Drop a pin anywhere for 3D Street Level & 360° Google Street View"
+              className={`flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.04em] uppercase transition-colors ${
+                streetViewMode
+                  ? "border-[#d4955a] bg-[#d4955a] text-[#111110]"
+                  : "border-[#ede7db]/20 bg-[#ede7db]/[0.05] text-[#ede7db] hover:border-[#d4955a]/70 hover:text-[#d4955a]"
+              }`}
+            >
+              <Eye className="h-2.5 w-2.5 shrink-0" />
+              <span>Street</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

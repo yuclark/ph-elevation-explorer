@@ -37,6 +37,7 @@ import { SearchBar } from "./SearchBar";
 import { ControlsPanel } from "./ControlsPanel";
 import { ElevationHud, type CursorTelemetry } from "./ElevationHud";
 import { QuickFlyBar } from "./QuickFlyBar";
+import { StreetViewCard, type StreetViewPoint } from "./StreetViewCard";
 
 let singletonDemSource: InstanceType<typeof mlcontour.DemSource> | null = null;
 
@@ -60,6 +61,7 @@ export function PhilippinesElevationExplorer() {
   const mapRef = useRef<MapLibreMap | null>(null);
   const isLoadedRef = useRef(false);
   const searchMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const streetViewMarkerRef = useRef<maplibregl.Marker | null>(null);
   const spotTimerRef = useRef<number | null>(null);
   const mouseRafRef = useRef<number | null>(null);
   const lastSpotCountRef = useRef<number>(0);
@@ -72,6 +74,8 @@ export function PhilippinesElevationExplorer() {
   const [showTerrain, setShowTerrain] = useState<boolean>(true);
   const [showBuildings, setShowBuildings] = useState<boolean>(true);
   const [mobileControlsOpen, setMobileControlsOpen] = useState<boolean>(false);
+  const [streetViewMode, setStreetViewMode] = useState<boolean>(false);
+  const [streetViewPoint, setStreetViewPoint] = useState<StreetViewPoint | null>(null);
 
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [activeLabel, setActiveLabel] = useState<string | null>(null);
@@ -87,12 +91,20 @@ export function PhilippinesElevationExplorer() {
 
   const showTerrainRef = useRef(showTerrain);
   const showSpotBadgesRef = useRef(showSpotBadges);
+  const streetViewModeRef = useRef(streetViewMode);
   useEffect(() => {
     showTerrainRef.current = showTerrain;
   }, [showTerrain]);
   useEffect(() => {
     showSpotBadgesRef.current = showSpotBadges;
   }, [showSpotBadges]);
+  useEffect(() => {
+    streetViewModeRef.current = streetViewMode;
+    const canvas = mapRef.current?.getCanvas();
+    if (canvas) {
+      canvas.style.cursor = streetViewMode ? "crosshair" : "";
+    }
+  }, [streetViewMode]);
 
   const sampleCenterTelemetry = useCallback((map: MapLibreMap) => {
     const center = map.getCenter();
@@ -270,12 +282,33 @@ export function PhilippinesElevationExplorer() {
       });
     };
 
-    // Tap anywhere on Android/mobile to read that exact spot's elevation & dismiss open controls
+    // Tap anywhere on Android/mobile to read that exact spot's elevation,
+    // or drop a Street View pin when Street View mode is active
     const handleClick = (e: MapMouseEvent) => {
       setMobileControlsOpen(false);
       const { lng, lat } = e.lngLat;
       const elevationMeters = queryTrueElevationMeters(map, { lng, lat });
       setCursor({ lng, lat, elevationMeters, source: "tap" });
+
+      if (streetViewModeRef.current) {
+        streetViewMarkerRef.current?.remove();
+        const pinEl = document.createElement("div");
+        pinEl.className = "ph-survey-marker";
+        streetViewMarkerRef.current = new maplibregl.Marker({
+          element: pinEl,
+          anchor: "center",
+        })
+          .setLngLat([lng, lat])
+          .addTo(map);
+
+        setStreetViewPoint({
+          lng,
+          lat,
+          elevationMeters,
+          heading: map.getBearing(),
+        });
+        setStreetViewMode(false);
+      }
     };
 
     const handleMouseOut = () => {
@@ -304,6 +337,8 @@ export function PhilippinesElevationExplorer() {
       }
       searchMarkerRef.current?.remove();
       searchMarkerRef.current = null;
+      streetViewMarkerRef.current?.remove();
+      streetViewMarkerRef.current = null;
 
       map.off("load", handleLoad);
       map.off("move", handleMove);
@@ -457,6 +492,26 @@ export function PhilippinesElevationExplorer() {
     searchMarkerRef.current = null;
   }, []);
 
+  const clearStreetViewPoint = useCallback(() => {
+    streetViewMarkerRef.current?.remove();
+    streetViewMarkerRef.current = null;
+    setStreetViewPoint(null);
+  }, []);
+
+  const handleFlyStreetLevel = useCallback((point: StreetViewPoint) => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    map.flyTo({
+      center: [point.lng, point.lat],
+      zoom: 17.3,
+      pitch: 76,
+      bearing: point.heading,
+      duration: 1600,
+      essential: true,
+    });
+  }, []);
+
   const handleSelectPreset = useCallback(
     (preset: TerrainPreset) => {
       const map = mapRef.current;
@@ -578,8 +633,32 @@ export function PhilippinesElevationExplorer() {
           />
         </div>
 
+        {/* Street View drop-mode prompt banner */}
+        {streetViewMode && (
+          <div className="pointer-events-auto absolute top-[calc(5.25rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 sm:top-4">
+            <div className="atlas-panel flex items-center gap-3 rounded-[3px] border-[#d4955a]/60 px-3 py-1.5 font-mono text-[11px] text-[#f3ede1]">
+              <span>Tap any road or place for Street View</span>
+              <button
+                type="button"
+                onClick={() => setStreetViewMode(false)}
+                className="text-[#d4955a] underline-offset-2 hover:underline"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Bottom-Left (visible on mobile AND desktop, clear of zoom controls on right) */}
-        <div className="absolute right-[60px] bottom-[calc(68px+env(safe-area-inset-bottom))] left-3 sm:right-auto sm:bottom-[74px] sm:left-4">
+        <div className="absolute right-[60px] bottom-[calc(68px+env(safe-area-inset-bottom))] left-3 space-y-2 sm:right-auto sm:bottom-[74px] sm:left-4">
+          {streetViewPoint && (
+            <StreetViewCard
+              point={streetViewPoint}
+              unit={unit}
+              onFlyStreetLevel={handleFlyStreetLevel}
+              onClose={clearStreetViewPoint}
+            />
+          )}
           <ElevationHud
             cursor={cursor}
             zoom={camera.zoom}
@@ -587,6 +666,14 @@ export function PhilippinesElevationExplorer() {
             bearing={camera.bearing}
             unit={unit}
             showTerrain={showTerrain}
+            streetViewMode={streetViewMode}
+            onToggleStreetViewMode={() => {
+              setStreetViewMode((prev) => {
+                const next = !prev;
+                if (next) setMobileControlsOpen(false);
+                return next;
+              });
+            }}
           />
         </div>
 
