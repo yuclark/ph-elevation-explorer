@@ -27,7 +27,9 @@ export const PH_MAX_BOUNDS: [[number, number], [number, number]] = [
 ];
 
 export const PH_MIN_ZOOM = 5;
-export const PH_MAX_ZOOM = 16;
+export const PH_MAX_ZOOM = 17.5;
+
+export const OPENFREEMAP_TILEJSON_URL = "https://tiles.openfreemap.org/planet";
 
 export const TERRARIUM_DEM_URL =
   "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";

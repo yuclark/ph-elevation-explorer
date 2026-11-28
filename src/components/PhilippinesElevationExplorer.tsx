@@ -20,6 +20,7 @@ import { getCameraForSearchResult, type NominatimResult } from "@/lib/geocoder";
 import {
   buildPhilippinesMapStyle,
   createSpotBadgeImage,
+  getBuildingsColorExpression,
   getContourLabelExpression,
   getSpotLabelExpression,
   LAYER_IDS,
@@ -69,6 +70,7 @@ export function PhilippinesElevationExplorer() {
   const [showContours, setShowContours] = useState<boolean>(true);
   const [showSpotBadges, setShowSpotBadges] = useState<boolean>(true);
   const [showTerrain, setShowTerrain] = useState<boolean>(true);
+  const [showBuildings, setShowBuildings] = useState<boolean>(true);
   const [mobileControlsOpen, setMobileControlsOpen] = useState<boolean>(false);
 
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
@@ -162,6 +164,7 @@ export function PhilippinesElevationExplorer() {
       showTerrain: true,
       showContours: true,
       showSpotBadges: true,
+      showBuildings: true,
     });
 
     const isNarrowMobile = window.innerWidth < 640;
@@ -360,6 +363,16 @@ export function PhilippinesElevationExplorer() {
       "text-color",
       isSatellite ? "#f7e6bd" : "#ead7b8"
     );
+    map.setPaintProperty(
+      LAYER_IDS.buildings3d,
+      "fill-extrusion-color",
+      getBuildingsColorExpression(basemap)
+    );
+    map.setPaintProperty(
+      LAYER_IDS.buildings3d,
+      "fill-extrusion-opacity",
+      isSatellite ? 0.8 : 0.88
+    );
   }, [basemap, mapReady]);
 
   // Sync Unit Toggle (m <-> ft)
@@ -426,6 +439,18 @@ export function PhilippinesElevationExplorer() {
       scheduleSpotSample(120);
     }
   }, [showSpotBadges, mapReady, scheduleSpotSample]);
+
+  // Sync 3D Buildings visibility
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+
+    map.setLayoutProperty(
+      LAYER_IDS.buildings3d,
+      "visibility",
+      showBuildings ? "visible" : "none"
+    );
+  }, [showBuildings, mapReady]);
 
   const clearSearchMarker = useCallback(() => {
     searchMarkerRef.current?.remove();
@@ -544,6 +569,8 @@ export function PhilippinesElevationExplorer() {
             onToggleSpotBadges={() => setShowSpotBadges((prev) => !prev)}
             showTerrain={showTerrain}
             onToggleTerrain={() => setShowTerrain((prev) => !prev)}
+            showBuildings={showBuildings}
+            onToggleBuildings={() => setShowBuildings((prev) => !prev)}
             zoom={camera.zoom}
             spotBadgeCount={spotBadgeCount}
             mobileOpen={mobileControlsOpen}

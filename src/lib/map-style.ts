@@ -4,6 +4,7 @@ import {
   DARK_TOPO_REFERENCE_TILES,
   ESRI_WORLD_IMAGERY_TILES,
   METERS_TO_FEET,
+  OPENFREEMAP_TILEJSON_URL,
   PH_CONTOUR_THRESHOLDS,
   type BasemapId,
   type ElevationUnit,
@@ -18,6 +19,7 @@ export const LAYER_IDS = {
   hillshade: "terrain-hillshade",
   contoursMinor: "contours-minor",
   contoursMajor: "contours-major",
+  buildings3d: "buildings-3d",
   contourLabels: "contour-labels",
   spotElevationBadges: "spot-elevation-badges",
 } as const;
@@ -29,8 +31,41 @@ export const SOURCE_IDS = {
   terrainDem: "terrain-dem",
   hillshadeDem: "hillshade-dem",
   contours: "contours",
+  buildings: "openfreemap-buildings",
   spotElevations: "spot-elevations",
 } as const;
+
+export function getBuildingsColorExpression(basemap: BasemapId): ExpressionSpecification {
+  if (basemap === "satellite") {
+    return [
+      "interpolate",
+      ["linear"],
+      ["coalesce", ["get", "render_height"], 8],
+      0,
+      "#cfc8bc",
+      25,
+      "#ded8cc",
+      80,
+      "#eae4d8",
+      180,
+      "#f5f0e6",
+    ];
+  }
+
+  return [
+    "interpolate",
+    ["linear"],
+    ["coalesce", ["get", "render_height"], 8],
+    0,
+    "#282724",
+    25,
+    "#3a3731",
+    80,
+    "#575045",
+    180,
+    "#85745e",
+  ];
+}
 
 export const SPOT_BADGE_IMAGE_ID = "spot-elevation-tag";
 
@@ -101,6 +136,7 @@ interface BuildStyleParams {
   showTerrain: boolean;
   showContours: boolean;
   showSpotBadges: boolean;
+  showBuildings: boolean;
 }
 
 export function buildPhilippinesMapStyle({
@@ -111,14 +147,22 @@ export function buildPhilippinesMapStyle({
   showTerrain,
   showContours,
   showSpotBadges,
+  showBuildings,
 }: BuildStyleParams): StyleSpecification {
   const isSatellite = basemap === "satellite";
   const contourVisibility = showContours ? "visible" : "none";
   const spotVisibility = showSpotBadges ? "visible" : "none";
+  const buildingsVisibility = showBuildings ? "visible" : "none";
 
   return {
     version: 8,
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    light: {
+      anchor: "viewport",
+      color: "#fff8eb",
+      intensity: 0.36,
+      position: [1.15, 210, 35],
+    },
     sky: {
       "sky-color": "#0d0e0d",
       "sky-horizon-blend": 0.42,
@@ -168,6 +212,10 @@ export function buildPhilippinesMapStyle({
         tiles: [contourTileUrl],
         minzoom: 9,
         maxzoom: 15,
+      },
+      [SOURCE_IDS.buildings]: {
+        type: "vector",
+        url: OPENFREEMAP_TILEJSON_URL,
       },
       [SOURCE_IDS.spotElevations]: {
         type: "geojson",
@@ -275,6 +323,41 @@ export function buildPhilippinesMapStyle({
             ? "rgba(242, 198, 118, 0.88)"
             : "rgba(216, 154, 94, 0.76)",
           "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.0, 13, 1.45, 15, 1.75],
+        },
+      },
+      // 3D extruded architectural buildings (OpenFreeMap OSM building footprints)
+      {
+        id: LAYER_IDS.buildings3d,
+        type: "fill-extrusion",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "building",
+        minzoom: 13.5,
+        filter: ["!=", ["get", "hide_3d"], true],
+        layout: {
+          visibility: buildingsVisibility,
+        },
+        paint: {
+          "fill-extrusion-color": getBuildingsColorExpression(basemap),
+          "fill-extrusion-height": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            13.5,
+            0,
+            14.3,
+            ["coalesce", ["get", "render_height"], 8],
+          ],
+          "fill-extrusion-base": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            13.5,
+            0,
+            14.3,
+            ["coalesce", ["get", "render_min_height"], 0],
+          ],
+          "fill-extrusion-opacity": isSatellite ? 0.8 : 0.88,
+          "fill-extrusion-vertical-gradient": true,
         },
       },
       // Major contour elevation labels

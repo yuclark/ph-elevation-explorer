@@ -21,6 +21,8 @@ interface ControlsPanelProps {
   onToggleSpotBadges: () => void;
   showTerrain: boolean;
   onToggleTerrain: () => void;
+  showBuildings: boolean;
+  onToggleBuildings: () => void;
   zoom: number;
   spotBadgeCount: number;
   mobileOpen: boolean;
@@ -40,6 +42,8 @@ export function ControlsPanel({
   onToggleSpotBadges,
   showTerrain,
   onToggleTerrain,
+  showBuildings,
+  onToggleBuildings,
   zoom,
   spotBadgeCount,
   mobileOpen,
@@ -217,6 +221,12 @@ export function ControlsPanel({
                 meta="Terrarium"
                 checked={showTerrain}
                 onToggle={onToggleTerrain}
+              />
+              <LayerRow
+                label="3D Buildings"
+                meta={zoom >= 13.5 ? "OSM" : "Z13.5+"}
+                checked={showBuildings}
+                onToggle={onToggleBuildings}
               />
             </div>
           </div>
