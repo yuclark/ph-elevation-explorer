@@ -23,14 +23,14 @@ export function QuickFlyBar({
   return (
     <nav
       aria-label="Philippine terrain presets"
-      className="pointer-events-auto mx-auto w-fit max-w-[calc(100vw-2rem)]"
+      className="pointer-events-auto mx-auto w-full sm:w-fit sm:max-w-[calc(100vw-2rem)]"
     >
-      <div className="atlas-panel flex items-stretch divide-x divide-[#ede7db]/10 overflow-x-auto rounded-[3px] no-scrollbar">
+      <div className="atlas-panel flex snap-x snap-mandatory items-stretch divide-x divide-[#ede7db]/10 overflow-x-auto rounded-[3px] no-scrollbar">
         <button
           type="button"
           onClick={onResetOverview}
           title="Reset to Philippines Archipelago Overview"
-          className={`relative flex shrink-0 flex-col justify-center px-3 py-2 text-left transition-colors ${
+          className={`relative flex min-h-[46px] shrink-0 snap-start flex-col justify-center px-3 py-2 text-left transition-colors active:bg-[#ede7db]/12 sm:min-h-0 ${
             activePresetId === null
               ? "bg-[#ede7db]/[0.08] text-[#f3ede1]"
               : "text-[#9c968b] hover:bg-[#ede7db]/[0.04] hover:text-[#ede7db]"
@@ -54,7 +54,7 @@ export function QuickFlyBar({
               type="button"
               onClick={() => onSelectPreset(preset)}
               title={`${preset.name} (${preset.region}) — ${preset.tagline}`}
-              className={`relative flex shrink-0 flex-col justify-center px-3 py-2 text-left transition-colors ${
+              className={`relative flex min-h-[46px] shrink-0 snap-start flex-col justify-center px-3 py-2 text-left transition-colors active:bg-[#ede7db]/12 sm:min-h-0 ${
                 isActive
                   ? "bg-[#ede7db]/[0.08] text-[#f3ede1]"
                   : "text-[#bfb9ad] hover:bg-[#ede7db]/[0.04] hover:text-[#f3ede1]"

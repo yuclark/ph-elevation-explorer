@@ -8,9 +8,9 @@
 
 :root {
   --ink-bg: #111110;
-  --ink-surface: rgba(18, 18, 16, 0.88);
-  --ink-surface-strong: rgba(15, 15, 13, 0.94);
-  --ink-hairline: rgba(237, 231, 219, 0.13);
+  --ink-surface: rgba(18, 18, 16, 0.9);
+  --ink-surface-strong: rgba(15, 15, 13, 0.95);
+  --ink-hairline: rgba(237, 231, 219, 0.14);
   --ink-hairline-strong: rgba(237, 231, 219, 0.24);
   --bone: #ede7db;
   --ash: #938d82;
@@ -25,6 +25,8 @@ body {
   background-color: var(--ink-bg);
   color: var(--bone);
   overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Matte architectural survey instrument panel — crisp hairlines, zero neon glow */
@@ -41,15 +43,16 @@ body {
   -webkit-appearance: none;
   appearance: none;
   height: 2px;
-  background: rgba(237, 231, 219, 0.22);
+  background: rgba(237, 231, 219, 0.24);
   outline: none;
+  touch-action: pan-x;
 }
 
 .relief-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 11px;
-  height: 14px;
+  width: 12px;
+  height: 16px;
   border-radius: 1px;
   background: var(--bone);
   border: 1px solid #111110;
@@ -62,11 +65,28 @@ body {
 }
 
 .relief-slider::-moz-range-thumb {
-  width: 11px;
-  height: 14px;
+  width: 12px;
+  height: 16px;
   border-radius: 1px;
   background: var(--bone);
   border: 1px solid #111110;
+}
+
+/* Larger thumb on touchscreens (Android / iOS) for effortless dragging */
+@media (pointer: coarse) {
+  .relief-slider {
+    height: 4px;
+  }
+  .relief-slider::-webkit-slider-thumb {
+    width: 20px;
+    height: 24px;
+    border-radius: 2px;
+  }
+  .relief-slider::-moz-range-thumb {
+    width: 20px;
+    height: 24px;
+    border-radius: 2px;
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -75,6 +95,7 @@ body {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Precision survey crosshair marker for searched locations */
@@ -100,16 +121,23 @@ body {
 
 /* Restyle MapLibre built-in navigation & attribution controls to match matte hairline aesthetic */
 .maplibregl-ctrl-bottom-right {
-  bottom: 72px !important;
-  right: 16px !important;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+  right: 12px !important;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
 }
 
+@media (min-width: 640px) {
+  .maplibregl-ctrl-bottom-right {
+    bottom: 72px !important;
+    right: 16px !important;
+  }
+}
+
 .maplibregl-ctrl-group {
-  background: rgba(18, 18, 16, 0.88) !important;
+  background: rgba(18, 18, 16, 0.9) !important;
   border: 1px solid rgba(237, 231, 219, 0.14) !important;
   backdrop-filter: blur(10px);
   border-radius: 3px !important;
@@ -120,8 +148,15 @@ body {
 .maplibregl-ctrl-group button {
   background-color: transparent !important;
   border-color: rgba(237, 231, 219, 0.1) !important;
-  width: 30px !important;
-  height: 30px !important;
+  width: 36px !important;
+  height: 36px !important;
+}
+
+@media (min-width: 640px) {
+  .maplibregl-ctrl-group button {
+    width: 30px !important;
+    height: 30px !important;
+  }
 }
 
 .maplibregl-ctrl-group button:hover {
@@ -133,12 +168,12 @@ body {
 }
 
 .maplibregl-ctrl-attrib {
-  background: rgba(18, 18, 16, 0.78) !important;
+  background: rgba(18, 18, 16, 0.8) !important;
   color: #938d82 !important;
   border: 1px solid rgba(237, 231, 219, 0.12) !important;
   border-radius: 2px !important;
   backdrop-filter: blur(8px);
-  font-size: 10px !important;
+  font-size: 9.5px !important;
   font-family: var(--font-mono), monospace !important;
 }
 

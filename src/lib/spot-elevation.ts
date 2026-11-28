@@ -69,12 +69,15 @@ export function sampleViewportSpotElevations(map: MapLibreMap): SpotElevationCol
     return EMPTY_SPOT_COLLECTION;
   }
 
-  // Keep a comfortable margin away from UI chrome and canvas edges
-  const padX = Math.max(56, width * 0.11);
-  const padTop = Math.max(92, height * 0.15);
-  const padBottom = Math.max(96, height * 0.16);
+  // Keep a comfortable margin away from UI chrome and canvas edges (responsive for mobile)
+  const isCompact = width < 640;
+  const padX = isCompact ? Math.max(26, width * 0.08) : Math.max(56, width * 0.11);
+  const padTop = isCompact ? Math.max(112, height * 0.16) : Math.max(92, height * 0.15);
+  const padBottom = isCompact ? Math.max(138, height * 0.2) : Math.max(96, height * 0.16);
   const usableW = Math.max(10, width - padX * 2);
   const usableH = Math.max(10, height - padTop - padBottom);
+  const minPixelSep = isCompact ? 74 : MIN_PIXEL_SEPARATION;
+  const maxBadges = isCompact ? 6 : MAX_SPOT_BADGES;
 
   const grid: (GridSample | null)[][] = Array.from({ length: GRID_SIZE }, () =>
     Array<GridSample | null>(GRID_SIZE).fill(null)
@@ -178,10 +181,10 @@ export function sampleViewportSpotElevations(map: MapLibreMap): SpotElevationCol
   localPeaks.sort((a, b) => b.elevationMeters - a.elevationMeters);
 
   const selected: GridSample[] = [];
-  const minSepSq = MIN_PIXEL_SEPARATION * MIN_PIXEL_SEPARATION;
+  const minSepSq = minPixelSep * minPixelSep;
 
   for (const candidate of localPeaks) {
-    if (selected.length >= MAX_SPOT_BADGES) break;
+    if (selected.length >= maxBadges) break;
     const tooClose = selected.some((existing) => {
       const dx = existing.px - candidate.px;
       const dy = existing.py - candidate.py;

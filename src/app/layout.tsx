@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
 import "./globals.css";
 
@@ -28,6 +28,20 @@ export const metadata: Metadata = {
   title: "Pilipinas — Topographic Relief Explorer",
   description:
     "Interactive 3D topographic elevation atlas of the Philippine archipelago with Terrarium DEM relief, zoom-adaptive contour lines, and survey spot heights.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Pilipinas 3D",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: "cover",
+  themeColor: "#111110",
 };
 
 export default function RootLayout({

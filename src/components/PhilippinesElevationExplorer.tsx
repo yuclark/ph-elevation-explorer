@@ -69,6 +69,7 @@ export function PhilippinesElevationExplorer() {
   const [showContours, setShowContours] = useState<boolean>(true);
   const [showSpotBadges, setShowSpotBadges] = useState<boolean>(true);
   const [showTerrain, setShowTerrain] = useState<boolean>(true);
+  const [mobileControlsOpen, setMobileControlsOpen] = useState<boolean>(false);
 
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [activeLabel, setActiveLabel] = useState<string | null>(null);
@@ -82,7 +83,6 @@ export function PhilippinesElevationExplorer() {
   });
   const [cursor, setCursor] = useState<CursorTelemetry | null>(null);
 
-  // Refs to keep event listeners in sync with latest toggles without re-binding
   const showTerrainRef = useRef(showTerrain);
   const showSpotBadgesRef = useRef(showSpotBadges);
   useEffect(() => {
@@ -91,6 +91,17 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     showSpotBadgesRef.current = showSpotBadges;
   }, [showSpotBadges]);
+
+  const sampleCenterTelemetry = useCallback((map: MapLibreMap) => {
+    const center = map.getCenter();
+    const elevationMeters = queryTrueElevationMeters(map, center);
+    setCursor({
+      lng: center.lng,
+      lat: center.lat,
+      elevationMeters,
+      source: "center",
+    });
+  }, []);
 
   const refreshSpotElevations = useCallback(() => {
     const map = mapRef.current;
@@ -129,7 +140,6 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     if (!containerRef.current) return;
 
-    // Point MapLibre GL JS v6 to the standalone ESM worker served from /public
     maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
     registerSmoothTerrariumProtocol(maplibregl);
 
@@ -154,17 +164,21 @@ export function PhilippinesElevationExplorer() {
       showSpotBadges: true,
     });
 
+    const isNarrowMobile = window.innerWidth < 640;
+
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: initialStyle,
       center: PH_INITIAL_VIEW.center,
-      zoom: PH_INITIAL_VIEW.zoom,
+      zoom: isNarrowMobile ? 5.0 : PH_INITIAL_VIEW.zoom,
       pitch: PH_INITIAL_VIEW.pitch,
       bearing: PH_INITIAL_VIEW.bearing,
       minZoom: PH_MIN_ZOOM,
       maxZoom: PH_MAX_ZOOM,
       maxBounds: PH_MAX_BOUNDS,
       maxPitch: 78,
+      touchPitch: true,
+      touchZoomRotate: true,
       attributionControl: false,
       canvasContextAttributes: {
         antialias: true,
@@ -187,19 +201,21 @@ export function PhilippinesElevationExplorer() {
       isLoadedRef.current = true;
       setMapReady(true);
 
-      // Register crisp 9-slice pill badge for spot-elevation symbols
       if (!map.hasImage(SPOT_BADGE_IMAGE_ID)) {
         const badgeImage = createSpotBadgeImage();
         map.addImage(SPOT_BADGE_IMAGE_ID, badgeImage, {
           pixelRatio: 2,
           stretchX: [[16, 80]],
-          stretchY: [[10, 30]],
-          content: [12, 8, 84, 32],
+          stretchY: [[10, 28]],
+          content: [12, 8, 84, 30],
         });
       }
 
       if (map.getZoom() >= 11) {
         scheduleSpotSample(300);
+      }
+      if (window.matchMedia("(pointer: coarse)").matches) {
+        sampleCenterTelemetry(map);
       }
     };
 
@@ -218,10 +234,12 @@ export function PhilippinesElevationExplorer() {
         bearing: map.getBearing(),
       });
       scheduleSpotSample(250);
+      if (window.matchMedia("(pointer: coarse)").matches) {
+        sampleCenterTelemetry(map);
+      }
     };
 
     const handleIdle = () => {
-      // Ensure spot-height badges populate once high-zoom Terrarium tiles finish streaming
       if (
         map.getZoom() >= 11 &&
         showTerrainRef.current &&
@@ -229,6 +247,9 @@ export function PhilippinesElevationExplorer() {
         lastSpotCountRef.current === 0
       ) {
         refreshSpotElevations();
+      }
+      if (window.matchMedia("(pointer: coarse)").matches) {
+        sampleCenterTelemetry(map);
       }
     };
 
@@ -242,12 +263,22 @@ export function PhilippinesElevationExplorer() {
         if (!pendingMouseEvent || !mapRef.current) return;
         const { lng, lat } = pendingMouseEvent.lngLat;
         const elevationMeters = queryTrueElevationMeters(mapRef.current, { lng, lat });
-        setCursor({ lng, lat, elevationMeters });
+        setCursor({ lng, lat, elevationMeters, source: "cursor" });
       });
     };
 
+    // Tap anywhere on Android/mobile to read that exact spot's elevation & dismiss open controls
+    const handleClick = (e: MapMouseEvent) => {
+      setMobileControlsOpen(false);
+      const { lng, lat } = e.lngLat;
+      const elevationMeters = queryTrueElevationMeters(map, { lng, lat });
+      setCursor({ lng, lat, elevationMeters, source: "tap" });
+    };
+
     const handleMouseOut = () => {
-      setCursor(null);
+      if (!window.matchMedia("(pointer: coarse)").matches) {
+        setCursor(null);
+      }
     };
 
     map.on("load", handleLoad);
@@ -255,6 +286,7 @@ export function PhilippinesElevationExplorer() {
     map.on("moveend", handleMoveEnd);
     map.on("idle", handleIdle);
     map.on("mousemove", handleMouseMove);
+    map.on("click", handleClick);
     map.on("mouseout", handleMouseOut);
 
     return () => {
@@ -275,11 +307,12 @@ export function PhilippinesElevationExplorer() {
       map.off("moveend", handleMoveEnd);
       map.off("idle", handleIdle);
       map.off("mousemove", handleMouseMove);
+      map.off("click", handleClick);
       map.off("mouseout", handleMouseOut);
       map.remove();
       mapRef.current = null;
     };
-  }, [refreshSpotElevations, scheduleSpotSample]);
+  }, [refreshSpotElevations, sampleCenterTelemetry, scheduleSpotSample]);
 
   // Sync Basemap switcher without resetting terrain or camera
   useEffect(() => {
@@ -302,8 +335,6 @@ export function PhilippinesElevationExplorer() {
       "raster-opacity",
       isSatellite ? 0.58 : 0.72
     );
-
-    // Tune hillshade & contour colors for optimal contrast on each basemap
     map.setPaintProperty(
       LAYER_IDS.hillshade,
       "hillshade-exaggeration",
@@ -331,7 +362,7 @@ export function PhilippinesElevationExplorer() {
     );
   }, [basemap, mapReady]);
 
-  // Sync Unit Toggle (m <-> ft) across contour labels and spot-elevation badges
+  // Sync Unit Toggle (m <-> ft)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -407,15 +438,17 @@ export function PhilippinesElevationExplorer() {
       if (!map) return;
 
       clearSearchMarker();
+      setMobileControlsOpen(false);
       setActivePresetId(preset.id);
       setActiveLabel(`${preset.name} • ${preset.region}`);
 
+      const isCompact = window.innerWidth < 640;
       map.flyTo({
         center: preset.center,
-        zoom: preset.zoom,
+        zoom: isCompact ? Math.max(10.2, preset.zoom - 0.5) : preset.zoom,
         pitch: preset.pitch,
         bearing: preset.bearing,
-        duration: 2100,
+        duration: 2000,
         essential: true,
       });
     },
@@ -427,12 +460,14 @@ export function PhilippinesElevationExplorer() {
     if (!map) return;
 
     clearSearchMarker();
+    setMobileControlsOpen(false);
     setActivePresetId(null);
     setActiveLabel(null);
 
+    const isCompact = window.innerWidth < 640;
     map.flyTo({
       center: PH_INITIAL_VIEW.center,
-      zoom: PH_INITIAL_VIEW.zoom,
+      zoom: isCompact ? 5.0 : PH_INITIAL_VIEW.zoom,
       pitch: PH_INITIAL_VIEW.pitch,
       bearing: PH_INITIAL_VIEW.bearing,
       duration: 1800,
@@ -446,12 +481,12 @@ export function PhilippinesElevationExplorer() {
       if (!map) return;
 
       clearSearchMarker();
+      setMobileControlsOpen(false);
       setActivePresetId(null);
       setActiveLabel(`${result.primaryName} • ${result.secondaryName}`);
 
       const cameraTarget = getCameraForSearchResult(result);
 
-      // Precision survey crosshair marker at searched location
       const markerEl = document.createElement("div");
       markerEl.className = "ph-survey-marker";
       searchMarkerRef.current = new maplibregl.Marker({
@@ -466,7 +501,7 @@ export function PhilippinesElevationExplorer() {
         zoom: cameraTarget.zoom,
         pitch: cameraTarget.pitch,
         bearing: cameraTarget.bearing,
-        duration: 2000,
+        duration: 1900,
         essential: true,
       });
     },
@@ -478,22 +513,24 @@ export function PhilippinesElevationExplorer() {
       {/* Full-bleed 3D WebGL Map Canvas */}
       <div
         ref={containerRef}
-        className="h-full w-full"
+        className="h-full w-full touch-none"
         aria-label="Interactive 3D Elevation Map of the Philippines"
       />
 
       {/* Floating Cartographic UI Overlay */}
       <div className="pointer-events-none fixed inset-0 z-10">
-        {/* Top-Left: Atlas Masthead + Nominatim Search */}
-        <div className="absolute top-4 left-4 right-4 sm:right-auto">
+        {/* Top-Left: Atlas Masthead + Nominatim Search (+ mobile controls trigger) */}
+        <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 left-3 sm:top-4 sm:right-auto sm:left-4">
           <SearchBar
             onSelectLocation={handleSelectSearchLocation}
             activeLabel={activeLabel}
+            mobileControlsOpen={mobileControlsOpen}
+            onToggleMobileControls={() => setMobileControlsOpen((prev) => !prev)}
           />
         </div>
 
-        {/* Top-Right: Single responsive Map & Relief Controls Panel */}
-        <div className="absolute top-28 right-4 sm:top-4">
+        {/* Top-Right (Desktop) / Expandable Drawer below Search (Mobile) */}
+        <div className="absolute top-[calc(5.25rem+env(safe-area-inset-top))] right-3 left-3 sm:top-4 sm:right-4 sm:left-auto">
           <ControlsPanel
             basemap={basemap}
             onChangeBasemap={setBasemap}
@@ -509,11 +546,13 @@ export function PhilippinesElevationExplorer() {
             onToggleTerrain={() => setShowTerrain((prev) => !prev)}
             zoom={camera.zoom}
             spotBadgeCount={spotBadgeCount}
+            mobileOpen={mobileControlsOpen}
+            onCloseMobile={() => setMobileControlsOpen(false)}
           />
         </div>
 
-        {/* Bottom-Left (above Quick Fly rail): Survey Telemetry HUD */}
-        <div className="absolute bottom-[74px] left-4 hidden sm:block">
+        {/* Bottom-Left (visible on mobile AND desktop, clear of zoom controls on right) */}
+        <div className="absolute right-[60px] bottom-[calc(68px+env(safe-area-inset-bottom))] left-3 sm:right-auto sm:bottom-[74px] sm:left-4">
           <ElevationHud
             cursor={cursor}
             zoom={camera.zoom}
@@ -525,7 +564,7 @@ export function PhilippinesElevationExplorer() {
         </div>
 
         {/* Bottom-Center: Quick Fly Iconic Philippine Presets */}
-        <div className="absolute inset-x-4 bottom-3.5">
+        <div className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] sm:inset-x-4 sm:bottom-3.5">
           <QuickFlyBar
             activePresetId={activePresetId}
             unit={unit}

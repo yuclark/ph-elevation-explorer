@@ -1,15 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Search, X } from "lucide-react";
+import { Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { searchPhilippinesLocations, type NominatimResult } from "@/lib/geocoder";
 
 interface SearchBarProps {
   onSelectLocation: (result: NominatimResult) => void;
   activeLabel?: string | null;
+  mobileControlsOpen?: boolean;
+  onToggleMobileControls?: () => void;
 }
 
-export function SearchBar({ onSelectLocation, activeLabel }: SearchBarProps) {
+export function SearchBar({
+  onSelectLocation,
+  activeLabel,
+  mobileControlsOpen = false,
+  onToggleMobileControls,
+}: SearchBarProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<NominatimResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -17,16 +24,21 @@ export function SearchBar({ onSelectLocation, activeLabel }: SearchBarProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("touchstart", handleClickOutside, { passive: true });
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
   }, []);
 
   useEffect(() => {
@@ -72,6 +84,7 @@ export function SearchBar({ onSelectLocation, activeLabel }: SearchBarProps) {
     setQuery(item.primaryName);
     setIsOpen(false);
     setHighlightedIndex(-1);
+    inputRef.current?.blur();
     onSelectLocation(item);
   };
 
@@ -89,74 +102,105 @@ export function SearchBar({ onSelectLocation, activeLabel }: SearchBarProps) {
       handleSelect(results[highlightedIndex]);
     } else if (e.key === "Escape") {
       setIsOpen(false);
+      inputRef.current?.blur();
     }
   };
 
   const formatType = (item: NominatimResult) => item.type.replace(/_/g, " ");
 
   return (
-    <div ref={containerRef} className="pointer-events-auto relative w-full max-w-[320px]">
+    <div ref={containerRef} className="pointer-events-auto relative w-full sm:max-w-[320px]">
       {/* Editorial atlas masthead */}
-      <div className="mb-2 flex items-baseline gap-2.5 px-0.5">
-        <h1 className="font-serif text-[22px] leading-none font-normal tracking-[-0.01em] text-[#f3ede1]">
+      <div className="mb-1.5 flex items-baseline gap-2 px-0.5 sm:mb-2 sm:gap-2.5">
+        <h1 className="font-serif text-[20px] leading-none font-normal tracking-[-0.01em] text-[#f3ede1] sm:text-[22px]">
           Pilipinas
         </h1>
-        <span className="h-3 w-px bg-[#ede7db]/20" aria-hidden="true" />
-        <p className="truncate font-mono text-[10px] tracking-[0.06em] text-[#9b9589] uppercase">
+        <span className="h-3 w-px shrink-0 bg-[#ede7db]/20" aria-hidden="true" />
+        <p className="truncate font-mono text-[9.5px] tracking-[0.06em] text-[#9b9589] uppercase sm:text-[10px]">
           {activeLabel ? activeLabel : "Topographic Relief · 4°–21°N"}
         </p>
       </div>
 
-      {/* Hairline search field */}
-      <div className="atlas-panel flex items-center gap-2 rounded-[3px] px-3 py-2 transition-colors focus-within:border-[#d4955a]/70">
-        {isLoading ? (
-          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#d4955a]" />
-        ) : (
-          <Search className="h-3.5 w-3.5 shrink-0 text-[#8c877c]" />
-        )}
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            if (e.target.value.trim().length >= 2) setIsOpen(true);
-          }}
-          onFocus={() => {
-            if (results.length > 0 || error) setIsOpen(true);
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder="Find city, barangay, peak, island…"
-          aria-label="Search Philippine locations"
-          className="w-full bg-transparent text-[13px] text-[#ede7db] placeholder:text-[#7c776d] focus:outline-none"
-        />
-        {query && (
+      {/* Search row + inline mobile controls trigger */}
+      <div className="flex items-stretch gap-1.5">
+        <div className="atlas-panel flex min-h-[42px] flex-1 items-center gap-2 rounded-[3px] px-3 py-2 transition-colors focus-within:border-[#d4955a]/70 sm:min-h-0">
+          {isLoading ? (
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#d4955a] sm:h-3.5 sm:w-3.5" />
+          ) : (
+            <Search className="h-4 w-4 shrink-0 text-[#8c877c] sm:h-3.5 sm:w-3.5" />
+          )}
+          <input
+            ref={inputRef}
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCorrect="off"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (e.target.value.trim().length >= 2) setIsOpen(true);
+            }}
+            onFocus={() => {
+              if (results.length > 0 || error) setIsOpen(true);
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="Find city, barangay, peak, island…"
+            aria-label="Search Philippine locations"
+            className="w-full bg-transparent text-base text-[#ede7db] placeholder:text-[#7c776d] focus:outline-none sm:text-[13px] [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setResults([]);
+                setError(null);
+                setIsOpen(false);
+              }}
+              aria-label="Clear search"
+              className="flex h-7 w-7 items-center justify-center text-[#8c877c] transition-colors hover:text-[#ede7db] sm:h-auto sm:w-auto sm:p-0.5"
+            >
+              <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Mobile-only compact Map & Relief drawer button */}
+        {onToggleMobileControls && (
           <button
             type="button"
             onClick={() => {
-              setQuery("");
-              setResults([]);
-              setError(null);
               setIsOpen(false);
+              onToggleMobileControls();
             }}
-            aria-label="Clear search"
-            className="p-0.5 text-[#8c877c] transition-colors hover:text-[#ede7db]"
+            aria-label="Toggle map and relief controls"
+            aria-expanded={mobileControlsOpen}
+            className={`atlas-panel flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[3px] transition-colors sm:hidden ${
+              mobileControlsOpen
+                ? "border-[#d4955a] bg-[#d4955a]/20 text-[#f3ede1]"
+                : "text-[#cfc8ba] active:bg-[#ede7db]/10"
+            }`}
           >
-            <X className="h-3.5 w-3.5" />
+            {mobileControlsOpen ? (
+              <X className="h-4 w-4" />
+            ) : (
+              <SlidersHorizontal className="h-4 w-4" />
+            )}
           </button>
         )}
       </div>
 
       {/* Results list */}
       {isOpen && (query.trim().length >= 2 || error) && (
-        <div className="atlas-panel mt-1 overflow-hidden rounded-[3px]">
+        <div className="atlas-panel mt-1.5 overflow-hidden rounded-[3px]">
           {error ? (
-            <div className="px-3 py-2.5 text-xs text-[#e08a7a]">{error}</div>
+            <div className="px-3 py-3 text-xs text-[#e08a7a]">{error}</div>
           ) : results.length === 0 && !isLoading ? (
-            <div className="px-3 py-2.5 text-xs text-[#8c877c]">
+            <div className="px-3 py-3 text-xs text-[#8c877c]">
               No matches in the Philippines for &ldquo;{query.trim()}&rdquo;
             </div>
           ) : (
-            <ul className="max-h-64 divide-y divide-[#ede7db]/8 overflow-y-auto">
+            <ul className="max-h-[45dvh] divide-y divide-[#ede7db]/8 overflow-y-auto sm:max-h-64">
               {results.map((item, idx) => {
                 const isHighlighted = idx === highlightedIndex;
                 return (
@@ -165,12 +209,12 @@ export function SearchBar({ onSelectLocation, activeLabel }: SearchBarProps) {
                       type="button"
                       onClick={() => handleSelect(item)}
                       onMouseEnter={() => setHighlightedIndex(idx)}
-                      className={`flex w-full items-baseline justify-between gap-3 px-3 py-2 text-left transition-colors ${
-                        isHighlighted ? "bg-[#ede7db]/10" : "hover:bg-[#ede7db]/5"
+                      className={`flex min-h-[46px] w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors sm:min-h-0 sm:items-baseline sm:py-2 ${
+                        isHighlighted ? "bg-[#ede7db]/10" : "hover:bg-[#ede7db]/5 active:bg-[#ede7db]/12"
                       }`}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium text-[#f3ede1]">
+                        <span className="block truncate text-[13.5px] font-medium text-[#f3ede1] sm:text-[13px]">
                           {item.primaryName}
                         </span>
                         <span className="block truncate text-[11px] text-[#938d82]">
@@ -186,7 +230,7 @@ export function SearchBar({ onSelectLocation, activeLabel }: SearchBarProps) {
               })}
             </ul>
           )}
-          <div className="flex items-center justify-between border-t border-[#ede7db]/8 bg-[#0c0c0b]/70 px-3 py-1 font-mono text-[9.5px] text-[#7c776d]">
+          <div className="flex items-center justify-between border-t border-[#ede7db]/8 bg-[#0c0c0b]/70 px-3 py-1.5 font-mono text-[9.5px] text-[#7c776d]">
             <span>PH BOUNDS ONLY</span>
             <span>OSM NOMINATIM</span>
           </div>
