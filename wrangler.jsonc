@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "ph-elevation-explorer",
+  "compatibility_date": "2026-11-29",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  }
+}
