@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Compass, Loader2, MapPin, Mountain, Search, X } from "lucide-react";
+import { Loader2, Search, X } from "lucide-react";
 import { searchPhilippinesLocations, type NominatimResult } from "@/lib/geocoder";
 
 interface SearchBarProps {
@@ -54,7 +54,7 @@ export function SearchBar({ onSelectLocation, activeLabel }: SearchBarProps) {
         setHighlightedIndex(items.length > 0 ? 0 : -1);
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
-          setError("Could not reach Nominatim. Try again.");
+          setError("Geocoder unavailable. Try again.");
           setResults([]);
           setIsOpen(true);
         }
@@ -63,7 +63,7 @@ export function SearchBar({ onSelectLocation, activeLabel }: SearchBarProps) {
           setIsLoading(false);
         }
       }
-    }, 340);
+    }, 320);
 
     return () => window.clearTimeout(timeout);
   }, [query]);
@@ -92,34 +92,27 @@ export function SearchBar({ onSelectLocation, activeLabel }: SearchBarProps) {
     }
   };
 
-  const formatTypeBadge = (item: NominatimResult) => {
-    const raw = item.type.replace(/_/g, " ");
-    return raw.charAt(0).toUpperCase() + raw.slice(1);
-  };
+  const formatType = (item: NominatimResult) => item.type.replace(/_/g, " ");
 
   return (
-    <div ref={containerRef} className="pointer-events-auto relative w-full max-w-sm">
-      {/* Brand header pill */}
-      <div className="mb-2 flex items-center gap-2 px-1">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-sky-400/35 bg-sky-500/15 text-sky-300 shadow-[0_0_20px_rgba(56,189,248,0.2)] backdrop-blur-md">
-          <Mountain className="h-4 w-4" />
-        </div>
-        <div className="min-w-0">
-          <h1 className="truncate text-xs font-semibold tracking-[0.14em] text-slate-100 uppercase">
-            PH Terrain 3D
-          </h1>
-          <p className="truncate text-[11px] text-slate-400">
-            {activeLabel ? activeLabel : "Philippine Archipelago Elevation Explorer"}
-          </p>
-        </div>
+    <div ref={containerRef} className="pointer-events-auto relative w-full max-w-[320px]">
+      {/* Editorial atlas masthead */}
+      <div className="mb-2 flex items-baseline gap-2.5 px-0.5">
+        <h1 className="font-serif text-[22px] leading-none font-normal tracking-[-0.01em] text-[#f3ede1]">
+          Pilipinas
+        </h1>
+        <span className="h-3 w-px bg-[#ede7db]/20" aria-hidden="true" />
+        <p className="truncate font-mono text-[10px] tracking-[0.06em] text-[#9b9589] uppercase">
+          {activeLabel ? activeLabel : "Topographic Relief · 4°–21°N"}
+        </p>
       </div>
 
-      {/* Search input */}
-      <div className="glass-panel flex items-center gap-2 rounded-xl px-3.5 py-2.5 transition-colors focus-within:border-sky-400/50 focus-within:ring-1 focus-within:ring-sky-400/30">
+      {/* Hairline search field */}
+      <div className="atlas-panel flex items-center gap-2 rounded-[3px] px-3 py-2 transition-colors focus-within:border-[#d4955a]/70">
         {isLoading ? (
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-400" />
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#d4955a]" />
         ) : (
-          <Search className="h-4 w-4 shrink-0 text-slate-400" />
+          <Search className="h-3.5 w-3.5 shrink-0 text-[#8c877c]" />
         )}
         <input
           type="text"
@@ -132,9 +125,9 @@ export function SearchBar({ onSelectLocation, activeLabel }: SearchBarProps) {
             if (results.length > 0 || error) setIsOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search PH city, barangay, peak, island…"
+          placeholder="Find city, barangay, peak, island…"
           aria-label="Search Philippine locations"
-          className="w-full bg-transparent text-sm text-slate-100 placeholder:text-slate-400/80 focus:outline-none"
+          className="w-full bg-transparent text-[13px] text-[#ede7db] placeholder:text-[#7c776d] focus:outline-none"
         />
         {query && (
           <button
@@ -146,29 +139,25 @@ export function SearchBar({ onSelectLocation, activeLabel }: SearchBarProps) {
               setIsOpen(false);
             }}
             aria-label="Clear search"
-            className="rounded-md p-1 text-slate-400 transition-colors hover:bg-white/10 hover:text-slate-100"
+            className="p-0.5 text-[#8c877c] transition-colors hover:text-[#ede7db]"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         )}
       </div>
 
-      {/* Results dropdown */}
+      {/* Results list */}
       {isOpen && (query.trim().length >= 2 || error) && (
-        <div className="glass-panel mt-2 overflow-hidden rounded-xl shadow-2xl">
+        <div className="atlas-panel mt-1 overflow-hidden rounded-[3px]">
           {error ? (
-            <div className="px-3.5 py-3 text-xs text-rose-300">{error}</div>
+            <div className="px-3 py-2.5 text-xs text-[#e08a7a]">{error}</div>
           ) : results.length === 0 && !isLoading ? (
-            <div className="px-3.5 py-3 text-xs text-slate-400">
-              No Philippine locations found for &ldquo;{query.trim()}&rdquo;
+            <div className="px-3 py-2.5 text-xs text-[#8c877c]">
+              No matches in the Philippines for &ldquo;{query.trim()}&rdquo;
             </div>
           ) : (
-            <ul className="max-h-72 divide-y divide-white/5 overflow-y-auto py-1">
+            <ul className="max-h-64 divide-y divide-[#ede7db]/8 overflow-y-auto">
               {results.map((item, idx) => {
-                const isPeak =
-                  item.type === "peak" ||
-                  item.type === "volcano" ||
-                  item.category === "natural";
                 const isHighlighted = idx === highlightedIndex;
                 return (
                   <li key={item.placeId}>
@@ -176,29 +165,20 @@ export function SearchBar({ onSelectLocation, activeLabel }: SearchBarProps) {
                       type="button"
                       onClick={() => handleSelect(item)}
                       onMouseEnter={() => setHighlightedIndex(idx)}
-                      className={`flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors ${
-                        isHighlighted ? "bg-sky-500/15" : "hover:bg-white/5"
+                      className={`flex w-full items-baseline justify-between gap-3 px-3 py-2 text-left transition-colors ${
+                        isHighlighted ? "bg-[#ede7db]/10" : "hover:bg-[#ede7db]/5"
                       }`}
                     >
-                      <span className="mt-0.5 shrink-0 text-sky-400">
-                        {isPeak ? (
-                          <Mountain className="h-3.5 w-3.5" />
-                        ) : (
-                          <MapPin className="h-3.5 w-3.5" />
-                        )}
-                      </span>
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="truncate text-sm font-medium text-slate-100">
-                            {item.primaryName}
-                          </span>
-                          <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
-                            {formatTypeBadge(item)}
-                          </span>
+                        <span className="block truncate text-[13px] font-medium text-[#f3ede1]">
+                          {item.primaryName}
                         </span>
-                        <span className="mt-0.5 block truncate text-xs text-slate-400">
+                        <span className="block truncate text-[11px] text-[#938d82]">
                           {item.secondaryName}
                         </span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] text-[#d4955a]/90">
+                        {formatType(item)}
                       </span>
                     </button>
                   </li>
@@ -206,12 +186,9 @@ export function SearchBar({ onSelectLocation, activeLabel }: SearchBarProps) {
               })}
             </ul>
           )}
-          <div className="flex items-center justify-between border-t border-white/5 bg-slate-950/50 px-3.5 py-1.5 text-[10px] text-slate-500">
-            <span className="flex items-center gap-1">
-              <Compass className="h-3 w-3 text-sky-400/70" />
-              Restricted to Philippines (PH)
-            </span>
-            <span>OpenStreetMap Nominatim</span>
+          <div className="flex items-center justify-between border-t border-[#ede7db]/8 bg-[#0c0c0b]/70 px-3 py-1 font-mono text-[9.5px] text-[#7c776d]">
+            <span>PH BOUNDS ONLY</span>
+            <span>OSM NOMINATIM</span>
           </div>
         </div>
       )}

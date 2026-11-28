@@ -1,8 +1,20 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-serif: var(--font-serif), Georgia, serif;
+}
+
+:root {
+  --ink-bg: #111110;
+  --ink-surface: rgba(18, 18, 16, 0.88);
+  --ink-surface-strong: rgba(15, 15, 13, 0.94);
+  --ink-hairline: rgba(237, 231, 219, 0.13);
+  --ink-hairline-strong: rgba(237, 231, 219, 0.24);
+  --bone: #ede7db;
+  --ash: #938d82;
+  --ochre: #d4955a;
 }
 
 html,
@@ -10,63 +22,53 @@ body {
   height: 100%;
   margin: 0;
   padding: 0;
-  background-color: #050a14;
-  color: #f8fafc;
+  background-color: var(--ink-bg);
+  color: var(--bone);
   overflow: hidden;
 }
 
-/* Dark glassmorphic container */
-.glass-panel {
-  background: linear-gradient(
-    180deg,
-    rgba(10, 17, 30, 0.82) 0%,
-    rgba(7, 12, 22, 0.78) 100%
-  );
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  box-shadow:
-    0 12px 32px rgba(2, 6, 23, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+/* Matte architectural survey instrument panel — crisp hairlines, zero neon glow */
+.atlas-panel {
+  background: var(--ink-surface);
+  border: 1px solid var(--ink-hairline);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
 }
 
-/* Custom sleek range slider */
-.terrain-slider {
+/* Precision hairline range slider */
+.relief-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
-  border-radius: 9999px;
-  background: rgba(30, 41, 59, 0.95);
+  height: 2px;
+  background: rgba(237, 231, 219, 0.22);
   outline: none;
 }
 
-.terrain-slider::-webkit-slider-thumb {
+.relief-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 9999px;
-  background: #38bdf8;
-  border: 2px solid #0f172a;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
-  transition: transform 120ms ease, background-color 120ms ease;
+  width: 11px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--bone);
+  border: 1px solid #111110;
+  transition: background-color 120ms ease, transform 120ms ease;
 }
 
-.terrain-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
-  background: #7dd3fc;
+.relief-slider::-webkit-slider-thumb:hover {
+  background: var(--ochre);
+  transform: scaleY(1.1);
 }
 
-.terrain-slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 9999px;
-  background: #38bdf8;
-  border: 2px solid #0f172a;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+.relief-slider::-moz-range-thumb {
+  width: 11px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--bone);
+  border: 1px solid #111110;
 }
 
-/* Hide scrollbars on horizontal Quick Fly dock */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -75,37 +77,31 @@ body {
   scrollbar-width: none;
 }
 
-/* Search result pulsing beacon */
-.ph-search-beacon {
-  width: 16px;
-  height: 16px;
+/* Precision survey crosshair marker for searched locations */
+.ph-survey-marker {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #d4955a;
   border-radius: 9999px;
-  background: #38bdf8;
-  border: 2.5px solid #f8fafc;
-  box-shadow:
-    0 0 0 6px rgba(56, 189, 248, 0.28),
-    0 0 22px rgba(56, 189, 248, 0.8);
-  animation: ph-beacon-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  background: rgba(17, 17, 16, 0.55);
 }
 
-@keyframes ph-beacon-pulse {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 4px rgba(56, 189, 248, 0.3),
-      0 0 18px rgba(56, 189, 248, 0.75);
-  }
-  50% {
-    box-shadow:
-      0 0 0 12px rgba(56, 189, 248, 0.04),
-      0 0 28px rgba(56, 189, 248, 0.95);
-  }
+.ph-survey-marker::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 5px;
+  height: 5px;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: #ede7db;
 }
 
-/* Restyle MapLibre built-in navigation & attribution controls to match dark glass UI */
+/* Restyle MapLibre built-in navigation & attribution controls to match matte hairline aesthetic */
 .maplibregl-ctrl-bottom-right {
-  bottom: 86px !important;
-  right: 12px !important;
+  bottom: 72px !important;
+  right: 16px !important;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -113,42 +109,44 @@ body {
 }
 
 .maplibregl-ctrl-group {
-  background: rgba(10, 17, 30, 0.82) !important;
-  border: 1px solid rgba(148, 163, 184, 0.18) !important;
-  backdrop-filter: blur(14px);
-  border-radius: 12px !important;
+  background: rgba(18, 18, 16, 0.88) !important;
+  border: 1px solid rgba(237, 231, 219, 0.14) !important;
+  backdrop-filter: blur(10px);
+  border-radius: 3px !important;
   overflow: hidden;
-  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.5) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38) !important;
 }
 
 .maplibregl-ctrl-group button {
   background-color: transparent !important;
-  border-color: rgba(148, 163, 184, 0.12) !important;
-  width: 34px !important;
-  height: 34px !important;
+  border-color: rgba(237, 231, 219, 0.1) !important;
+  width: 30px !important;
+  height: 30px !important;
 }
 
 .maplibregl-ctrl-group button:hover {
-  background-color: rgba(56, 189, 248, 0.16) !important;
+  background-color: rgba(237, 231, 219, 0.1) !important;
 }
 
 .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
-  filter: invert(0.92) hue-rotate(180deg);
+  filter: invert(0.92) sepia(0.12);
 }
 
 .maplibregl-ctrl-attrib {
-  background: rgba(10, 17, 30, 0.72) !important;
-  color: #94a3b8 !important;
-  border: 1px solid rgba(148, 163, 184, 0.14) !important;
-  backdrop-filter: blur(12px);
+  background: rgba(18, 18, 16, 0.78) !important;
+  color: #938d82 !important;
+  border: 1px solid rgba(237, 231, 219, 0.12) !important;
+  border-radius: 2px !important;
+  backdrop-filter: blur(8px);
   font-size: 10px !important;
+  font-family: var(--font-mono), monospace !important;
 }
 
 .maplibregl-ctrl-attrib a {
-  color: #7dd3fc !important;
+  color: #d4955a !important;
 }
 
 .maplibregl-ctrl-attrib-button {
-  background-color: rgba(15, 23, 42, 0.9) !important;
-  filter: invert(0.88);
+  background-color: rgba(18, 18, 16, 0.9) !important;
+  filter: invert(0.88) sepia(0.1);
 }

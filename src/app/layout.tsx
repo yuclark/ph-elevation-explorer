@@ -1,23 +1,33 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
+const plexSans = IBM_Plex_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
+  weight: ["400", "500", "600"],
+  variable: "--font-sans",
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
+  weight: ["400", "500", "600"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  style: ["normal", "italic"],
+  variable: "--font-serif",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "PH Terrain 3D — Philippines Interactive Elevation Explorer",
+  title: "Pilipinas — Topographic Relief Explorer",
   description:
-    "Explore the Philippine archipelago in interactive 3D terrain with Terrarium DEM elevation, zoom-adaptive contour lines, spot-height badges, and Nominatim PH search.",
+    "Interactive 3D topographic elevation atlas of the Philippine archipelago with Terrarium DEM relief, zoom-adaptive contour lines, and survey spot heights.",
 };
 
 export default function RootLayout({
@@ -26,8 +36,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
-      <body className="bg-[#050a14] font-sans text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-100">
+    <html
+      lang="en"
+      className={`${plexSans.variable} ${plexMono.variable} ${newsreader.variable} dark`}
+    >
+      <body className="bg-[#111110] font-sans text-[#ede7db] antialiased selection:bg-[#d4955a]/30 selection:text-[#f7f2e8]">
         {children}
       </body>
     </html>

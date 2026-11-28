@@ -32,7 +32,7 @@ export const SOURCE_IDS = {
   spotElevations: "spot-elevations",
 } as const;
 
-export const SPOT_BADGE_IMAGE_ID = "spot-elevation-pill";
+export const SPOT_BADGE_IMAGE_ID = "spot-elevation-tag";
 
 export function getContourLabelExpression(unit: ElevationUnit): ExpressionSpecification {
   if (unit === "ft") {
@@ -50,7 +50,7 @@ export function getSpotLabelExpression(unit: ElevationUnit): ExpressionSpecifica
 }
 
 /**
- * Create a crisp, high-contrast dark pill image with emerald accent border
+ * Crisp matte survey elevation tag with warm ochre hairline border
  * for MapLibre symbol layers (`icon-text-fit: "both"`).
  */
 export function createSpotBadgeImage(): {
@@ -59,7 +59,7 @@ export function createSpotBadgeImage(): {
   data: Uint8Array;
 } {
   const width = 96;
-  const height = 40;
+  const height = 38;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -69,20 +69,20 @@ export function createSpotBadgeImage(): {
     return { width, height, data: new Uint8Array(width * height * 4) };
   }
 
-  const r = 10;
+  const r = 3;
   const pad = 2;
 
   ctx.clearRect(0, 0, width, height);
 
-  // Dark obsidian translucent fill
+  // Matte obsidian survey tag fill
   ctx.beginPath();
   ctx.roundRect(pad, pad, width - pad * 2, height - pad * 2, r);
-  ctx.fillStyle = "rgba(9, 13, 22, 0.88)";
+  ctx.fillStyle = "rgba(17, 17, 15, 0.92)";
   ctx.fill();
 
-  // Crisp cyan-amber high-contrast border
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+  // Warm cartographic ochre hairline border
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "rgba(212, 149, 90, 0.85)";
   ctx.stroke();
 
   const imgData = ctx.getImageData(0, 0, width, height);
@@ -120,27 +120,27 @@ export function buildPhilippinesMapStyle({
     version: 8,
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
     sky: {
-      "sky-color": "#060c18",
-      "sky-horizon-blend": 0.45,
-      "horizon-color": "#112238",
-      "horizon-fog-blend": 0.65,
-      "fog-color": "#091322",
-      "fog-ground-blend": 0.7,
-      "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 5, 0.8, 12, 0.45],
+      "sky-color": "#0d0e0d",
+      "sky-horizon-blend": 0.42,
+      "horizon-color": "#1c1b18",
+      "horizon-fog-blend": 0.62,
+      "fog-color": "#151513",
+      "fog-ground-blend": 0.68,
+      "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 5, 0.72, 12, 0.38],
     },
     sources: {
       [SOURCE_IDS.darkTopo]: {
         type: "raster",
         tiles: DARK_TOPO_BASE_TILES,
         tileSize: 256,
-        attribution: "Tiles © Esri — Dark Gray Canvas",
+        attribution: "Esri Dark Gray Canvas",
         maxzoom: 16,
       },
       [SOURCE_IDS.esriSatellite]: {
         type: "raster",
         tiles: ESRI_WORLD_IMAGERY_TILES,
         tileSize: 256,
-        attribution: "Tiles © Esri — World Imagery",
+        attribution: "Esri World Imagery",
         maxzoom: 18,
       },
       [SOURCE_IDS.referenceLabels]: {
@@ -185,7 +185,7 @@ export function buildPhilippinesMapStyle({
         id: "background-ocean",
         type: "background",
         paint: {
-          "background-color": "#050a14",
+          "background-color": "#101110",
         },
       },
       {
@@ -196,9 +196,10 @@ export function buildPhilippinesMapStyle({
           visibility: isSatellite ? "none" : "visible",
         },
         paint: {
-          "raster-brightness-min": 0.02,
-          "raster-brightness-max": 0.88,
-          "raster-contrast": 0.16,
+          "raster-brightness-min": 0.03,
+          "raster-brightness-max": 0.86,
+          "raster-contrast": 0.14,
+          "raster-saturation": -0.35,
         },
       },
       {
@@ -209,8 +210,8 @@ export function buildPhilippinesMapStyle({
           visibility: isSatellite ? "visible" : "none",
         },
         paint: {
-          "raster-saturation": -0.05,
-          "raster-contrast": 0.08,
+          "raster-saturation": -0.08,
+          "raster-contrast": 0.06,
         },
       },
       {
@@ -218,11 +219,11 @@ export function buildPhilippinesMapStyle({
         type: "hillshade",
         source: SOURCE_IDS.hillshadeDem,
         paint: {
-          "hillshade-exaggeration": isSatellite ? 0.35 : 0.72,
+          "hillshade-exaggeration": isSatellite ? 0.34 : 0.78,
           "hillshade-illumination-direction": 315,
-          "hillshade-shadow-color": "#020617",
-          "hillshade-highlight-color": isSatellite ? "#fef3c7" : "#38bdf8",
-          "hillshade-accent-color": "#0f172a",
+          "hillshade-shadow-color": "#090908",
+          "hillshade-highlight-color": isSatellite ? "#f5ebd6" : "#dfd4be",
+          "hillshade-accent-color": "#1a1916",
         },
       },
       {
@@ -233,10 +234,10 @@ export function buildPhilippinesMapStyle({
           visibility: "visible",
         },
         paint: {
-          "raster-opacity": isSatellite ? 0.65 : 0.75,
+          "raster-opacity": isSatellite ? 0.58 : 0.72,
         },
       },
-      // Minor contour lines (level === 0, excluding 0m sea level)
+      // Minor contour lines (engraved topo parchment tone)
       {
         id: LAYER_IDS.contoursMinor,
         type: "line",
@@ -251,12 +252,12 @@ export function buildPhilippinesMapStyle({
         },
         paint: {
           "line-color": isSatellite
-            ? "rgba(254, 243, 199, 0.42)"
-            : "rgba(56, 189, 248, 0.30)",
-          "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.55, 13, 0.85, 15, 1.05],
+            ? "rgba(248, 236, 206, 0.38)"
+            : "rgba(222, 198, 164, 0.24)",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.5, 13, 0.8, 15, 1.0],
         },
       },
-      // Major contour lines (level > 0, excluding 0m sea level)
+      // Major index contour lines (warm ochre)
       {
         id: LAYER_IDS.contoursMajor,
         type: "line",
@@ -271,9 +272,9 @@ export function buildPhilippinesMapStyle({
         },
         paint: {
           "line-color": isSatellite
-            ? "rgba(251, 191, 36, 0.86)"
-            : "rgba(56, 189, 248, 0.78)",
-          "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.05, 13, 1.55, 15, 1.85],
+            ? "rgba(242, 198, 118, 0.88)"
+            : "rgba(216, 154, 94, 0.76)",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.0, 13, 1.45, 15, 1.75],
         },
       },
       // Major contour elevation labels
@@ -287,21 +288,21 @@ export function buildPhilippinesMapStyle({
         layout: {
           visibility: contourVisibility,
           "symbol-placement": "line",
-          "symbol-spacing": 280,
+          "symbol-spacing": 290,
           "text-field": getContourLabelExpression(unit),
           "text-font": ["Noto Sans Bold"],
-          "text-size": ["interpolate", ["linear"], ["zoom"], 9.5, 10, 13, 11.5, 15, 12.5],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 9.5, 9.5, 13, 11, 15, 12],
           "text-max-angle": 25,
           "text-padding": 6,
         },
         paint: {
-          "text-color": isSatellite ? "#fef08a" : "#bae6fd",
-          "text-halo-color": "rgba(5, 10, 20, 0.92)",
+          "text-color": isSatellite ? "#f7e6bd" : "#ead7b8",
+          "text-halo-color": "rgba(15, 15, 13, 0.94)",
           "text-halo-width": 1.6,
-          "text-halo-blur": 0.4,
+          "text-halo-blur": 0.3,
         },
       },
-      // Crisp high-contrast spot-elevation badges sampled at zoom >= 11
+      // Survey spot-elevation tags sampled at zoom >= 11
       {
         id: LAYER_IDS.spotElevationBadges,
         type: "symbol",
@@ -311,19 +312,19 @@ export function buildPhilippinesMapStyle({
           visibility: spotVisibility,
           "icon-image": SPOT_BADGE_IMAGE_ID,
           "icon-text-fit": "both",
-          "icon-text-fit-padding": [4, 9, 4, 9],
+          "icon-text-fit-padding": [3, 8, 3, 8],
           "icon-allow-overlap": false,
           "text-field": getSpotLabelExpression(unit),
           "text-font": ["Noto Sans Bold"],
-          "text-size": 12,
+          "text-size": 11.5,
           "text-letter-spacing": 0.03,
           "text-allow-overlap": false,
           "text-padding": 10,
         },
         paint: {
-          "text-color": "#f8fafc",
-          "text-halo-color": "rgba(2, 6, 23, 0.7)",
-          "text-halo-width": 0.6,
+          "text-color": "#f4efe4",
+          "text-halo-color": "rgba(15, 15, 13, 0.75)",
+          "text-halo-width": 0.5,
         },
       },
     ],

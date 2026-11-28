@@ -298,34 +298,34 @@ export function PhilippinesElevationExplorer() {
     map.setPaintProperty(
       LAYER_IDS.referenceLabels,
       "raster-opacity",
-      isSatellite ? 0.65 : 0.75
+      isSatellite ? 0.58 : 0.72
     );
 
     // Tune hillshade & contour colors for optimal contrast on each basemap
     map.setPaintProperty(
       LAYER_IDS.hillshade,
       "hillshade-exaggeration",
-      isSatellite ? 0.35 : 0.72
+      isSatellite ? 0.34 : 0.78
     );
     map.setPaintProperty(
       LAYER_IDS.hillshade,
       "hillshade-highlight-color",
-      isSatellite ? "#fef3c7" : "#38bdf8"
+      isSatellite ? "#f5ebd6" : "#dfd4be"
     );
     map.setPaintProperty(
       LAYER_IDS.contoursMinor,
       "line-color",
-      isSatellite ? "rgba(254, 243, 199, 0.42)" : "rgba(56, 189, 248, 0.30)"
+      isSatellite ? "rgba(248, 236, 206, 0.38)" : "rgba(222, 198, 164, 0.24)"
     );
     map.setPaintProperty(
       LAYER_IDS.contoursMajor,
       "line-color",
-      isSatellite ? "rgba(251, 191, 36, 0.86)" : "rgba(56, 189, 248, 0.78)"
+      isSatellite ? "rgba(242, 198, 118, 0.88)" : "rgba(216, 154, 94, 0.76)"
     );
     map.setPaintProperty(
       LAYER_IDS.contourLabels,
       "text-color",
-      isSatellite ? "#fef08a" : "#bae6fd"
+      isSatellite ? "#f7e6bd" : "#ead7b8"
     );
   }, [basemap, mapReady]);
 
@@ -449,9 +449,9 @@ export function PhilippinesElevationExplorer() {
 
       const cameraTarget = getCameraForSearchResult(result);
 
-      // Subtle glowing beacon marker at searched location
+      // Precision survey crosshair marker at searched location
       const markerEl = document.createElement("div");
-      markerEl.className = "ph-search-beacon";
+      markerEl.className = "ph-survey-marker";
       searchMarkerRef.current = new maplibregl.Marker({
         element: markerEl,
         anchor: "center",
@@ -472,7 +472,7 @@ export function PhilippinesElevationExplorer() {
   );
 
   return (
-    <main className="relative h-dvh w-screen overflow-hidden bg-[#050a14] select-none">
+    <main className="relative h-dvh w-screen overflow-hidden bg-[#111110] select-none">
       {/* Full-bleed 3D WebGL Map Canvas */}
       <div
         ref={containerRef}
@@ -480,9 +480,9 @@ export function PhilippinesElevationExplorer() {
         aria-label="Interactive 3D Elevation Map of the Philippines"
       />
 
-      {/* Floating Glassmorphic UI Overlay */}
+      {/* Floating Cartographic UI Overlay */}
       <div className="pointer-events-none fixed inset-0 z-10">
-        {/* Top-Left: Brand + Nominatim Search */}
+        {/* Top-Left: Atlas Masthead + Nominatim Search */}
         <div className="absolute top-4 left-4 right-4 sm:right-auto">
           <SearchBar
             onSelectLocation={handleSelectSearchLocation}
@@ -490,7 +490,7 @@ export function PhilippinesElevationExplorer() {
           />
         </div>
 
-        {/* Top-Right: Single responsive Terrain Controls Panel */}
+        {/* Top-Right: Single responsive Map & Relief Controls Panel */}
         <div className="absolute top-28 right-4 sm:top-4">
           <ControlsPanel
             basemap={basemap}
@@ -510,8 +510,8 @@ export function PhilippinesElevationExplorer() {
           />
         </div>
 
-        {/* Bottom-Left (above Quick Fly bar): Live Telemetry HUD */}
-        <div className="absolute bottom-[88px] left-4 hidden sm:block">
+        {/* Bottom-Left (above Quick Fly rail): Survey Telemetry HUD */}
+        <div className="absolute bottom-[74px] left-4 hidden sm:block">
           <ElevationHud
             cursor={cursor}
             zoom={camera.zoom}
@@ -523,7 +523,7 @@ export function PhilippinesElevationExplorer() {
         </div>
 
         {/* Bottom-Center: Quick Fly Iconic Philippine Presets */}
-        <div className="absolute inset-x-3 bottom-4">
+        <div className="absolute inset-x-4 bottom-3.5">
           <QuickFlyBar
             activePresetId={activePresetId}
             unit={unit}

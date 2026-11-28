@@ -1,17 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  ChevronDown,
-  ChevronUp,
-  Layers,
-  Map as MapIcon,
-  Mountain,
-  Ruler,
-  Satellite,
-  SlidersHorizontal,
-  Triangle,
-} from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   getActiveContourInterval,
   type BasemapId,
@@ -55,103 +45,98 @@ export function ControlsPanel({
   const contourInterval = getActiveContourInterval(zoom, unit);
 
   return (
-    <aside className="pointer-events-auto w-72 max-w-[calc(100vw-2rem)]">
-      <div className="glass-panel overflow-hidden rounded-2xl shadow-2xl">
+    <aside className="pointer-events-auto w-[248px] max-w-[calc(100vw-2rem)]">
+      <div className="atlas-panel overflow-hidden rounded-[3px]">
         {/* Header */}
         <button
           type="button"
           onClick={() => setCollapsed((prev) => !prev)}
-          className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-white/5"
+          className="flex w-full items-center justify-between px-3.5 py-2.5 text-left transition-colors hover:bg-[#ede7db]/[0.04]"
         >
-          <span className="flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-slate-200 uppercase">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-sky-400" />
-            Terrain Controls
+          <span className="font-mono text-[10.5px] font-medium tracking-[0.12em] text-[#cfc8ba] uppercase">
+            Map &amp; Relief
           </span>
           {collapsed ? (
-            <ChevronDown className="h-4 w-4 text-slate-400" />
+            <ChevronDown className="h-3.5 w-3.5 text-[#8c877c]" />
           ) : (
-            <ChevronUp className="h-4 w-4 text-slate-400" />
+            <ChevronUp className="h-3.5 w-3.5 text-[#8c877c]" />
           )}
         </button>
 
         {!collapsed && (
-          <div className="space-y-4 border-t border-white/8 px-4 py-3.5">
-            {/* Basemap Switcher */}
-            <div>
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-slate-400">
-                <span>Basemap</span>
-                <span className="text-[10px] text-slate-500">
-                  {basemap === "dark-topo" ? "Dark Topographic" : "ESRI Imagery"}
-                </span>
+          <div className="divide-y divide-[#ede7db]/10 border-t border-[#ede7db]/10">
+            {/* Basemap & Units */}
+            <div className="space-y-3 px-3.5 py-3">
+              <div>
+                <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] tracking-[0.06em] text-[#8c877c] uppercase">
+                  <span>Basemap</span>
+                  <span>{basemap === "dark-topo" ? "Topo" : "Esri"}</span>
+                </div>
+                <div className="grid grid-cols-2 border border-[#ede7db]/15 bg-[#0c0c0b]/70 p-0.5 rounded-[2px]">
+                  <button
+                    type="button"
+                    onClick={() => onChangeBasemap("dark-topo")}
+                    className={`rounded-[1px] py-1 text-[11.5px] font-medium transition-colors ${
+                      basemap === "dark-topo"
+                        ? "bg-[#ede7db] text-[#111110]"
+                        : "text-[#9c968b] hover:text-[#ede7db]"
+                    }`}
+                  >
+                    Dark Topo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeBasemap("satellite")}
+                    className={`rounded-[1px] py-1 text-[11.5px] font-medium transition-colors ${
+                      basemap === "satellite"
+                        ? "bg-[#ede7db] text-[#111110]"
+                        : "text-[#9c968b] hover:text-[#ede7db]"
+                    }`}
+                  >
+                    Satellite
+                  </button>
+                </div>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-950/60 p-1">
-                <button
-                  type="button"
-                  onClick={() => onChangeBasemap("dark-topo")}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all ${
-                    basemap === "dark-topo"
-                      ? "bg-sky-500/25 text-sky-200 ring-1 ring-sky-400/40"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  <MapIcon className="h-3.5 w-3.5" />
-                  Dark Topo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeBasemap("satellite")}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all ${
-                    basemap === "satellite"
-                      ? "bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/40"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  <Satellite className="h-3.5 w-3.5" />
-                  Satellite
-                </button>
+
+              <div>
+                <div className="mb-1.5 font-mono text-[10px] tracking-[0.06em] text-[#8c877c] uppercase">
+                  Units
+                </div>
+                <div className="grid grid-cols-2 border border-[#ede7db]/15 bg-[#0c0c0b]/70 p-0.5 rounded-[2px]">
+                  <button
+                    type="button"
+                    onClick={() => onChangeUnit("m")}
+                    className={`rounded-[1px] py-1 text-[11.5px] font-medium transition-colors ${
+                      unit === "m"
+                        ? "bg-[#ede7db] text-[#111110]"
+                        : "text-[#9c968b] hover:text-[#ede7db]"
+                    }`}
+                  >
+                    Meters (m)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeUnit("ft")}
+                    className={`rounded-[1px] py-1 text-[11.5px] font-medium transition-colors ${
+                      unit === "ft"
+                        ? "bg-[#ede7db] text-[#111110]"
+                        : "text-[#9c968b] hover:text-[#ede7db]"
+                    }`}
+                  >
+                    Feet (ft)
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* Unit Toggle */}
-            <div>
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-slate-400">
-                <span className="flex items-center gap-1.5">
-                  <Ruler className="h-3 w-3 text-sky-400" />
-                  Elevation Units
+            {/* Vertical Exaggeration */}
+            <div className="px-3.5 py-3">
+              <div className="mb-2 flex items-baseline justify-between">
+                <span className="font-mono text-[10px] tracking-[0.06em] text-[#8c877c] uppercase">
+                  Vertical Scale
                 </span>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-950/60 p-1">
-                <button
-                  type="button"
-                  onClick={() => onChangeUnit("m")}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all ${
-                    unit === "m"
-                      ? "bg-sky-500/25 text-sky-200 ring-1 ring-sky-400/40"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  Meters (m)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeUnit("ft")}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all ${
-                    unit === "ft"
-                      ? "bg-sky-500/25 text-sky-200 ring-1 ring-sky-400/40"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  Feet (ft)
-                </button>
-              </div>
-            </div>
-
-            {/* 3D Exaggeration Slider */}
-            <div>
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium">
-                <span className="text-slate-400">3D Exaggeration</span>
-                <span className="rounded-md bg-sky-500/15 px-1.5 py-0.5 font-mono text-xs font-semibold text-sky-300">
-                  {exaggeration.toFixed(1)}x
+                <span className="font-mono text-xs font-medium tabular-nums text-[#d4955a]">
+                  {exaggeration.toFixed(1)}×
                 </span>
               </div>
               <input
@@ -163,51 +148,47 @@ export function ControlsPanel({
                 disabled={!showTerrain}
                 onChange={(e) => onChangeExaggeration(Number.parseFloat(e.target.value))}
                 aria-label="3D vertical exaggeration"
-                className="terrain-slider w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                className="relief-slider w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
               />
-              <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-500">
-                <span>1.0x</span>
-                <span>1.5x</span>
-                <span>2.0x</span>
-                <span>3.0x</span>
+              <div className="mt-1.5 flex justify-between font-mono text-[9.5px] tabular-nums text-[#706b62]">
+                <span>1.0×</span>
+                <span>1.5×</span>
+                <span>2.0×</span>
+                <span>3.0×</span>
               </div>
             </div>
 
-            {/* Layer Toggles */}
-            <div className="space-y-1.5">
-              <div className="mb-1 text-[11px] font-medium text-slate-400">Layers</div>
-
-              <ToggleRow
-                icon={<Layers className="h-3.5 w-3.5" />}
-                label="Contour Lines"
-                sublabel={
-                  contourInterval ? `Active: ${contourInterval}` : "Visible at zoom ≥ 9"
-                }
-                checked={showContours}
-                onToggle={onToggleContours}
-              />
-
-              <ToggleRow
-                icon={<Triangle className="h-3.5 w-3.5" />}
-                label="Spot-Height Badges"
-                sublabel={
-                  zoom >= 11
-                    ? showTerrain
-                      ? `${spotBadgeCount} local peaks shown`
-                      : "Enable 3D terrain"
-                    : "Activates at zoom ≥ 11"
-                }
-                checked={showSpotBadges}
-                onToggle={onToggleSpotBadges}
-              />
-
-              <ToggleRow
-                icon={<Mountain className="h-3.5 w-3.5" />}
-                label="3D Terrain"
-                sublabel="AWS Terrarium DEM"
-                checked={showTerrain}
-                onToggle={onToggleTerrain}
-              />
+            {/* Layer checklist */}
+            <div className="px-3.5 py-2.5">
+              <div className="mb-1.5 font-mono text-[10px] tracking-[0.06em] text-[#8c877c] uppercase">
+                Overlays
+              </div>
+              <div className="space-y-0.5">
+                <LayerRow
+                  label="Contour Lines"
+                  meta={contourInterval ?? "Z9+"}
+                  checked={showContours}
+                  onToggle={onToggleContours}
+                />
+                <LayerRow
+                  label="Spot Heights"
+                  meta={
+                    zoom >= 11
+                      ? showTerrain
+                        ? `${spotBadgeCount} pts`
+                        : "Off"
+                      : "Z11+"
+                  }
+                  checked={showSpotBadges}
+                  onToggle={onToggleSpotBadges}
+                />
+                <LayerRow
+                  label="3D Relief"
+                  meta="Terrarium"
+                  checked={showTerrain}
+                  onToggle={onToggleTerrain}
+                />
+              </div>
             </div>
           </div>
         )}
@@ -216,48 +197,41 @@ export function ControlsPanel({
   );
 }
 
-interface ToggleRowProps {
-  icon: React.ReactNode;
+interface LayerRowProps {
   label: string;
-  sublabel: string;
+  meta: string;
   checked: boolean;
   onToggle: () => void;
 }
 
-function ToggleRow({ icon, label, sublabel, checked, onToggle }: ToggleRowProps) {
+function LayerRow({ label, meta, checked, onToggle }: LayerRowProps) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       onClick={onToggle}
-      className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/5 bg-white/[0.02] px-2.5 py-2 text-left transition-colors hover:bg-white/[0.06]"
+      className="flex w-full items-center justify-between gap-2 rounded-[2px] px-1 py-1.5 text-left transition-colors hover:bg-[#ede7db]/[0.05]"
     >
-      <div className="flex min-w-0 items-center gap-2.5">
+      <span className="flex items-center gap-2.5">
         <span
-          className={`shrink-0 transition-colors ${
-            checked ? "text-sky-400" : "text-slate-500"
+          className={`flex h-3 w-3 shrink-0 items-center justify-center border transition-colors ${
+            checked
+              ? "border-[#d4955a] bg-[#d4955a]"
+              : "border-[#ede7db]/30 bg-transparent"
           }`}
         >
-          {icon}
+          {checked && <span className="h-1.5 w-1.5 bg-[#111110]" />}
         </span>
-        <div className="min-w-0">
-          <div className="truncate text-xs font-medium text-slate-100">{label}</div>
-          <div className="truncate text-[10px] text-slate-400">{sublabel}</div>
-        </div>
-      </div>
-
-      <span
-        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-          checked ? "bg-sky-500" : "bg-slate-700"
-        }`}
-      >
         <span
-          className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
-            checked ? "translate-x-4.5" : "translate-x-1"
+          className={`text-[12.5px] transition-colors ${
+            checked ? "text-[#ede7db]" : "text-[#7d786e]"
           }`}
-        />
+        >
+          {label}
+        </span>
       </span>
+      <span className="font-mono text-[10px] tabular-nums text-[#8c877c]">{meta}</span>
     </button>
   );
 }
