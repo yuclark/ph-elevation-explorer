@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="10" fill="#111110"/>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="8" fill="none" stroke="#ede7db" stroke-opacity="0.18" stroke-width="1.5"/>
+
+  <!-- Outer topographic contour rings -->
+  <path d="M11 49 C15 39, 22 33, 32 33 C42 33, 49 39, 53 49" fill="none" stroke="#ede7db" stroke-opacity="0.22" stroke-width="2" stroke-linecap="round"/>
+  <path d="M16 49 C19 37, 25 27, 32 27 C39 27, 45 37, 48 49" fill="none" stroke="#d4955a" stroke-opacity="0.58" stroke-width="2.2" stroke-linecap="round"/>
+
+  <!-- Primary Mayon-inspired relief cone contour -->
+  <path d="M14 49 L29 19 L32 15 L35 19 L50 49" fill="none" stroke="#d4955a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- Inner elevation contour bands -->
+  <path d="M23.5 34 Q32 37.5 40.5 34" fill="none" stroke="#ede7db" stroke-opacity="0.45" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M20 42 Q32 46 44 42" fill="none" stroke="#d4955a" stroke-opacity="0.72" stroke-width="1.8" stroke-linecap="round"/>
+
+  <!-- Survey summit triangle -->
+  <polygon points="32,12 28.5,18.5 35.5,18.5" fill="#f3ede1"/>
+</svg>
