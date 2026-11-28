@@ -5,10 +5,10 @@ import {
   ESRI_WORLD_IMAGERY_TILES,
   METERS_TO_FEET,
   PH_CONTOUR_THRESHOLDS,
-  TERRARIUM_DEM_URL,
   type BasemapId,
   type ElevationUnit,
 } from "./ph-presets";
+import { SMOOTH_TERRARIUM_URL } from "./smooth-terrarium";
 import { EMPTY_SPOT_COLLECTION } from "./spot-elevation";
 
 export const LAYER_IDS = {
@@ -151,17 +151,17 @@ export function buildPhilippinesMapStyle({
       },
       [SOURCE_IDS.terrainDem]: {
         type: "raster-dem",
-        tiles: [TERRARIUM_DEM_URL],
+        tiles: [SMOOTH_TERRARIUM_URL],
         encoding: "terrarium",
         tileSize: 256,
-        maxzoom: 13,
+        maxzoom: 12,
       },
       [SOURCE_IDS.hillshadeDem]: {
         type: "raster-dem",
-        tiles: [TERRARIUM_DEM_URL],
+        tiles: [SMOOTH_TERRARIUM_URL],
         encoding: "terrarium",
         tileSize: 256,
-        maxzoom: 13,
+        maxzoom: 12,
       },
       [SOURCE_IDS.contours]: {
         type: "vector",

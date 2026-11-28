@@ -31,6 +31,7 @@ import {
   queryTrueElevationMeters,
   sampleViewportSpotElevations,
 } from "@/lib/spot-elevation";
+import { registerSmoothTerrariumProtocol } from "@/lib/smooth-terrarium";
 import { SearchBar } from "./SearchBar";
 import { ControlsPanel } from "./ControlsPanel";
 import { ElevationHud, type CursorTelemetry } from "./ElevationHud";
@@ -43,7 +44,7 @@ function getSharedDemSource() {
     singletonDemSource = new mlcontour.DemSource({
       url: TERRARIUM_DEM_URL,
       encoding: "terrarium",
-      maxzoom: 13,
+      maxzoom: 12,
       worker: false,
       cacheSize: 120,
       timeoutMs: 12000,
@@ -130,6 +131,7 @@ export function PhilippinesElevationExplorer() {
 
     // Point MapLibre GL JS v6 to the standalone ESM worker served from /public
     maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
+    registerSmoothTerrariumProtocol(maplibregl);
 
     const demSource = getSharedDemSource();
     const contourTileUrl = demSource.contourProtocolUrl({
