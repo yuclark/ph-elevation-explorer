@@ -1,4 +1,5 @@
 import type * as MapLibreGL from "maplibre-gl";
+import { convertIndexedToRgb, decode as decodePng, encode as encodePng } from "fast-png";
 import { TERRARIUM_DEM_URL } from "./ph-presets";
 
 export const SMOOTH_TERRARIUM_PROTOCOL = "smooth-terrarium";
@@ -9,17 +10,22 @@ const tileCache = new Map<string, ArrayBuffer>();
 const inflight = new Map<string, Promise<ArrayBuffer>>();
 let isRegistered = false;
 
-function decodeTerrarium(rgba: Uint8ClampedArray, size: number): Float32Array {
-  const out = new Float32Array(size);
-  for (let i = 0; i < size; i++) {
-    const o = i * 4;
-    out[i] = rgba[o] * 256 + rgba[o + 1] + rgba[o + 2] / 256 - 32768;
+function decodeTerrariumPixels(
+  data: ArrayLike<number>,
+  channels: number,
+  pixelCount: number
+): Float32Array {
+  const out = new Float32Array(pixelCount);
+  for (let i = 0; i < pixelCount; i++) {
+    const o = i * channels;
+    out[i] = data[o] * 256 + data[o + 1] + data[o + 2] / 256 - 32768;
   }
   return out;
 }
 
-function encodeTerrarium(elev: Float32Array, rgba: Uint8ClampedArray): void {
+function encodeTerrariumRgb(elev: Float32Array): Uint8Array {
   const len = elev.length;
+  const rgb = new Uint8Array(len * 3);
   for (let i = 0; i < len; i++) {
     const clamped = Math.max(-32768, Math.min(32767.996, elev[i]));
     const shifted = clamped + 32768;
@@ -27,12 +33,12 @@ function encodeTerrarium(elev: Float32Array, rgba: Uint8ClampedArray): void {
     const rem = shifted - r * 256;
     const g = Math.floor(rem);
     const b = Math.min(255, Math.round((rem - g) * 256));
-    const o = i * 4;
-    rgba[o] = r;
-    rgba[o + 1] = g;
-    rgba[o + 2] = b;
-    rgba[o + 3] = 255;
+    const o = i * 3;
+    rgb[o] = r;
+    rgb[o + 1] = g;
+    rgb[o + 2] = b;
   }
+  return rgb;
 }
 
 /**
@@ -48,7 +54,6 @@ function gaussianPass5(
   const wMax = w - 1;
   const hMax = h - 1;
 
-  // Horizontal pass
   for (let y = 0; y < h; y++) {
     const row = y * w;
     for (let x = 0; x < w; x++) {
@@ -66,7 +71,6 @@ function gaussianPass5(
     }
   }
 
-  // Vertical pass
   for (let y = 0; y < h; y++) {
     const ym2 = (y > 1 ? y - 2 : 0) * w;
     const ym1 = (y > 0 ? y - 1 : 0) * w;
@@ -102,8 +106,7 @@ function sortSmall(arr: Float32Array, len: number): void {
 
 /**
  * Percentile-ring outlier rejection at a given pixel radius.
- * Uses p25/p50/p75 (IQR) of a 16-point ring instead of min/max so that even
- * wide (3-6px) or clustered urban radar spikes cannot mask each other.
+ * Uses p25/p50/p75 (IQR) of a 16-point ring so wide or clustered SRTM spikes cannot mask each other.
  */
 function despikeRingPass(
   src: Float32Array,
@@ -117,11 +120,13 @@ function despikeRingPass(
   const wMax = w - 1;
   const hMax = h - 1;
 
-  // 16 evenly spaced points on a circle of given radius
   const offsets: [number, number][] = [];
   for (let k = 0; k < 16; k++) {
     const angle = (k * Math.PI * 2) / 16;
-    offsets.push([Math.round(Math.cos(angle) * radius), Math.round(Math.sin(angle) * radius)]);
+    offsets.push([
+      Math.round(Math.cos(angle) * radius),
+      Math.round(Math.sin(angle) * radius),
+    ]);
   }
 
   const samples = new Float32Array(16);
@@ -153,25 +158,16 @@ function despikeRingPass(
   return out;
 }
 
-/**
- * Remove isolated and clustered SRTM radar/building/tower spikes and pits before smoothing.
- * Runs two percentile-ring passes (radius 5px ~190m and radius 9px ~340m at z=12) so
- * single-pixel, wide (3-6px), and clustered 200m+ urban cones are completely eliminated
- * while continuous real hills, escarpments, and volcanoes remain untouched.
- */
 function despikeElevations(raw: Float32Array, w: number, h: number): Float32Array {
-  // Pass 1: Catch 1-4px spikes & pits using a 5px (~190m) percentile ring
   const pass1 = despikeRingPass(raw, w, h, 5, 34, 16);
-  // Pass 2: Catch wider 5-8px urban cones & clusters using a 9px (~340m) percentile ring
-  const pass2 = despikeRingPass(pass1, w, h, 9, 44, 20);
-  return pass2;
+  return despikeRingPass(pass1, w, h, 9, 44, 20);
 }
 
 /**
  * Relief-adaptive elevation smoother:
- * - Despikes isolated SRTM radar/tower needle outliers.
+ * - Despikes isolated and clustered SRTM radar/tower needle outliers.
  * - Suppresses high-frequency SRTM 30m building/canopy radar noise in flat urban
- *   and coastal plains (eliminating the "wobbly" road/city artifact at high zoom).
+ *   and coastal plains (eliminating wobbly roads at high zoom).
  * - Preserves steep mountain ridges, volcano cones, and escarpments.
  * - Flattens sub-meter coastal/ocean speckle cleanly to sea level.
  */
@@ -185,11 +181,9 @@ function smoothElevationsAdaptive(
   const n = w * h;
   const tmp = new Float32Array(n);
 
-  // Light smoothing (1 pass) — removes single-pixel SRTM spikes while preserving ridges
   const gentle = new Float32Array(n);
   gaussianPass5(cleaned, tmp, gentle, w, h);
 
-  // At low overview zooms (z <= 8), light smoothing is plenty
   if (z <= 8) {
     for (let i = 0; i < n; i++) {
       if (gentle[i] <= 0.4) gentle[i] = 0;
@@ -197,7 +191,6 @@ function smoothElevationsAdaptive(
     return gentle;
   }
 
-  // Strong smoothing (8 passes, sigma ~ 4px) — eliminates urban building/tree DSM bumps
   let cur = new Float32Array(gentle);
   let nxt = new Float32Array(n);
   const strongPasses = z >= 11 ? 10 : 5;
@@ -209,8 +202,6 @@ function smoothElevationsAdaptive(
   }
   const smooth = cur;
 
-  // Blend based on macro slope (from `smooth`) and altitude:
-  // Flat lowlands & cities -> ~100% smooth; steep mountains -> ~100% gentle
   const out = new Float32Array(n);
   const wMax = w - 1;
   const hMax = h - 1;
@@ -224,7 +215,6 @@ function smoothElevationsAdaptive(
       const idx = row + x;
       const sVal = smooth[idx];
 
-      // Flatten ocean/tidal speckle
       if (sVal <= 0.6 && gentle[idx] <= 1.5) {
         out[idx] = 0;
         continue;
@@ -235,9 +225,8 @@ function smoothElevationsAdaptive(
 
       const gx = (smooth[row + xp] - smooth[row + xm]) * 0.5;
       const gy = (smooth[yp + x] - smooth[ym + x]) * 0.5;
-      const slope = Math.hypot(gx, gy); // meters per pixel
+      const slope = Math.hypot(gx, gy);
 
-      // Smoothstep mountain weight from slope (2.5m/px .. 9m/px) and altitude (90m .. 260m)
       const slopeT = Math.max(0, Math.min(1, (slope - 2.2) / 6.8));
       const altT = Math.max(0, Math.min(1, (sVal - 90) / 170));
       const mountainWeight = Math.max(slopeT, altT * 0.85);
@@ -251,42 +240,12 @@ function smoothElevationsAdaptive(
   return out;
 }
 
-async function encodeImageDataToPng(
-  rgba: Uint8ClampedArray,
-  w: number,
-  h: number
-): Promise<ArrayBuffer> {
-  if (typeof OffscreenCanvas !== "undefined") {
-    const canvas = new OffscreenCanvas(w, h);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Failed to acquire 2D context on OffscreenCanvas");
-    const img = ctx.createImageData(w, h);
-    img.data.set(rgba);
-    ctx.putImageData(img, 0, 0);
-    const blob = await canvas.convertToBlob({ type: "image/png" });
-    return blob.arrayBuffer();
-  }
-
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Failed to acquire 2D context on canvas");
-  const img = ctx.createImageData(w, h);
-  img.data.set(rgba);
-  ctx.putImageData(img, 0, 0);
-
-  return new Promise<ArrayBuffer>((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        reject(new Error("Failed to encode smoothed Terrarium PNG"));
-        return;
-      }
-      blob.arrayBuffer().then(resolve, reject);
-    }, "image/png");
-  });
-}
-
+/**
+ * Pure-JS PNG fetch, decode, smooth, and re-encode pipeline.
+ * Avoids HTMLCanvasElement / OffscreenCanvas entirely so privacy browsers
+ * (Brave Shields, Firefox RFP) cannot inject canvas fingerprint noise into
+ * Terrarium RGB channels (where +1 in Red = +256m terrain spike).
+ */
 async function fetchAndSmoothTile(
   z: number,
   x: number,
@@ -296,7 +255,6 @@ async function fetchAndSmoothTile(
   const key = `${z}/${x}/${y}`;
   const cached = tileCache.get(key);
   if (cached) {
-    // Refresh LRU order
     tileCache.delete(key);
     tileCache.set(key, cached);
     return cached.slice(0);
@@ -318,37 +276,32 @@ async function fetchAndSmoothTile(
       throw new Error(`Terrarium DEM tile ${key} failed (${res.status})`);
     }
 
-    const blob = await res.blob();
-    const bitmap = await createImageBitmap(blob, {
-      colorSpaceConversion: "none",
-      premultiplyAlpha: "none",
-    });
-    const w = bitmap.width;
-    const h = bitmap.height;
+    const rawBytes = new Uint8Array(await res.arrayBuffer());
+    const decoded = decodePng(rawBytes);
+    const w = decoded.width;
+    const h = decoded.height;
 
-    let rgba: Uint8ClampedArray;
-    if (typeof OffscreenCanvas !== "undefined") {
-      const canvas = new OffscreenCanvas(w, h);
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (!ctx) throw new Error("OffscreenCanvas 2D unavailable");
-      ctx.drawImage(bitmap, 0, 0);
-      rgba = ctx.getImageData(0, 0, w, h).data;
-    } else {
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (!ctx) throw new Error("Canvas 2D unavailable");
-      ctx.drawImage(bitmap, 0, 0);
-      rgba = ctx.getImageData(0, 0, w, h).data;
-    }
-    bitmap.close();
+    const pixelData = decoded.palette
+      ? convertIndexedToRgb(decoded)
+      : decoded.data;
+    const channels = decoded.palette ? 3 : decoded.channels;
 
-    const rawElev = decodeTerrarium(rgba, w * h);
+    const rawElev = decodeTerrariumPixels(pixelData, channels, w * h);
     const smoothElev = smoothElevationsAdaptive(rawElev, w, h, z);
-    encodeTerrarium(smoothElev, rgba);
+    const rgbOut = encodeTerrariumRgb(smoothElev);
 
-    const pngBuffer = await encodeImageDataToPng(rgba, w, h);
+    const pngBytes = encodePng({
+      width: w,
+      height: h,
+      data: rgbOut,
+      channels: 3,
+      depth: 8,
+    });
+
+    const pngBuffer = pngBytes.buffer.slice(
+      pngBytes.byteOffset,
+      pngBytes.byteOffset + pngBytes.byteLength
+    ) as ArrayBuffer;
 
     if (tileCache.size >= MAX_CACHE_ENTRIES) {
       const oldestKey = tileCache.keys().next().value;
