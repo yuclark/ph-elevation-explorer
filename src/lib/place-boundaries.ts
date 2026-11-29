@@ -19,6 +19,8 @@ export interface ClickedPlaceTarget {
   lat: number;
   parentHint?: string;
   searchQuery?: string;
+  osmType?: "node" | "way" | "relation";
+  osmId?: number;
 }
 
 export interface ParentRegionChip {
@@ -714,6 +716,27 @@ export async function resolvePlaceBoundary(
   if (cached) return cached;
 
   const threshold = getPolygonThreshold(target.tier);
+
+  // Direct OSM lookup when restoring from a shared URL or exact OSM reference
+  if (target.osmType && target.osmId && target.osmType !== "node") {
+    const osmCacheKey = `osm:${target.osmType}:${target.osmId}`;
+    const cachedOsm = boundaryCache.get(osmCacheKey);
+    if (cachedOsm) return cachedOsm;
+
+    const direct = await fetchNominatimLookup(
+      target.osmType,
+      target.osmId,
+      threshold,
+      signal
+    );
+    if (direct && isPolygonalGeoJSON(direct.geojson)) {
+      const resolved = finalizeResolvedBoundary(direct, target);
+      boundaryCache.set(osmCacheKey, resolved);
+      boundaryCache.set(cacheKey, resolved);
+      return resolved;
+    }
+  }
+
   const candidates: RawBoundaryCandidate[] = [];
   let reverseContext: RawBoundaryCandidate | null = null;
 
