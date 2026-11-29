@@ -41,6 +41,26 @@ const VALID_TIERS: ReadonlySet<PlaceTier> = new Set([
   "place",
 ]);
 
+const MAX_URL_TEXT_LENGTH = 100;
+const UNSAFE_URL_CHARS = /[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+
+/**
+ * Strip control characters and Unicode bidi-override spoofing sequences from
+ * untrusted URL query strings before rendering them in the UI or querying APIs.
+ */
+export function sanitizeUrlText(
+  raw: string | null,
+  maxLength = MAX_URL_TEXT_LENGTH
+): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw
+    .replace(UNSAFE_URL_CHARS, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
 function isWithinPhBounds(lng: number, lat: number): boolean {
   return (
     Number.isFinite(lng) &&
@@ -91,7 +111,9 @@ export function parseUrlLocationState(search: string): UrlLocationState | null {
   const pitch = parseOptionalNumber(params.get("p"), 0, 78);
   const bearing = parseOptionalNumber(params.get("b"), -180, 180);
 
-  const presetId = params.get("preset")?.trim();
+  const rawPresetId = sanitizeUrlText(params.get("preset"), 48);
+  const presetId =
+    rawPresetId && /^[a-z0-9-]+$/i.test(rawPresetId) ? rawPresetId.toLowerCase() : undefined;
   if (presetId) {
     return {
       kind: "preset",
@@ -108,7 +130,7 @@ export function parseUrlLocationState(search: string): UrlLocationState | null {
     return null;
   }
 
-  const placeName = params.get("place")?.trim();
+  const placeName = sanitizeUrlText(params.get("place"), MAX_URL_TEXT_LENGTH);
   if (placeName) {
     const rawTier = (params.get("tier")?.trim().toLowerCase() ?? "place") as PlaceTier;
     const tier: PlaceTier = VALID_TIERS.has(rawTier) ? rawTier : "place";
@@ -125,7 +147,7 @@ export function parseUrlLocationState(search: string): UrlLocationState | null {
     };
   }
 
-  const label = params.get("label")?.trim() || undefined;
+  const label = sanitizeUrlText(params.get("label"), MAX_URL_TEXT_LENGTH);
   return {
     kind: "coordinate",
     lat,

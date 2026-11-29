@@ -18,10 +18,17 @@ interface StreetViewCardProps {
 }
 
 export function getGoogleStreetViewUrl(point: StreetViewPoint): string {
-  const normalizedHeading = ((Math.round(point.heading) % 360) + 360) % 360;
-  return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${point.lat.toFixed(
+  const safeLat = Number.isFinite(point.lat)
+    ? Math.max(-90, Math.min(90, point.lat))
+    : 14.5995;
+  const safeLng = Number.isFinite(point.lng)
+    ? Math.max(-180, Math.min(180, point.lng))
+    : 120.9842;
+  const safeHeading = Number.isFinite(point.heading) ? Math.round(point.heading) : 0;
+  const normalizedHeading = ((safeHeading % 360) + 360) % 360;
+  return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${safeLat.toFixed(
     6
-  )},${point.lng.toFixed(6)}&heading=${normalizedHeading}&pitch=0`;
+  )},${safeLng.toFixed(6)}&heading=${normalizedHeading}&pitch=0`;
 }
 
 export function StreetViewCard({
