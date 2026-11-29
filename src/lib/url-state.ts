@@ -206,3 +206,36 @@ export function replaceUrlLocationState(state: UrlLocationState | null): void {
     window.history.replaceState(null, "", nextUrl);
   }
 }
+
+/**
+ * Copy the current shareable map URL to the clipboard with a safe fallback
+ * when navigator.clipboard is unavailable.
+ */
+export async function copyCurrentUrlToClipboard(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  const url = window.location.href;
+
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(url);
+      return true;
+    }
+  } catch {
+    // Fall through to legacy textarea copy
+  }
+
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = url;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}

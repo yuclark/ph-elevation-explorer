@@ -1,12 +1,14 @@
 "use client";
 
-import { Loader2, Maximize2, RotateCw, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Link2, Loader2, Maximize2, RotateCw, X } from "lucide-react";
 import {
   formatPlaceTierLabel,
   type ClickedPlaceTarget,
   type ParentRegionChip,
   type ResolvedPlaceBoundary,
 } from "@/lib/place-boundaries";
+import { copyCurrentUrlToClipboard } from "@/lib/url-state";
 
 export interface SelectedPlaceState {
   target: ClickedPlaceTarget;
@@ -34,6 +36,31 @@ export function PlaceRegionCard({
   const activeTier = boundary?.tier ?? target.tier;
   const activeName = boundary?.name ?? target.name;
   const isApprox = boundary?.isApproximate ?? false;
+
+  const [copied, setCopied] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setCopied(false);
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, [activeName, activeTier]);
+
+  const handleCopyLink = async () => {
+    const ok = await copyCurrentUrlToClipboard();
+    if (!ok) return;
+    setCopied(true);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => {
+      setCopied(false);
+      copiedTimerRef.current = null;
+    }, 1800);
+  };
 
   return (
     <div className="pointer-events-auto w-full max-w-[300px]">
@@ -133,8 +160,30 @@ export function PlaceRegionCard({
             </button>
             <button
               type="button"
+              onClick={() => void handleCopyLink()}
+              title="Copy shareable link to this region"
+              className={`flex min-h-[32px] items-center justify-center gap-1 rounded-[2px] border px-2.5 py-1 font-mono text-[10.5px] transition-colors ${
+                copied
+                  ? "border-[#d4955a] bg-[#d4955a]/15 text-[#f3ede1]"
+                  : "border-[#ede7db]/16 text-[#cfc8ba] hover:border-[#d4955a]/60 hover:text-[#f3ede1]"
+              }`}
+            >
+              {copied ? (
+                <>
+                  <Check className="h-3 w-3 shrink-0 text-[#d4955a]" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Link2 className="h-3 w-3 shrink-0 text-[#9c968b]" />
+                  <span>Share</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={onClose}
-              className="flex min-h-[32px] items-center justify-center rounded-[2px] border border-[#ede7db]/14 px-2.5 py-1 font-mono text-[10.5px] text-[#9c968b] transition-colors hover:border-[#ede7db]/30 hover:text-[#ede7db]"
+              className="flex min-h-[32px] items-center justify-center rounded-[2px] border border-[#ede7db]/14 px-2 py-1 font-mono text-[10.5px] text-[#9c968b] transition-colors hover:border-[#ede7db]/30 hover:text-[#ede7db]"
             >
               Clear
             </button>

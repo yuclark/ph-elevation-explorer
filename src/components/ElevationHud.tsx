@@ -1,11 +1,13 @@
 "use client";
 
-import { Eye } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Eye, Link2 } from "lucide-react";
 import {
   formatElevation,
   getActiveContourInterval,
   type ElevationUnit,
 } from "@/lib/ph-presets";
+import { copyCurrentUrlToClipboard } from "@/lib/url-state";
 
 export interface CursorTelemetry {
   lng: number;
@@ -35,6 +37,30 @@ export function ElevationHud({
   streetViewMode,
   onToggleStreetViewMode,
 }: ElevationHudProps) {
+  const [copiedLink, setCopiedLink] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyShareLink = async () => {
+    const ok = await copyCurrentUrlToClipboard();
+    if (!ok) return;
+    setCopiedLink(true);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => {
+      setCopiedLink(false);
+      copiedTimerRef.current = null;
+    }, 1800);
+  };
+
   const contourInterval = getActiveContourInterval(zoom, unit);
 
   const clampedMeters =
@@ -98,10 +124,32 @@ export function ElevationHud({
         <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#ede7db]/10 pt-1.5 font-mono text-[10px] tabular-nums text-[#938d82] sm:mt-2 sm:gap-3 sm:text-[10.5px]">
           <span className="truncate sm:hidden">{formattedCoords}</span>
           <span className="hidden sm:inline">{formattedCoordsFull}</span>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {contourInterval && (
               <span className="hidden text-[#d4955a] sm:inline">{contourInterval}</span>
             )}
+            <button
+              type="button"
+              onClick={() => void handleCopyShareLink()}
+              title="Copy shareable link to current clicked location"
+              className={`flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.04em] uppercase transition-colors ${
+                copiedLink
+                  ? "border-[#d4955a] bg-[#d4955a]/20 text-[#f3ede1]"
+                  : "border-[#ede7db]/20 bg-[#ede7db]/[0.05] text-[#ede7db] hover:border-[#d4955a]/70 hover:text-[#d4955a]"
+              }`}
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="h-2.5 w-2.5 shrink-0 text-[#d4955a]" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Link2 className="h-2.5 w-2.5 shrink-0" />
+                  <span>Share</span>
+                </>
+              )}
+            </button>
             <button
               type="button"
               onClick={onToggleStreetViewMode}
