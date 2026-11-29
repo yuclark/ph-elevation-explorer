@@ -34,6 +34,7 @@ export interface ParentRegionChip {
 
 export interface ResolvedPlaceBoundary {
   id: string;
+  psgcCode?: string;
   name: string;
   displayName: string;
   subtitle: string;

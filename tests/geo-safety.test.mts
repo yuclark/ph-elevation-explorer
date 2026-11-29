@@ -36,8 +36,11 @@ const {
   queryNearestCoastDistance,
 } = await import("../src/lib/coast-distance.ts");
 const {
+  compareSubdivisionNames,
   isPointInGeometry,
+  loadSubdivisionsForBoundary,
   normalizePsgcName,
+  setPsgcIndexForTesting,
 } = await import("../src/lib/psgc-boundaries.ts");
 const {
   distancePointToBboxKm,
@@ -333,4 +336,62 @@ test("PSGC spatial index covers all 18 regions, 88 provdists, and 1,600+ municit
   // Point-in-polygon check
   assert.equal(isPointInGeometry(120.05, 14.05, SAMPLE_SQUARE), true);
   assert.equal(isPointInGeometry(121.05, 14.05, SAMPLE_SQUARE), false);
+});
+
+test("PSGC subdivision listing returns sorted cities/municipalities for provinces and NCR", async () => {
+  const raw = readFileSync(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/data/ph-psgc-index.json"),
+    "utf8"
+  );
+  setPsgcIndexForTesting(JSON.parse(raw));
+
+  // Natural sort keeps Barangay 2 before Barangay 10
+  const names = ["Barangay 10", "Barangay 2", "Barangay 1", "Barangay 100"];
+  names.sort(compareSubdivisionNames);
+  assert.deepEqual(names, ["Barangay 1", "Barangay 2", "Barangay 10", "Barangay 100"]);
+
+  // Laguna province -> 30 cities & municipalities (even when matched from OSM search without psgcCode)
+  const lagunaList = await loadSubdivisionsForBoundary({
+    id: "relation-1503483",
+    name: "Laguna",
+    displayName: "Laguna, CALABARZON, Philippines",
+    subtitle: "CALABARZON",
+    tier: "province",
+    center: [121.35, 14.23],
+    bounds: [
+      [121.0, 13.96],
+      [121.62, 14.58],
+    ],
+    geometry: SAMPLE_SQUARE,
+    isApproximate: false,
+    parents: [],
+  });
+  assert.ok(lagunaList);
+  assert.equal(lagunaList.childLabel, "Cities & Municipalities");
+  assert.equal(lagunaList.items.length, 30);
+  assert.ok(lagunaList.items.some((i) => i.name.includes("Calamba")));
+  assert.ok(lagunaList.items.some((i) => i.name.includes("Santa Rosa")));
+
+  // Metro Manila / NCR -> 17 cities & municipalities directly (skipping NCR districts)
+  const ncrList = await loadSubdivisionsForBoundary({
+    id: "psgc-reg-1300000000",
+    psgcCode: "1300000000",
+    name: "Metro Manila",
+    displayName: "Metro Manila, Philippines",
+    subtitle: "Philippines",
+    tier: "region",
+    center: [121.02, 14.6],
+    bounds: [
+      [120.9, 14.35],
+      [121.13, 14.78],
+    ],
+    geometry: SAMPLE_SQUARE,
+    isApproximate: false,
+    parents: [],
+  });
+  assert.ok(ncrList);
+  assert.equal(ncrList.childLabel, "Cities & Municipalities");
+  assert.equal(ncrList.items.length, 17);
+  assert.ok(ncrList.items.some((i) => i.name === "Manila"));
+  assert.ok(ncrList.items.some((i) => i.name === "Quezon City"));
 });

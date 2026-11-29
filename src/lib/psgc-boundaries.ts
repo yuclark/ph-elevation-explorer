@@ -327,8 +327,37 @@ function isPolygonal(geom: unknown): geom is Polygon | MultiPolygon {
   );
 }
 
+export interface SubdivisionItem {
+  code: string;
+  name: string;
+  tier: PlaceTier;
+  levelTag: string; // "PROV" | "CITY" | "MUN" | "BRGY"
+  center: [number, number]; // [lng, lat]
+  bounds: [[number, number], [number, number]];
+  geometry?: Polygon | MultiPolygon;
+}
+
+export interface SubdivisionListResult {
+  parentCode: string;
+  parentName: string;
+  parentTier: PlaceTier;
+  parentParents: ParentRegionChip[];
+  childLabel: string; // e.g. "Provinces" | "Cities & Municipalities" | "Barangays"
+  items: SubdivisionItem[];
+}
+
+const naturalCollator = new Intl.Collator("en", {
+  numeric: true,
+  sensitivity: "base",
+});
+
+export function compareSubdivisionNames(a: string, b: string): number {
+  return naturalCollator.compare(a, b);
+}
+
 function buildResolved(params: {
   id: string;
+  psgcCode?: string;
   name: string;
   tier: PlaceTier;
   geometry: Polygon | MultiPolygon;
@@ -348,6 +377,7 @@ function buildResolved(params: {
 
   return {
     id: params.id,
+    psgcCode: params.psgcCode,
     name: params.name,
     displayName: `${params.name}, ${subtitle}`,
     subtitle,
@@ -402,6 +432,7 @@ export async function resolvePsgcBoundary(
 
     return buildResolved({
       id: `psgc-reg-${matched.code}`,
+      psgcCode: matched.code,
       name: cleanName,
       tier: "region",
       geometry: feat.geometry,
@@ -461,6 +492,7 @@ export async function resolvePsgcBoundary(
 
     return buildResolved({
       id: `psgc-prov-${bestProv.code}`,
+      psgcCode: bestProv.code,
       name: bestProv.name,
       tier: "province",
       geometry: feat.geometry,
@@ -562,6 +594,7 @@ export async function resolvePsgcBoundary(
 
     return buildResolved({
       id: `psgc-muni-${selectedEntry.code}`,
+      psgcCode: selectedEntry.code,
       name: formatCleanMuniName(selectedEntry.name),
       tier,
       geometry: selectedFeat.geometry,
@@ -691,11 +724,321 @@ export async function resolvePsgcBoundary(
   const psgcCode = String(feat.properties?.adm4_psgc ?? rawBgyName);
   return buildResolved({
     id: `psgc-bgy-${psgcCode}`,
+    psgcCode,
     name: rawBgyName,
     tier: "barangay",
     geometry: feat.geometry,
     parents: parents.slice(0, 3),
     fallbackLng: target.lng,
     fallbackLat: target.lat,
+  });
+}
+
+function findPsgcRegionForBoundary(
+  index: PsgcIndex,
+  boundary: ResolvedPlaceBoundary
+): PsgcRegionEntry | null {
+  if (boundary.psgcCode) {
+    const byCode = index.regions.find((r) => r.code === boundary.psgcCode);
+    if (byCode) return byCode;
+  }
+  return index.regions.find((r) => regionNameMatches(r.name, boundary.name)) ?? null;
+}
+
+function findPsgcProvinceForBoundary(
+  index: PsgcIndex,
+  boundary: ResolvedPlaceBoundary
+): PsgcProvDistEntry | null {
+  if (boundary.psgcCode) {
+    const byCode = index.provdists.find((p) => p.code === boundary.psgcCode);
+    if (byCode) return byCode;
+  }
+  let best: PsgcProvDistEntry | null = null;
+  let bestScore = -Infinity;
+  for (const p of index.provdists) {
+    if (isNcrDistrict(p)) continue;
+    const strength = nameMatchStrength(p.name, boundary.name);
+    if (strength === 0) continue;
+    const edgeKm = distancePointToBboxKm(
+      boundary.center[0],
+      boundary.center[1],
+      toSouthNorthWestEast(p.bbox)
+    );
+    if (edgeKm > 80) continue;
+    const score = strength * 100 - edgeKm;
+    if (score > bestScore) {
+      bestScore = score;
+      best = p;
+    }
+  }
+  return best;
+}
+
+function findPsgcMuniCityForBoundary(
+  index: PsgcIndex,
+  boundary: ResolvedPlaceBoundary
+): PsgcMuniCityEntry | null {
+  if (boundary.psgcCode) {
+    const byCode = index.municities.find((m) => m.code === boundary.psgcCode);
+    if (byCode) return byCode;
+  }
+  let best: PsgcMuniCityEntry | null = null;
+  let bestScore = -Infinity;
+  for (const m of index.municities) {
+    const strength = nameMatchStrength(m.name, boundary.name);
+    if (strength === 0) continue;
+    const edgeKm = distancePointToBboxKm(
+      boundary.center[0],
+      boundary.center[1],
+      toSouthNorthWestEast(m.bbox)
+    );
+    if (edgeKm > 25) continue;
+    const cx = (m.bbox[0] + m.bbox[2]) / 2;
+    const cy = (m.bbox[1] + m.bbox[3]) / 2;
+    const centerKm = haversineDistanceKm(boundary.center[0], boundary.center[1], cx, cy);
+    const score = strength * 200 - edgeKm * 8 - centerKm * 0.5;
+    if (score > bestScore) {
+      bestScore = score;
+      best = m;
+    }
+  }
+  return best;
+}
+
+function bboxToCenterAndBounds(bbox: [number, number, number, number]): {
+  center: [number, number];
+  bounds: [[number, number], [number, number]];
+} {
+  return {
+    center: [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2],
+    bounds: [
+      [bbox[0], bbox[1]],
+      [bbox[2], bbox[3]],
+    ],
+  };
+}
+
+/**
+ * Load child administrative subdivisions for a selected Region, Province, City,
+ * or Municipality so users can browse and click through them in the left sidebar:
+ * - Region (NCR/Metro Manila) -> all 17 Cities & Municipalities
+ * - Region (other) -> all Provinces
+ * - Province -> all Cities & Municipalities
+ * - City / Municipality -> all official Barangays (with pre-loaded exact polygons)
+ */
+export async function loadSubdivisionsForBoundary(
+  boundary: ResolvedPlaceBoundary,
+  signal?: AbortSignal
+): Promise<SubdivisionListResult | null> {
+  if (boundary.tier === "barangay" || boundary.tier === "island" || boundary.tier === "place") {
+    return null;
+  }
+
+  const index = await loadPsgcIndex(signal);
+  const regionByCode = new Map(index.regions.map((r) => [r.code, r]));
+  const provByCode = new Map(index.provdists.map((p) => [p.code, p]));
+
+  // REGION -> Provinces (or directly Cities & Municipalities for Metro Manila / NCR)
+  if (boundary.tier === "region") {
+    const reg = findPsgcRegionForBoundary(index, boundary);
+    if (!reg) return null;
+
+    const isNcr = reg.code === "1300000000" || /national capital/i.test(reg.name);
+    if (isNcr) {
+      const ncrMunis = index.municities
+        .filter((m) => m.regCode === reg.code)
+        .map((m): SubdivisionItem => {
+          const { center, bounds } = bboxToCenterAndBounds(m.bbox);
+          const isCity = m.level === "City" || /\bcity\b/i.test(m.name);
+          return {
+            code: m.code,
+            name: formatCleanMuniName(m.name),
+            tier: isCity ? "city" : "municipality",
+            levelTag: isCity ? "CITY" : "MUN",
+            center,
+            bounds,
+          };
+        })
+        .sort((a, b) => compareSubdivisionNames(a.name, b.name));
+
+      return {
+        parentCode: reg.code,
+        parentName: "Metro Manila",
+        parentTier: "region",
+        parentParents: [],
+        childLabel: "Cities & Municipalities",
+        items: ncrMunis,
+      };
+    }
+
+    const provs = index.provdists
+      .filter((p) => p.regCode === reg.code && !isNcrDistrict(p))
+      .map((p): SubdivisionItem => {
+        const { center, bounds } = bboxToCenterAndBounds(p.bbox);
+        return {
+          code: p.code,
+          name: p.name,
+          tier: "province",
+          levelTag: "PROV",
+          center,
+          bounds,
+        };
+      })
+      .sort((a, b) => compareSubdivisionNames(a.name, b.name));
+
+    return {
+      parentCode: reg.code,
+      parentName: formatCleanRegionName(reg.name),
+      parentTier: "region",
+      parentParents: [],
+      childLabel: "Provinces",
+      items: provs,
+    };
+  }
+
+  // PROVINCE -> Cities & Municipalities
+  if (boundary.tier === "province") {
+    const prov = findPsgcProvinceForBoundary(index, boundary);
+    if (!prov) return null;
+
+    const reg = regionByCode.get(prov.regCode);
+    const parentParents: ParentRegionChip[] = reg
+      ? [
+          {
+            name: formatCleanRegionName(reg.name),
+            tier: "region",
+            lng: (reg.bbox[0] + reg.bbox[2]) / 2,
+            lat: (reg.bbox[1] + reg.bbox[3]) / 2,
+          },
+        ]
+      : [];
+
+    const munis = index.municities
+      .filter((m) => m.provCode === prov.code)
+      .map((m): SubdivisionItem => {
+        const { center, bounds } = bboxToCenterAndBounds(m.bbox);
+        const isCity = m.level === "City" || /\bcity\b/i.test(m.name);
+        return {
+          code: m.code,
+          name: formatCleanMuniName(m.name),
+          tier: isCity ? "city" : "municipality",
+          levelTag: isCity ? "CITY" : "MUN",
+          center,
+          bounds,
+        };
+      })
+      .sort((a, b) => compareSubdivisionNames(a.name, b.name));
+
+    return {
+      parentCode: prov.code,
+      parentName: prov.name,
+      parentTier: "province",
+      parentParents,
+      childLabel: "Cities & Municipalities",
+      items: munis,
+    };
+  }
+
+  // CITY / MUNICIPALITY -> Official Barangays (with pre-loaded exact geometries)
+  const muni = findPsgcMuniCityForBoundary(index, boundary);
+  if (!muni) return null;
+
+  const bgyFc = await fetchPsgcGeojson(
+    `municities/medres/bgysubmuns-municity-${muni.code}.0.01.json`,
+    `municities/lowres/bgysubmuns-municity-${muni.code}.0.001.json`,
+    signal
+  );
+
+  const prov = provByCode.get(muni.provCode);
+  const reg = regionByCode.get(muni.regCode);
+  const parentParents: ParentRegionChip[] = [];
+  if (prov && !isNcrDistrict(prov)) {
+    parentParents.push({
+      name: prov.name,
+      tier: "province",
+      lng: (prov.bbox[0] + prov.bbox[2]) / 2,
+      lat: (prov.bbox[1] + prov.bbox[3]) / 2,
+    });
+  }
+  if (reg) {
+    parentParents.push({
+      name: formatCleanRegionName(reg.name),
+      tier: "region",
+      lng: (reg.bbox[0] + reg.bbox[2]) / 2,
+      lat: (reg.bbox[1] + reg.bbox[3]) / 2,
+    });
+  }
+
+  const muniCenter: [number, number] = [
+    (muni.bbox[0] + muni.bbox[2]) / 2,
+    (muni.bbox[1] + muni.bbox[3]) / 2,
+  ];
+
+  const items: SubdivisionItem[] = [];
+  for (const feat of bgyFc.features) {
+    if (!isPolygonal(feat.geometry)) continue;
+    const geoLevel = String(feat.properties?.geo_level ?? "");
+    if (geoLevel !== "Bgy") continue;
+    const rawName = String(feat.properties?.adm4_en ?? "").trim();
+    if (!rawName) continue;
+    const code = String(feat.properties?.adm4_psgc ?? rawName);
+    const bounds = computeBounds(feat.geometry, muniCenter[0], muniCenter[1]);
+    const center: [number, number] = [
+      (bounds[0][0] + bounds[1][0]) / 2,
+      (bounds[0][1] + bounds[1][1]) / 2,
+    ];
+    items.push({
+      code,
+      name: rawName,
+      tier: "barangay",
+      levelTag: "BRGY",
+      center,
+      bounds,
+      geometry: feat.geometry,
+    });
+  }
+
+  items.sort((a, b) => compareSubdivisionNames(a.name, b.name));
+
+  const isCity = muni.level === "City" || /\bcity\b/i.test(muni.name);
+  return {
+    parentCode: muni.code,
+    parentName: formatCleanMuniName(muni.name),
+    parentTier: isCity ? "city" : "municipality",
+    parentParents,
+    childLabel: "Barangays",
+    items,
+  };
+}
+
+/**
+ * Synchronously build a highlighted ResolvedPlaceBoundary from a sidebar
+ * barangay item whose geometry is already pre-loaded.
+ */
+export function buildBoundaryFromSubdivisionItem(
+  item: SubdivisionItem,
+  list: SubdivisionListResult
+): ResolvedPlaceBoundary | null {
+  if (!item.geometry) return null;
+
+  const parents: ParentRegionChip[] = [
+    {
+      name: list.parentName,
+      tier: list.parentTier,
+      lng: item.center[0],
+      lat: item.center[1],
+    },
+    ...list.parentParents,
+  ].slice(0, 3);
+
+  return buildResolved({
+    id: `psgc-bgy-${item.code}`,
+    psgcCode: item.code,
+    name: item.name,
+    tier: item.tier,
+    geometry: item.geometry,
+    parents,
+    fallbackLng: item.center[0],
+    fallbackLat: item.center[1],
   });
 }
