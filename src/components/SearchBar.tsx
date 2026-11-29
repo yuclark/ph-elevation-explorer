@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { searchPhilippinesLocations, type NominatimResult } from "@/lib/geocoder";
+import { NominatimError } from "@/lib/nominatim-client";
 
 interface SearchBarProps {
   onSelectLocation: (result: NominatimResult) => void;
@@ -26,6 +27,13 @@ export function SearchBar({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const suppressNextFetchRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent | TouchEvent) => {
@@ -42,9 +50,15 @@ export function SearchBar({
   }, []);
 
   useEffect(() => {
+    if (suppressNextFetchRef.current) {
+      suppressNextFetchRef.current = false;
+      return;
+    }
+
     const trimmed = query.trim();
     if (trimmed.length < 2) {
       abortRef.current?.abort();
+      abortRef.current = null;
       setResults([]);
       setError(null);
       setIsLoading(false);
@@ -61,12 +75,17 @@ export function SearchBar({
 
       try {
         const items = await searchPhilippinesLocations(trimmed, controller.signal);
+        if (controller.signal.aborted) return;
         setResults(items);
         setIsOpen(true);
         setHighlightedIndex(items.length > 0 ? 0 : -1);
       } catch (err) {
-        if ((err as Error).name !== "AbortError") {
-          setError("Geocoder unavailable. Try again.");
+        if ((err as Error).name !== "AbortError" && !controller.signal.aborted) {
+          const message =
+            err instanceof NominatimError
+              ? err.message
+              : "Geocoder unavailable. Try again.";
+          setError(message);
           setResults([]);
           setIsOpen(true);
         }
@@ -81,14 +100,30 @@ export function SearchBar({
   }, [query]);
 
   const handleSelect = (item: NominatimResult) => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    suppressNextFetchRef.current = true;
     setQuery(item.primaryName);
     setIsOpen(false);
+    setIsLoading(false);
     setHighlightedIndex(-1);
     inputRef.current?.blur();
     onSelectLocation(item);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      setIsOpen(false);
+      inputRef.current?.blur();
+      return;
+    }
+
+    if (!isOpen && e.key === "Enter" && results.length > 0) {
+      e.preventDefault();
+      handleSelect(results[Math.max(0, Math.min(highlightedIndex, results.length - 1))]);
+      return;
+    }
+
     if (!isOpen || results.length === 0) return;
 
     if (e.key === "ArrowDown") {
@@ -99,10 +134,8 @@ export function SearchBar({
       setHighlightedIndex((prev) => (prev <= 0 ? results.length - 1 : prev - 1));
     } else if (e.key === "Enter" && highlightedIndex >= 0) {
       e.preventDefault();
-      handleSelect(results[highlightedIndex]);
-    } else if (e.key === "Escape") {
-      setIsOpen(false);
-      inputRef.current?.blur();
+      const target = results[Math.min(highlightedIndex, results.length - 1)];
+      if (target) handleSelect(target);
     }
   };
 
@@ -139,6 +172,16 @@ export function SearchBar({
           <input
             ref={inputRef}
             type="search"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={isOpen && (results.length > 0 || Boolean(error))}
+            aria-controls="ph-search-listbox"
+            aria-activedescendant={
+              isOpen && highlightedIndex >= 0 && results[highlightedIndex]
+                ? `ph-search-option-${results[highlightedIndex].placeId}`
+                : undefined
+            }
+            maxLength={100}
             enterKeyHint="search"
             autoComplete="off"
             autoCorrect="off"
@@ -159,10 +202,15 @@ export function SearchBar({
             <button
               type="button"
               onClick={() => {
+                abortRef.current?.abort();
+                abortRef.current = null;
                 setQuery("");
                 setResults([]);
                 setError(null);
+                setIsLoading(false);
                 setIsOpen(false);
+                setHighlightedIndex(-1);
+                inputRef.current?.focus();
               }}
               aria-label="Clear search"
               className="flex h-7 w-7 items-center justify-center text-[#8c877c] transition-colors hover:text-[#ede7db] sm:h-auto sm:w-auto sm:p-0.5"
@@ -207,11 +255,21 @@ export function SearchBar({
               No matches in the Philippines for &ldquo;{query.trim()}&rdquo;
             </div>
           ) : (
-            <ul className="max-h-[45dvh] divide-y divide-[#ede7db]/8 overflow-y-auto sm:max-h-64">
+            <ul
+              id="ph-search-listbox"
+              role="listbox"
+              aria-label="Matching Philippine locations"
+              className="max-h-[45dvh] divide-y divide-[#ede7db]/8 overflow-y-auto sm:max-h-64"
+            >
               {results.map((item, idx) => {
                 const isHighlighted = idx === highlightedIndex;
                 return (
-                  <li key={item.placeId}>
+                  <li
+                    key={item.placeId}
+                    id={`ph-search-option-${item.placeId}`}
+                    role="option"
+                    aria-selected={isHighlighted}
+                  >
                     <button
                       type="button"
                       onClick={() => handleSelect(item)}

@@ -168,7 +168,7 @@ export async function searchPhilippinesLocations(
   const raw = await fetchNominatimJson<RawNominatimItem[]>("search", params, signal);
   if (!Array.isArray(raw)) return [];
 
-  return raw
+  const filtered = raw
     .map((item) => {
       const parts = item.display_name.split(",").map((s) => s.trim());
       const primaryName = item.name?.trim() || parts[0] || item.display_name;
@@ -222,6 +222,24 @@ export async function searchPhilippinesLocations(
         r.lat >= PH_MAX_BOUNDS[0][1] &&
         r.lat <= PH_MAX_BOUNDS[1][1]
     );
+
+  // Deduplicate identical OSM objects or duplicate label+context entries
+  const seenKeys = new Set<string>();
+  const deduped: NominatimResult[] = [];
+  for (const item of filtered) {
+    const osmKey =
+      item.osmType && item.osmId ? `${item.osmType}:${item.osmId}` : null;
+    const textKey = `${item.primaryName.toLowerCase()}|${item.secondaryName.toLowerCase()}|${(
+      item.addressType ?? item.type
+    ).toLowerCase()}`;
+    if ((osmKey && seenKeys.has(osmKey)) || seenKeys.has(textKey)) {
+      continue;
+    }
+    if (osmKey) seenKeys.add(osmKey);
+    seenKeys.add(textKey);
+    deduped.push(item);
+  }
+  return deduped;
 }
 
 /**
