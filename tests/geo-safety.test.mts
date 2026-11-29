@@ -1,0 +1,277 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { existsSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
+
+// Resolve extensionless TypeScript relative imports (e.g. "./ph-presets") in Node ESM
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (
+      (specifier.startsWith("./") || specifier.startsWith("../")) &&
+      !path.extname(specifier) &&
+      context.parentURL
+    ) {
+      const parentDir = path.dirname(fileURLToPath(context.parentURL));
+      const candidateTs = path.resolve(parentDir, `${specifier}.ts`);
+      if (existsSync(candidateTs)) {
+        return {
+          url: pathToFileURL(candidateTs).href,
+          shortCircuit: true,
+        };
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const { PH_MAX_BOUNDS } = await import("../src/lib/ph-presets.ts");
+const { PH_PROVINCE_LABELS_GEOJSON } = await import("../src/lib/ph-provinces.ts");
+const { isGeographicZoneResult } = await import("../src/lib/geocoder.ts");
+const { parseUrlLocationState, sanitizeUrlText } = await import("../src/lib/url-state.ts");
+const {
+  distancePointToBboxKm,
+  haversineDistanceKm,
+  isCandidateWithinProximity,
+  scoreBoundaryCandidate,
+} = await import("../src/lib/place-boundaries.ts");
+
+const SAMPLE_SQUARE = {
+  type: "Polygon",
+  coordinates: [
+    [
+      [120.0, 14.0],
+      [120.1, 14.0],
+      [120.1, 14.1],
+      [120.0, 14.1],
+      [120.0, 14.0],
+    ],
+  ],
+};
+
+test("haversineDistanceKm and distancePointToBboxKm compute accurate distances", () => {
+  const manilaToCebu = haversineDistanceKm(120.9842, 14.5995, 123.8854, 10.3157);
+  assert.ok(manilaToCebu > 550 && manilaToCebu < 590, `got ${manilaToCebu}`);
+
+  // Inside bbox -> 0 km
+  assert.equal(distancePointToBboxKm(121.2, 14.2, [14.0, 14.5, 121.0, 121.5]), 0);
+
+  // Outside bbox -> positive km
+  const outside = distancePointToBboxKm(123.88, 10.31, [14.0, 14.5, 121.0, 121.5]);
+  assert.ok(outside > 450, `expected > 450km, got ${outside}`);
+});
+
+test("homonym proximity gate rejects far-away same-name cities even with polygons", () => {
+  const clickedSanFernandoCebu = {
+    name: "San Fernando",
+    tier: "municipality" as const,
+    osmClass: "town",
+    lng: 123.705,
+    lat: 10.163,
+  };
+
+  const sanFernandoPampanga = {
+    place_id: 1,
+    osm_type: "relation" as const,
+    osm_id: 1001,
+    name: "San Fernando",
+    display_name: "San Fernando, Pampanga, Central Luzon, Philippines",
+    category: "boundary",
+    type: "administrative",
+    addresstype: "city",
+    lat: "15.0286",
+    lon: "120.6898",
+    boundingbox: ["14.98", "15.10", "120.63", "120.75"] as [string, string, string, string],
+    geojson: SAMPLE_SQUARE,
+  };
+
+  const sanFernandoCebuLocal = {
+    place_id: 2,
+    osm_type: "relation" as const,
+    osm_id: 1002,
+    name: "San Fernando",
+    display_name: "San Fernando, Cebu, Central Visayas, Philippines",
+    category: "boundary",
+    type: "administrative",
+    addresstype: "municipality",
+    lat: "10.163",
+    lon: "123.705",
+    boundingbox: ["10.12", "10.22", "123.64", "123.74"] as [string, string, string, string],
+    geojson: SAMPLE_SQUARE,
+  };
+
+  assert.equal(isCandidateWithinProximity(sanFernandoPampanga, clickedSanFernandoCebu), false);
+  assert.equal(scoreBoundaryCandidate(sanFernandoPampanga, clickedSanFernandoCebu), -Infinity);
+
+  assert.equal(isCandidateWithinProximity(sanFernandoCebuLocal, clickedSanFernandoCebu), true);
+  assert.ok(scoreBoundaryCandidate(sanFernandoCebuLocal, clickedSanFernandoCebu) > 200);
+});
+
+test("barangay proximity gate rejects far-away Poblacion and rejects province-sized spans", () => {
+  const clickedPoblacionDavao = {
+    name: "Poblacion",
+    tier: "barangay" as const,
+    osmClass: "suburb",
+    lng: 125.612,
+    lat: 7.065,
+  };
+
+  const poblacionMakati = {
+    place_id: 10,
+    osm_type: "relation" as const,
+    osm_id: 2001,
+    name: "Poblacion",
+    display_name: "Poblacion, Makati, Metro Manila, Philippines",
+    category: "boundary",
+    type: "administrative",
+    addresstype: "suburb",
+    lat: "14.565",
+    lon: "121.031",
+    boundingbox: ["14.558", "14.571", "121.024", "121.038"] as [string, string, string, string],
+    geojson: SAMPLE_SQUARE,
+  };
+
+  const provinceSizedSpan = {
+    place_id: 11,
+    osm_type: "relation" as const,
+    osm_id: 2002,
+    name: "Davao del Sur",
+    display_name: "Davao del Sur, Davao Region, Philippines",
+    category: "boundary",
+    type: "administrative",
+    addresstype: "state",
+    lat: "6.80",
+    lon: "125.40",
+    boundingbox: ["6.20", "7.30", "125.00", "125.80"] as [string, string, string, string],
+    geojson: SAMPLE_SQUARE,
+  };
+
+  assert.equal(isCandidateWithinProximity(poblacionMakati, clickedPoblacionDavao), false);
+  assert.equal(isCandidateWithinProximity(provinceSizedSpan, clickedPoblacionDavao), false);
+});
+
+test("elongated province (Palawan) passes proximity gate when clicked inside its bounds", () => {
+  const clickedPalawan = {
+    name: "Palawan",
+    tier: "province" as const,
+    osmClass: "province",
+    lng: 118.72,
+    lat: 9.78,
+  };
+
+  const palawanCandidate = {
+    place_id: 20,
+    osm_type: "relation" as const,
+    osm_id: 1506939,
+    name: "Palawan",
+    display_name: "Palawan, MIMAROPA, Philippines",
+    category: "boundary",
+    type: "administrative",
+    addresstype: "state",
+    lat: "10.20",
+    lon: "119.10",
+    boundingbox: ["7.80", "12.40", "116.90", "121.30"] as [string, string, string, string],
+    geojson: SAMPLE_SQUARE,
+  };
+
+  assert.equal(isCandidateWithinProximity(palawanCandidate, clickedPalawan), true);
+  assert.ok(scoreBoundaryCandidate(palawanCandidate, clickedPalawan) > 200);
+});
+
+test("URL state parser validates PH bounds and sanitizes untrusted text", () => {
+  const coord = parseUrlLocationState("?lat=14.58860&lng=120.98460&z=13.3&p=45&b=-28");
+  assert.deepEqual(coord, {
+    kind: "coordinate",
+    lat: 14.5886,
+    lng: 120.9846,
+    zoom: 13.3,
+    pitch: 45,
+    bearing: -28,
+    label: undefined,
+  });
+
+  // Out of PH bounds -> rejected
+  assert.equal(parseUrlLocationState("?lat=40.7128&lng=-74.0060&z=12"), null);
+
+  // Place with exact OSM reference
+  const place = parseUrlLocationState(
+    "?place=Laguna&tier=province&lat=14.23&lng=121.35&osm=relation:1503483"
+  );
+  assert.equal(place?.kind, "place");
+  if (place?.kind === "place") {
+    assert.equal(place.name, "Laguna");
+    assert.equal(place.tier, "province");
+    assert.equal(place.osmType, "relation");
+    assert.equal(place.osmId, 1503483);
+  }
+
+  // Control chars, bidi overrides, and oversized strings are sanitized
+  const dirty = "\u202EBarangay\u0000\n\t   Lahug  " + "x".repeat(200);
+  const cleaned = sanitizeUrlText(dirty);
+  assert.ok(cleaned && cleaned.length === 100);
+  assert.ok(!cleaned.includes("\u202E"));
+  assert.ok(!cleaned.includes("\u0000"));
+  assert.ok(cleaned.startsWith("Barangay Lahug"));
+
+  // Invalid preset slug rejected
+  assert.equal(parseUrlLocationState("?preset=../../etc/passwd"), null);
+});
+
+test("isGeographicZoneResult distinguishes regions/zones from non-region landmarks", () => {
+  const laguna = {
+    placeId: 1,
+    displayName: "Laguna, CALABARZON, Philippines",
+    primaryName: "Laguna",
+    secondaryName: "CALABARZON",
+    lat: 14.23,
+    lon: 121.35,
+    category: "boundary",
+    type: "administrative",
+    addressType: "state",
+  };
+  const mountApo = {
+    placeId: 2,
+    displayName: "Mount Apo, Davao del Sur, Philippines",
+    primaryName: "Mount Apo",
+    secondaryName: "Davao del Sur",
+    lat: 6.9875,
+    lon: 125.2708,
+    category: "natural",
+    type: "volcano",
+    addressType: "volcano",
+  };
+  const mallOfAsia = {
+    placeId: 3,
+    displayName: "SM Mall of Asia, Pasay, Metro Manila, Philippines",
+    primaryName: "SM Mall of Asia",
+    secondaryName: "Pasay, Metro Manila",
+    lat: 14.535,
+    lon: 120.982,
+    category: "shop",
+    type: "mall",
+    addressType: "shop",
+  };
+
+  assert.equal(isGeographicZoneResult(laguna), true);
+  assert.equal(isGeographicZoneResult(mountApo), false);
+  assert.equal(isGeographicZoneResult(mallOfAsia), false);
+});
+
+test("all 83 curated Philippine province anchors are unique and within PH_MAX_BOUNDS", () => {
+  const features = PH_PROVINCE_LABELS_GEOJSON.features;
+  assert.equal(features.length, 83);
+  const seen = new Set<string>();
+  for (const f of features) {
+    const [lng, lat] = f.geometry.coordinates;
+    assert.ok(!seen.has(f.properties.name), `duplicate province: ${f.properties.name}`);
+    seen.add(f.properties.name);
+    assert.ok(
+      lng >= PH_MAX_BOUNDS[0][0] &&
+        lng <= PH_MAX_BOUNDS[1][0] &&
+        lat >= PH_MAX_BOUNDS[0][1] &&
+        lat <= PH_MAX_BOUNDS[1][1],
+      `${f.properties.name} out of PH bounds: [${lng}, ${lat}]`
+    );
+  }
+});
