@@ -7,12 +7,17 @@ import {
   getActiveContourInterval,
   type ElevationUnit,
 } from "@/lib/ph-presets";
+import {
+  formatCoastDistance,
+  type CoastDistanceResult,
+} from "@/lib/coast-distance";
 import { copyCurrentUrlToClipboard } from "@/lib/url-state";
 
 export interface CursorTelemetry {
   lng: number;
   lat: number;
   elevationMeters: number | null;
+  coast?: CoastDistanceResult | null;
   source?: "cursor" | "tap" | "center";
 }
 
@@ -23,6 +28,8 @@ interface ElevationHudProps {
   bearing: number;
   unit: ElevationUnit;
   showTerrain: boolean;
+  showCoastDistance: boolean;
+  coastIndexReady: boolean;
   streetViewMode: boolean;
   onToggleStreetViewMode: () => void;
 }
@@ -34,6 +41,8 @@ export function ElevationHud({
   bearing,
   unit,
   showTerrain,
+  showCoastDistance,
+  coastIndexReady,
   streetViewMode,
   onToggleStreetViewMode,
 }: ElevationHudProps) {
@@ -77,6 +86,29 @@ export function ElevationHud({
 
   const isSea = showTerrain && cursor !== null && clampedMeters !== null && clampedMeters < 1;
 
+  const coastInfo = showCoastDistance ? cursor?.coast ?? null : null;
+  const coastDisplay = (() => {
+    if (!showCoastDistance) return null;
+    if (!coastIndexReady) return { label: "COAST", value: "…", suffix: null, isOffshore: false };
+    if (!cursor || !coastInfo) {
+      return { label: "COAST", value: "—", suffix: null, isOffshore: false };
+    }
+    if (!coastInfo.onLand) {
+      return {
+        label: "SEA",
+        value: formatCoastDistance(coastInfo.distanceMeters, unit),
+        suffix: "OFFSHORE",
+        isOffshore: true,
+      };
+    }
+    return {
+      label: "COAST",
+      value: formatCoastDistance(coastInfo.distanceMeters, unit),
+      suffix: coastInfo.cardinal,
+      isOffshore: false,
+    };
+  })();
+
   const sourceTag =
     cursor?.source === "tap" ? "TAP" : cursor?.source === "center" ? "CTR" : "ELEV";
 
@@ -95,19 +127,56 @@ export function ElevationHud({
   return (
     <div className="pointer-events-auto">
       <div className="atlas-panel rounded-[3px] px-2.5 py-2 sm:px-3.5 sm:py-2.5">
-        {/* Elevation + Zoom row */}
-        <div className="flex items-baseline justify-between gap-3 sm:gap-6">
-          <div className="flex items-baseline gap-1.5 sm:gap-2">
-            <span className="font-mono text-[9.5px] tracking-[0.1em] text-[#8c877c] uppercase sm:text-[10px]">
-              {sourceTag}
-            </span>
-            <span className="font-mono text-[18px] leading-none font-medium tabular-nums text-[#f3ede1] sm:text-[22px]">
-              {formattedElevation}
-            </span>
-            {isSea && (
-              <span className="font-mono text-[9.5px] text-[#7c776d] sm:text-[10px]">
-                SEA
+        {/* Elevation + Coast Distance + Zoom row */}
+        <div className="flex items-baseline justify-between gap-3 sm:gap-5">
+          <div className="flex items-baseline gap-2.5 sm:gap-3.5">
+            <div className="flex items-baseline gap-1.5 sm:gap-2">
+              <span className="font-mono text-[9.5px] tracking-[0.1em] text-[#8c877c] uppercase sm:text-[10px]">
+                {sourceTag}
               </span>
+              <span className="font-mono text-[18px] leading-none font-medium tabular-nums text-[#f3ede1] sm:text-[22px]">
+                {formattedElevation}
+              </span>
+              {isSea && !showCoastDistance && (
+                <span className="font-mono text-[9.5px] text-[#7c776d] sm:text-[10px]">
+                  SEA
+                </span>
+              )}
+            </div>
+
+            {coastDisplay && (
+              <>
+                <span
+                  className="h-3.5 w-px shrink-0 self-center bg-[#ede7db]/15"
+                  aria-hidden="true"
+                />
+                <div
+                  className="flex items-baseline gap-1 sm:gap-1.5"
+                  title={
+                    coastInfo
+                      ? coastInfo.onLand
+                        ? `Nearest sea/coast is ${coastDisplay.value} ${coastInfo.cardinal}`
+                        : `Over sea · ${coastDisplay.value} from nearest shoreline`
+                      : "Distance to nearest sea / coast"
+                  }
+                >
+                  <span className="font-mono text-[9.5px] tracking-[0.1em] text-[#8c877c] uppercase sm:text-[10px]">
+                    {coastDisplay.label}
+                  </span>
+                  <span className="font-mono text-[15px] leading-none font-medium tabular-nums text-[#e4eef3] sm:text-[18px]">
+                    {coastDisplay.value}
+                  </span>
+                  {coastDisplay.suffix && (
+                    <span
+                      className={`font-mono text-[9px] tracking-[0.04em] sm:text-[10px] ${
+                        coastDisplay.isOffshore ? "text-[#7fa7bb]" : "text-[#d4955a]"
+                      }`}
+                    >
+                      {coastDisplay.suffix}
+                    </span>
+                  )}
+                </div>
+              </>
             )}
           </div>
 

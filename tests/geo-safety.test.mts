@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 
@@ -30,6 +30,11 @@ const { PH_MAX_BOUNDS } = await import("../src/lib/ph-presets.ts");
 const { PH_PROVINCE_LABELS_GEOJSON } = await import("../src/lib/ph-provinces.ts");
 const { isGeographicZoneResult } = await import("../src/lib/geocoder.ts");
 const { parseUrlLocationState, sanitizeUrlText } = await import("../src/lib/url-state.ts");
+const {
+  buildCoastSpatialIndex,
+  formatCoastDistance,
+  queryNearestCoastDistance,
+} = await import("../src/lib/coast-distance.ts");
 const {
   distancePointToBboxKm,
   haversineDistanceKm,
@@ -274,4 +279,33 @@ test("all 83 curated Philippine province anchors are unique and within PH_MAX_BO
       `${f.properties.name} out of PH bounds: [${lng}, ${lat}]`
     );
   }
+});
+
+test("Philippine coastline index computes accurate nearest sea distance and land/sea state", () => {
+  const raw = readFileSync(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/data/ph-coastline.json"),
+    "utf8"
+  );
+  const index = buildCoastSpatialIndex(JSON.parse(raw));
+
+  // Baguio City (~25-30 km from Lingayen Gulf / La Union coast, on land)
+  const baguio = queryNearestCoastDistance(index, 120.596, 16.4023);
+  assert.ok(baguio && baguio.onLand);
+  assert.ok(baguio.distanceMeters > 20_000 && baguio.distanceMeters < 35_000);
+
+  // Manila Bay open water (over sea, ~10-15 km offshore)
+  const manilaBay = queryNearestCoastDistance(index, 120.8, 14.55);
+  assert.ok(manilaBay && !manilaBay.onLand);
+  assert.ok(manilaBay.distanceMeters > 8_000 && manilaBay.distanceMeters < 18_000);
+
+  // Laguna de Bay (inland freshwater lake -> should still measure to ocean coast, not 0m!)
+  const lagunaLake = queryNearestCoastDistance(index, 121.25, 14.38);
+  assert.ok(lagunaLake && lagunaLake.onLand);
+  assert.ok(lagunaLake.distanceMeters > 20_000);
+
+  // Unit formatting
+  assert.equal(formatCoastDistance(420, "m"), "420m");
+  assert.equal(formatCoastDistance(4250, "m"), "4.3km");
+  assert.equal(formatCoastDistance(300, "ft"), "984ft");
+  assert.equal(formatCoastDistance(4828, "ft"), "3.0mi");
 });

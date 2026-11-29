@@ -52,6 +52,11 @@ import {
   type ResolvedPlaceBoundary,
 } from "@/lib/place-boundaries";
 import {
+  getLoadedCoastlineIndex,
+  loadPhilippineCoastlineIndex,
+  queryNearestCoastDistance,
+} from "@/lib/coast-distance";
+import {
   EMPTY_SPOT_COLLECTION,
   queryTrueElevationMeters,
   sampleViewportSpotElevations,
@@ -100,6 +105,8 @@ export function PhilippinesElevationExplorer() {
   const [showTerrain, setShowTerrain] = useState<boolean>(true);
   const [showBuildings, setShowBuildings] = useState<boolean>(true);
   const [clickablePlaces, setClickablePlaces] = useState<boolean>(true);
+  const [showCoastDistance, setShowCoastDistance] = useState<boolean>(true);
+  const [coastIndexReady, setCoastIndexReady] = useState<boolean>(false);
   const [mobileControlsOpen, setMobileControlsOpen] = useState<boolean>(false);
   const [streetViewMode, setStreetViewMode] = useState<boolean>(false);
   const [streetViewPoint, setStreetViewPoint] = useState<StreetViewPoint | null>(null);
@@ -124,6 +131,7 @@ export function PhilippinesElevationExplorer() {
   const showSpotBadgesRef = useRef(showSpotBadges);
   const streetViewModeRef = useRef(streetViewMode);
   const clickablePlacesRef = useRef(clickablePlaces);
+  const showCoastDistanceRef = useRef(showCoastDistance);
   useEffect(() => {
     showTerrainRef.current = showTerrain;
   }, [showTerrain]);
@@ -133,6 +141,53 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     clickablePlacesRef.current = clickablePlaces;
   }, [clickablePlaces]);
+  useEffect(() => {
+    showCoastDistanceRef.current = showCoastDistance;
+    if (!showCoastDistance) return;
+
+    let cancelled = false;
+    const existing = getLoadedCoastlineIndex();
+    if (existing) {
+      setCoastIndexReady(true);
+      setCursor((prev) =>
+        prev
+          ? {
+              ...prev,
+              coast: queryNearestCoastDistance(existing, prev.lng, prev.lat),
+            }
+          : prev
+      );
+      return;
+    }
+
+    void loadPhilippineCoastlineIndex()
+      .then((index) => {
+        if (cancelled) return;
+        setCoastIndexReady(true);
+        setCursor((prev) =>
+          prev
+            ? {
+                ...prev,
+                coast: queryNearestCoastDistance(index, prev.lng, prev.lat),
+              }
+            : prev
+        );
+      })
+      .catch(() => {
+        // Keep elevation HUD usable if coastline dataset fails to load
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [showCoastDistance]);
+
+  const computeCoastTelemetry = useCallback((lng: number, lat: number) => {
+    if (!showCoastDistanceRef.current) return null;
+    const index = getLoadedCoastlineIndex();
+    if (!index) return null;
+    return queryNearestCoastDistance(index, lng, lat);
+  }, []);
   const setMapCursor = useCallback((map: MapLibreMap | null, cursorValue: string) => {
     if (!map) return;
     map.getCanvas().style.cursor = cursorValue;
@@ -376,16 +431,20 @@ export function PhilippinesElevationExplorer() {
     []
   );
 
-  const sampleCenterTelemetry = useCallback((map: MapLibreMap) => {
-    const center = map.getCenter();
-    const elevationMeters = queryTrueElevationMeters(map, center);
-    setCursor({
-      lng: center.lng,
-      lat: center.lat,
-      elevationMeters,
-      source: "center",
-    });
-  }, []);
+  const sampleCenterTelemetry = useCallback(
+    (map: MapLibreMap) => {
+      const center = map.getCenter();
+      const elevationMeters = queryTrueElevationMeters(map, center);
+      setCursor({
+        lng: center.lng,
+        lat: center.lat,
+        elevationMeters,
+        coast: computeCoastTelemetry(center.lng, center.lat),
+        source: "center",
+      });
+    },
+    [computeCoastTelemetry]
+  );
 
   const refreshSpotElevations = useCallback(() => {
     const map = mapRef.current;
@@ -560,6 +619,7 @@ export function PhilippinesElevationExplorer() {
           lng: initialUrlState.lng,
           lat: initialUrlState.lat,
           elevationMeters: sharedElev,
+          coast: computeCoastTelemetry(initialUrlState.lng, initialUrlState.lat),
           source: "tap",
         });
       }
@@ -609,7 +669,13 @@ export function PhilippinesElevationExplorer() {
         if (!pendingMouseEvent || !mapRef.current) return;
         const { lng, lat } = pendingMouseEvent.lngLat;
         const elevationMeters = queryTrueElevationMeters(mapRef.current, { lng, lat });
-        setCursor({ lng, lat, elevationMeters, source: "cursor" });
+        setCursor({
+          lng,
+          lat,
+          elevationMeters,
+          coast: computeCoastTelemetry(lng, lat),
+          source: "cursor",
+        });
 
         if (!streetViewModeRef.current && clickablePlacesRef.current) {
           const isInteracting =
@@ -647,7 +713,13 @@ export function PhilippinesElevationExplorer() {
       setMobileControlsOpen(false);
       const { lng, lat } = e.lngLat;
       const elevationMeters = queryTrueElevationMeters(map, { lng, lat });
-      setCursor({ lng, lat, elevationMeters, source: "tap" });
+      setCursor({
+        lng,
+        lat,
+        elevationMeters,
+        coast: computeCoastTelemetry(lng, lat),
+        source: "tap",
+      });
 
       if (streetViewModeRef.current) {
         clearSelectedPlace();
@@ -754,6 +826,7 @@ export function PhilippinesElevationExplorer() {
     };
   }, [
     clearSelectedPlace,
+    computeCoastTelemetry,
     extractPlaceAtPoint,
     placePinMarker,
     refreshSpotElevations,
@@ -1321,6 +1394,9 @@ export function PhilippinesElevationExplorer() {
             onToggleBuildings={() => setShowBuildings((prev) => !prev)}
             clickablePlaces={clickablePlaces}
             onToggleClickablePlaces={() => setClickablePlaces((prev) => !prev)}
+            showCoastDistance={showCoastDistance}
+            coastIndexReady={coastIndexReady}
+            onToggleCoastDistance={() => setShowCoastDistance((prev) => !prev)}
             zoom={camera.zoom}
             spotBadgeCount={spotBadgeCount}
             mobileOpen={mobileControlsOpen}
@@ -1384,6 +1460,8 @@ export function PhilippinesElevationExplorer() {
             bearing={camera.bearing}
             unit={unit}
             showTerrain={showTerrain}
+            showCoastDistance={showCoastDistance}
+            coastIndexReady={coastIndexReady}
             streetViewMode={streetViewMode}
             onToggleStreetViewMode={() => {
               setStreetViewMode((prev) => {

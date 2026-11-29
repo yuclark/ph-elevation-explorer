@@ -25,6 +25,9 @@ interface ControlsPanelProps {
   onToggleBuildings: () => void;
   clickablePlaces: boolean;
   onToggleClickablePlaces: () => void;
+  showCoastDistance: boolean;
+  coastIndexReady: boolean;
+  onToggleCoastDistance: () => void;
   zoom: number;
   spotBadgeCount: number;
   mobileOpen: boolean;
@@ -48,6 +51,9 @@ export function ControlsPanel({
   onToggleBuildings,
   clickablePlaces,
   onToggleClickablePlaces,
+  showCoastDistance,
+  coastIndexReady,
+  onToggleCoastDistance,
   zoom,
   spotBadgeCount,
   mobileOpen,
@@ -245,6 +251,18 @@ export function ControlsPanel({
                 }
                 checked={clickablePlaces}
                 onToggle={onToggleClickablePlaces}
+              />
+              <LayerRow
+                label="Coast Distance"
+                meta={
+                  !showCoastDistance
+                    ? "Off"
+                    : coastIndexReady
+                    ? "Nearest Sea"
+                    : "Loading…"
+                }
+                checked={showCoastDistance}
+                onToggle={onToggleCoastDistance}
               />
             </div>
           </div>
