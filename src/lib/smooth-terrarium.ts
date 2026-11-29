@@ -6,8 +6,18 @@ export const SMOOTH_TERRARIUM_PROTOCOL = "smooth-terrarium";
 export const SMOOTH_TERRARIUM_URL = `${SMOOTH_TERRARIUM_PROTOCOL}://{z}/{x}/{y}`;
 
 const MAX_CACHE_ENTRIES = 160;
+const MAX_TILE_ZOOM = 15;
+const MAX_TILE_DIMENSION = 1024;
+const TILE_FETCH_TIMEOUT_MS = 15_000;
+
+interface InflightTileEntry {
+  promise: Promise<ArrayBuffer>;
+  controller: AbortController;
+  waiters: number;
+}
+
 const tileCache = new Map<string, ArrayBuffer>();
-const inflight = new Map<string, Promise<ArrayBuffer>>();
+const inflight = new Map<string, InflightTileEntry>();
 let isRegistered = false;
 
 function decodeTerrariumPixels(
@@ -240,6 +250,57 @@ function smoothElevationsAdaptive(
   return out;
 }
 
+function createTileAbortError(): Error {
+  const err = new Error("Tile request aborted");
+  err.name = "AbortError";
+  return err;
+}
+
+function awaitEntryWithSignal(
+  entry: InflightTileEntry,
+  signal?: AbortSignal
+): Promise<ArrayBuffer> {
+  if (signal?.aborted) {
+    return Promise.reject(createTileAbortError());
+  }
+
+  entry.waiters += 1;
+  let released = false;
+
+  const release = () => {
+    if (released) return;
+    released = true;
+    entry.waiters = Math.max(0, entry.waiters - 1);
+    if (entry.waiters === 0) {
+      entry.controller.abort();
+    }
+  };
+
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const onAbort = () => {
+      release();
+      reject(createTileAbortError());
+    };
+
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    entry.promise.then(
+      (buf) => {
+        signal?.removeEventListener("abort", onAbort);
+        released = true;
+        entry.waiters = Math.max(0, entry.waiters - 1);
+        resolve(buf.slice(0));
+      },
+      (err) => {
+        signal?.removeEventListener("abort", onAbort);
+        released = true;
+        entry.waiters = Math.max(0, entry.waiters - 1);
+        reject(err);
+      }
+    );
+  });
+}
+
 /**
  * Pure-JS PNG fetch, decode, smooth, and re-encode pipeline.
  * Avoids HTMLCanvasElement / OffscreenCanvas entirely so privacy browsers
@@ -252,6 +313,21 @@ async function fetchAndSmoothTile(
   y: number,
   signal?: AbortSignal
 ): Promise<ArrayBuffer> {
+  const maxCoord = 1 << z;
+  if (
+    !Number.isInteger(z) ||
+    z < 0 ||
+    z > MAX_TILE_ZOOM ||
+    !Number.isInteger(x) ||
+    !Number.isInteger(y) ||
+    x < 0 ||
+    y < 0 ||
+    x >= maxCoord ||
+    y >= maxCoord
+  ) {
+    throw new Error(`Out-of-range Terrarium DEM tile coordinate: ${z}/${x}/${y}`);
+  }
+
   const key = `${z}/${x}/${y}`;
   const cached = tileCache.get(key);
   if (cached) {
@@ -260,64 +336,77 @@ async function fetchAndSmoothTile(
     return cached.slice(0);
   }
 
-  const existing = inflight.get(key);
-  if (existing) {
-    const buf = await existing;
-    return buf.slice(0);
+  let entry = inflight.get(key);
+  if (!entry) {
+    const controller = new AbortController();
+    const timeoutHandle = globalThis.setTimeout(
+      () => controller.abort(),
+      TILE_FETCH_TIMEOUT_MS
+    );
+
+    const promise = (async () => {
+      try {
+        const remoteUrl = TERRARIUM_DEM_URL.replace("{z}", String(z))
+          .replace("{x}", String(x))
+          .replace("{y}", String(y));
+
+        const res = await fetch(remoteUrl, { signal: controller.signal });
+        if (!res.ok) {
+          throw new Error(`Terrarium DEM tile ${key} failed (${res.status})`);
+        }
+
+        const rawBytes = new Uint8Array(await res.arrayBuffer());
+        const decoded = decodePng(rawBytes);
+        const w = decoded.width;
+        const h = decoded.height;
+
+        if (w <= 0 || h <= 0 || w > MAX_TILE_DIMENSION || h > MAX_TILE_DIMENSION) {
+          throw new Error(`Unexpected DEM tile dimensions (${w}x${h}) for ${key}`);
+        }
+
+        const pixelData = decoded.palette
+          ? convertIndexedToRgb(decoded)
+          : decoded.data;
+        const channels = decoded.palette ? 3 : decoded.channels;
+
+        if (channels < 3 || pixelData.length < w * h * channels) {
+          throw new Error(`Invalid Terrarium RGB channel layout (${channels}) for ${key}`);
+        }
+
+        const rawElev = decodeTerrariumPixels(pixelData, channels, w * h);
+        const smoothElev = smoothElevationsAdaptive(rawElev, w, h, z);
+        const rgbOut = encodeTerrariumRgb(smoothElev);
+
+        const pngBytes = encodePng({
+          width: w,
+          height: h,
+          data: rgbOut,
+          channels: 3,
+          depth: 8,
+        });
+
+        const pngBuffer = pngBytes.buffer.slice(
+          pngBytes.byteOffset,
+          pngBytes.byteOffset + pngBytes.byteLength
+        ) as ArrayBuffer;
+
+        if (tileCache.size >= MAX_CACHE_ENTRIES) {
+          const oldestKey = tileCache.keys().next().value;
+          if (oldestKey !== undefined) tileCache.delete(oldestKey);
+        }
+        tileCache.set(key, pngBuffer);
+        return pngBuffer;
+      } finally {
+        globalThis.clearTimeout(timeoutHandle);
+        inflight.delete(key);
+      }
+    })();
+
+    entry = { promise, controller, waiters: 0 };
+    inflight.set(key, entry);
   }
 
-  const job = (async () => {
-    const remoteUrl = TERRARIUM_DEM_URL.replace("{z}", String(z))
-      .replace("{x}", String(x))
-      .replace("{y}", String(y));
-
-    const res = await fetch(remoteUrl, { signal });
-    if (!res.ok) {
-      throw new Error(`Terrarium DEM tile ${key} failed (${res.status})`);
-    }
-
-    const rawBytes = new Uint8Array(await res.arrayBuffer());
-    const decoded = decodePng(rawBytes);
-    const w = decoded.width;
-    const h = decoded.height;
-
-    const pixelData = decoded.palette
-      ? convertIndexedToRgb(decoded)
-      : decoded.data;
-    const channels = decoded.palette ? 3 : decoded.channels;
-
-    const rawElev = decodeTerrariumPixels(pixelData, channels, w * h);
-    const smoothElev = smoothElevationsAdaptive(rawElev, w, h, z);
-    const rgbOut = encodeTerrariumRgb(smoothElev);
-
-    const pngBytes = encodePng({
-      width: w,
-      height: h,
-      data: rgbOut,
-      channels: 3,
-      depth: 8,
-    });
-
-    const pngBuffer = pngBytes.buffer.slice(
-      pngBytes.byteOffset,
-      pngBytes.byteOffset + pngBytes.byteLength
-    ) as ArrayBuffer;
-
-    if (tileCache.size >= MAX_CACHE_ENTRIES) {
-      const oldestKey = tileCache.keys().next().value;
-      if (oldestKey !== undefined) tileCache.delete(oldestKey);
-    }
-    tileCache.set(key, pngBuffer);
-    return pngBuffer;
-  })();
-
-  inflight.set(key, job);
-  try {
-    const result = await job;
-    return result.slice(0);
-  } finally {
-    inflight.delete(key);
-  }
+  return awaitEntryWithSignal(entry, signal);
 }
 
 export function registerSmoothTerrariumProtocol(maplibregl: typeof MapLibreGL): void {
