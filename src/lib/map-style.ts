@@ -11,18 +11,47 @@ import {
 } from "./ph-presets";
 import { SMOOTH_TERRARIUM_URL } from "./smooth-terrarium";
 import { EMPTY_SPOT_COLLECTION } from "./spot-elevation";
+import { PH_PROVINCE_LABELS_GEOJSON } from "./ph-provinces";
+import { EMPTY_BOUNDARY_COLLECTION } from "./place-boundaries";
 
 export const LAYER_IDS = {
   darkTopo: "basemap-dark-topo",
   esriSatellite: "basemap-esri-satellite",
   referenceLabels: "basemap-reference-labels",
   hillshade: "terrain-hillshade",
+  adminBoundariesSubtle: "admin-boundaries-subtle",
   contoursMinor: "contours-minor",
   contoursMajor: "contours-major",
+  selectedPlaceFill: "selected-place-fill",
+  selectedPlaceOutlineCasing: "selected-place-outline-casing",
+  selectedPlaceOutline: "selected-place-outline",
+  selectedPlaceOutlineDashed: "selected-place-outline-dashed",
   buildings3d: "buildings-3d",
+  waterLabels: "context-water-labels",
+  roadLabels: "context-road-labels",
   contourLabels: "contour-labels",
+  placeLabelsIsland: "place-labels-island",
+  placeLabelsProvince: "place-labels-province",
+  placeLabelsTown: "place-labels-town",
+  placeLabelsCity: "place-labels-city",
+  placeLabelsBarangay: "place-labels-barangay",
   spotElevationBadges: "spot-elevation-badges",
 } as const;
+
+export const CLICKABLE_PLACE_LAYER_IDS = [
+  LAYER_IDS.placeLabelsBarangay,
+  LAYER_IDS.placeLabelsTown,
+  LAYER_IDS.placeLabelsCity,
+  LAYER_IDS.placeLabelsIsland,
+  LAYER_IDS.placeLabelsProvince,
+] as const;
+
+export const PLACE_MODE_LAYER_IDS = [
+  LAYER_IDS.adminBoundariesSubtle,
+  LAYER_IDS.waterLabels,
+  LAYER_IDS.roadLabels,
+  ...CLICKABLE_PLACE_LAYER_IDS,
+] as const;
 
 export const SOURCE_IDS = {
   darkTopo: "dark-topo",
@@ -32,6 +61,8 @@ export const SOURCE_IDS = {
   hillshadeDem: "hillshade-dem",
   contours: "contours",
   buildings: "openfreemap-buildings",
+  phProvinces: "ph-provinces",
+  selectedPlaceBoundary: "selected-place-boundary",
   spotElevations: "spot-elevations",
 } as const;
 
@@ -137,6 +168,7 @@ interface BuildStyleParams {
   showContours: boolean;
   showSpotBadges: boolean;
   showBuildings: boolean;
+  clickablePlaces: boolean;
 }
 
 export function buildPhilippinesMapStyle({
@@ -148,11 +180,14 @@ export function buildPhilippinesMapStyle({
   showContours,
   showSpotBadges,
   showBuildings,
+  clickablePlaces,
 }: BuildStyleParams): StyleSpecification {
   const isSatellite = basemap === "satellite";
   const contourVisibility = showContours ? "visible" : "none";
   const spotVisibility = showSpotBadges ? "visible" : "none";
   const buildingsVisibility = showBuildings ? "visible" : "none";
+  const placesVisibility = clickablePlaces ? "visible" : "none";
+  const referenceLabelsVisibility = clickablePlaces ? "none" : "visible";
 
   return {
     version: 8,
@@ -217,6 +252,14 @@ export function buildPhilippinesMapStyle({
         type: "vector",
         url: OPENFREEMAP_TILEJSON_URL,
       },
+      [SOURCE_IDS.phProvinces]: {
+        type: "geojson",
+        data: PH_PROVINCE_LABELS_GEOJSON,
+      },
+      [SOURCE_IDS.selectedPlaceBoundary]: {
+        type: "geojson",
+        data: EMPTY_BOUNDARY_COLLECTION,
+      },
       [SOURCE_IDS.spotElevations]: {
         type: "geojson",
         data: EMPTY_SPOT_COLLECTION,
@@ -279,10 +322,44 @@ export function buildPhilippinesMapStyle({
         type: "raster",
         source: SOURCE_IDS.referenceLabels,
         layout: {
-          visibility: "visible",
+          visibility: referenceLabelsVisibility,
         },
         paint: {
           "raster-opacity": isSatellite ? 0.58 : 0.72,
+        },
+      },
+      // Subtle administrative borders when interactive places are active
+      {
+        id: LAYER_IDS.adminBoundariesSubtle,
+        type: "line",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "boundary",
+        filter: [
+          "all",
+          ["!=", ["get", "maritime"], 1],
+          ["<=", ["coalesce", ["get", "admin_level"], 99], 10],
+        ],
+        layout: {
+          visibility: placesVisibility,
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": isSatellite
+            ? "rgba(243, 237, 225, 0.3)"
+            : "rgba(237, 231, 219, 0.2)",
+          "line-width": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            5,
+            0.6,
+            10,
+            0.9,
+            14,
+            1.15,
+          ],
+          "line-dasharray": [3, 2.5],
         },
       },
       // Minor contour lines (engraved topo parchment tone)
@@ -323,6 +400,67 @@ export function buildPhilippinesMapStyle({
             ? "rgba(242, 198, 118, 0.88)"
             : "rgba(216, 154, 94, 0.76)",
           "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.0, 13, 1.45, 15, 1.75],
+        },
+      },
+      // Google Maps-style highlighted region polygon fill (draped over 3D terrain)
+      {
+        id: LAYER_IDS.selectedPlaceFill,
+        type: "fill",
+        source: SOURCE_IDS.selectedPlaceBoundary,
+        paint: {
+          "fill-color": [
+            "case",
+            ["==", ["get", "approximate"], true],
+            "#d4955a",
+            "#e85d4a",
+          ],
+          "fill-opacity": isSatellite ? 0.21 : 0.17,
+        },
+      },
+      // High-contrast dark casing behind the highlighted boundary outline
+      {
+        id: LAYER_IDS.selectedPlaceOutlineCasing,
+        type: "line",
+        source: SOURCE_IDS.selectedPlaceBoundary,
+        layout: {
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": "rgba(12, 12, 10, 0.88)",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 5, 4.2, 11, 5.4, 16, 6.4],
+          "line-blur": 1.1,
+        },
+      },
+      // Crisp coral-red solid border for exact administrative region boundaries
+      {
+        id: LAYER_IDS.selectedPlaceOutline,
+        type: "line",
+        source: SOURCE_IDS.selectedPlaceBoundary,
+        filter: ["!=", ["get", "approximate"], true],
+        layout: {
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": "#f26b55",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 5, 2.0, 11, 2.6, 16, 3.2],
+        },
+      },
+      // Dashed warm ochre border when an OSM barangay only has an approximate area
+      {
+        id: LAYER_IDS.selectedPlaceOutlineDashed,
+        type: "line",
+        source: SOURCE_IDS.selectedPlaceBoundary,
+        filter: ["==", ["get", "approximate"], true],
+        layout: {
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": "#e5a463",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.8, 14, 2.4],
+          "line-dasharray": [3, 2.5],
         },
       },
       // 3D extruded architectural buildings (OpenFreeMap OSM building footprints)
@@ -383,6 +521,189 @@ export function buildPhilippinesMapStyle({
           "text-halo-color": "rgba(15, 15, 13, 0.94)",
           "text-halo-width": 1.6,
           "text-halo-blur": 0.3,
+        },
+      },
+      // Non-clickable water & road context labels (replaces Esri reference raster when clickable places is ON)
+      {
+        id: LAYER_IDS.waterLabels,
+        type: "symbol",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "water_name",
+        minzoom: 5.5,
+        layout: {
+          visibility: placesVisibility,
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 5.5, 10, 10, 11.5, 14, 12],
+          "text-letter-spacing": 0.14,
+          "text-max-width": 8,
+        },
+        paint: {
+          "text-color": isSatellite
+            ? "rgba(216, 232, 240, 0.72)"
+            : "rgba(154, 174, 186, 0.62)",
+          "text-halo-color": "rgba(12, 13, 14, 0.85)",
+          "text-halo-width": 1.3,
+        },
+      },
+      {
+        id: LAYER_IDS.roadLabels,
+        type: "symbol",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "transportation_name",
+        minzoom: 13,
+        layout: {
+          visibility: placesVisibility,
+          "symbol-placement": "line",
+          "symbol-spacing": 320,
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 13, 9.5, 16, 11.5],
+          "text-max-angle": 30,
+        },
+        paint: {
+          "text-color": isSatellite
+            ? "rgba(243, 237, 225, 0.78)"
+            : "rgba(196, 189, 177, 0.72)",
+          "text-halo-color": "rgba(14, 14, 12, 0.9)",
+          "text-halo-width": 1.4,
+        },
+      },
+      // Clickable Islands
+      {
+        id: LAYER_IDS.placeLabelsIsland,
+        type: "symbol",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "place",
+        minzoom: 6.2,
+        maxzoom: 13.5,
+        filter: ["==", ["get", "class"], "island"],
+        layout: {
+          visibility: placesVisibility,
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 6.2, 10, 10, 12, 13, 13],
+          "text-letter-spacing": 0.08,
+          "text-max-width": 9,
+          "text-padding": 5,
+        },
+        paint: {
+          "text-color": "#d8ceb9",
+          "text-halo-color": "rgba(14, 14, 12, 0.92)",
+          "text-halo-width": 1.6,
+          "text-halo-blur": 0.3,
+        },
+      },
+      // Clickable Philippine Provinces & Metro Manila (curated 83-anchor dataset)
+      {
+        id: LAYER_IDS.placeLabelsProvince,
+        type: "symbol",
+        source: SOURCE_IDS.phProvinces,
+        minzoom: 5,
+        maxzoom: 11.4,
+        layout: {
+          visibility: placesVisibility,
+          "symbol-sort-key": ["get", "rank"],
+          "text-field": ["upcase", ["get", "name"]],
+          "text-font": ["Noto Sans Bold"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 5, 9.5, 7.5, 11.5, 10.5, 13],
+          "text-letter-spacing": 0.12,
+          "text-max-width": 8,
+          "text-padding": 6,
+        },
+        paint: {
+          "text-color": "#e5be91",
+          "text-halo-color": "rgba(13, 13, 11, 0.94)",
+          "text-halo-width": 1.8,
+          "text-halo-blur": 0.35,
+        },
+      },
+      // Clickable Municipalities & Towns
+      {
+        id: LAYER_IDS.placeLabelsTown,
+        type: "symbol",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "place",
+        minzoom: 8.2,
+        maxzoom: 16,
+        filter: ["==", ["get", "class"], "town"],
+        layout: {
+          visibility: placesVisibility,
+          "symbol-sort-key": ["coalesce", ["get", "rank"], 10],
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-font": ["Noto Sans Bold"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 8.2, 10, 11, 12, 14, 13.5],
+          "text-max-width": 9,
+          "text-padding": 5,
+        },
+        paint: {
+          "text-color": "#ede7db",
+          "text-halo-color": "rgba(13, 13, 11, 0.94)",
+          "text-halo-width": 1.7,
+          "text-halo-blur": 0.3,
+        },
+      },
+      // Clickable Cities
+      {
+        id: LAYER_IDS.placeLabelsCity,
+        type: "symbol",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "place",
+        minzoom: 5.5,
+        maxzoom: 15.5,
+        filter: ["==", ["get", "class"], "city"],
+        layout: {
+          visibility: placesVisibility,
+          "symbol-sort-key": ["coalesce", ["get", "rank"], 5],
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-font": ["Noto Sans Bold"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 5.5, 10.5, 9, 13, 13, 15],
+          "text-max-width": 9,
+          "text-padding": 6,
+        },
+        paint: {
+          "text-color": "#f7f2e8",
+          "text-halo-color": "rgba(12, 12, 10, 0.95)",
+          "text-halo-width": 1.9,
+          "text-halo-blur": 0.3,
+        },
+      },
+      // Clickable Barangays, Suburbs, Quarters, Villages & Neighbourhoods
+      {
+        id: LAYER_IDS.placeLabelsBarangay,
+        type: "symbol",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "place",
+        minzoom: 11.2,
+        filter: [
+          "match",
+          ["get", "class"],
+          [
+            "suburb",
+            "quarter",
+            "neighbourhood",
+            "village",
+            "hamlet",
+            "isolated_dwelling",
+            "borough",
+          ],
+          true,
+          false,
+        ],
+        layout: {
+          visibility: placesVisibility,
+          "symbol-sort-key": ["coalesce", ["get", "rank"], 12],
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-font": ["Noto Sans Bold"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 11.2, 10, 13.5, 11.5, 16, 13],
+          "text-max-width": 8.5,
+          "text-padding": 5,
+        },
+        paint: {
+          "text-color": "#f3e5cf",
+          "text-halo-color": "rgba(13, 13, 11, 0.94)",
+          "text-halo-width": 1.7,
+          "text-halo-blur": 0.25,
         },
       },
       // Survey spot-elevation tags sampled at zoom >= 11

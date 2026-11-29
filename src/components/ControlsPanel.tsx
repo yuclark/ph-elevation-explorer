@@ -23,6 +23,8 @@ interface ControlsPanelProps {
   onToggleTerrain: () => void;
   showBuildings: boolean;
   onToggleBuildings: () => void;
+  clickablePlaces: boolean;
+  onToggleClickablePlaces: () => void;
   zoom: number;
   spotBadgeCount: number;
   mobileOpen: boolean;
@@ -44,6 +46,8 @@ export function ControlsPanel({
   onToggleTerrain,
   showBuildings,
   onToggleBuildings,
+  clickablePlaces,
+  onToggleClickablePlaces,
   zoom,
   spotBadgeCount,
   mobileOpen,
@@ -227,6 +231,20 @@ export function ControlsPanel({
                 meta={zoom >= 13.5 ? "OSM" : "Z13.5+"}
                 checked={showBuildings}
                 onToggle={onToggleBuildings}
+              />
+              <LayerRow
+                label="Clickable Places"
+                meta={
+                  !clickablePlaces
+                    ? "Off"
+                    : zoom >= 11.2
+                    ? "Barangays"
+                    : zoom >= 8.2
+                    ? "Cities · Towns"
+                    : "Provinces"
+                }
+                checked={clickablePlaces}
+                onToggle={onToggleClickablePlaces}
               />
             </div>
           </div>

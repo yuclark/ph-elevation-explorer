@@ -2,6 +2,8 @@ import { PH_MAX_BOUNDS } from "./ph-presets";
 
 export interface NominatimResult {
   placeId: number;
+  osmType?: "node" | "way" | "relation";
+  osmId?: number;
   displayName: string;
   primaryName: string;
   secondaryName: string;
@@ -9,17 +11,22 @@ export interface NominatimResult {
   lon: number;
   category: string;
   type: string;
+  addressType?: string;
   boundingBox?: [number, number, number, number]; // [south, north, west, east]
 }
 
 interface RawNominatimItem {
   place_id: number;
+  osm_type?: "node" | "way" | "relation";
+  osm_id?: number;
   display_name: string;
   name?: string;
   lat: string;
   lon: string;
   class?: string;
+  category?: string;
   type?: string;
+  addresstype?: string;
   boundingbox?: [string, string, string, string];
 }
 
@@ -78,13 +85,16 @@ export async function searchPhilippinesLocations(
 
       return {
         placeId: item.place_id,
+        osmType: item.osm_type,
+        osmId: item.osm_id,
         displayName: item.display_name,
         primaryName,
         secondaryName,
         lat,
         lon,
-        category: item.class ?? "place",
+        category: item.category ?? item.class ?? "place",
         type: item.type ?? "locality",
+        addressType: item.addresstype,
         boundingBox,
       };
     })

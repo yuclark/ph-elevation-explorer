@@ -19,14 +19,28 @@ import {
 import { getCameraForSearchResult, type NominatimResult } from "@/lib/geocoder";
 import {
   buildPhilippinesMapStyle,
+  CLICKABLE_PLACE_LAYER_IDS,
   createSpotBadgeImage,
   getBuildingsColorExpression,
   getContourLabelExpression,
   getSpotLabelExpression,
   LAYER_IDS,
+  PLACE_MODE_LAYER_IDS,
   SOURCE_IDS,
   SPOT_BADGE_IMAGE_ID,
 } from "@/lib/map-style";
+import {
+  buildBoundaryFeatureCollection,
+  EMPTY_BOUNDARY_COLLECTION,
+  formatPlaceTierLabel,
+  mapOsmClassToTier,
+  resolveBoundaryForSearchResult,
+  resolvePlaceBoundary,
+  type ClickedPlaceTarget,
+  type ParentRegionChip,
+  type PlaceTier,
+  type ResolvedPlaceBoundary,
+} from "@/lib/place-boundaries";
 import {
   EMPTY_SPOT_COLLECTION,
   queryTrueElevationMeters,
@@ -38,6 +52,7 @@ import { ControlsPanel } from "./ControlsPanel";
 import { ElevationHud, type CursorTelemetry } from "./ElevationHud";
 import { QuickFlyBar } from "./QuickFlyBar";
 import { StreetViewCard, type StreetViewPoint } from "./StreetViewCard";
+import { PlaceRegionCard, type SelectedPlaceState } from "./PlaceRegionCard";
 
 let singletonDemSource: InstanceType<typeof mlcontour.DemSource> | null = null;
 
@@ -65,6 +80,7 @@ export function PhilippinesElevationExplorer() {
   const spotTimerRef = useRef<number | null>(null);
   const mouseRafRef = useRef<number | null>(null);
   const lastSpotCountRef = useRef<number>(0);
+  const boundaryAbortRef = useRef<AbortController | null>(null);
 
   const [basemap, setBasemap] = useState<BasemapId>("dark-topo");
   const [unit, setUnit] = useState<ElevationUnit>("m");
@@ -73,9 +89,14 @@ export function PhilippinesElevationExplorer() {
   const [showSpotBadges, setShowSpotBadges] = useState<boolean>(true);
   const [showTerrain, setShowTerrain] = useState<boolean>(true);
   const [showBuildings, setShowBuildings] = useState<boolean>(true);
+  const [clickablePlaces, setClickablePlaces] = useState<boolean>(true);
   const [mobileControlsOpen, setMobileControlsOpen] = useState<boolean>(false);
   const [streetViewMode, setStreetViewMode] = useState<boolean>(false);
   const [streetViewPoint, setStreetViewPoint] = useState<StreetViewPoint | null>(null);
+  const [selectedPlace, setSelectedPlace] = useState<SelectedPlaceState | null>(null);
+  const [hoveredPlace, setHoveredPlace] = useState<{ name: string; tier: PlaceTier } | null>(
+    null
+  );
 
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [activeLabel, setActiveLabel] = useState<string | null>(null);
@@ -92,6 +113,7 @@ export function PhilippinesElevationExplorer() {
   const showTerrainRef = useRef(showTerrain);
   const showSpotBadgesRef = useRef(showSpotBadges);
   const streetViewModeRef = useRef(streetViewMode);
+  const clickablePlacesRef = useRef(clickablePlaces);
   useEffect(() => {
     showTerrainRef.current = showTerrain;
   }, [showTerrain]);
@@ -99,12 +121,209 @@ export function PhilippinesElevationExplorer() {
     showSpotBadgesRef.current = showSpotBadges;
   }, [showSpotBadges]);
   useEffect(() => {
+    clickablePlacesRef.current = clickablePlaces;
+  }, [clickablePlaces]);
+  useEffect(() => {
     streetViewModeRef.current = streetViewMode;
     const canvas = mapRef.current?.getCanvas();
     if (canvas) {
       canvas.style.cursor = streetViewMode ? "crosshair" : "";
     }
+    if (streetViewMode) {
+      setHoveredPlace(null);
+    }
   }, [streetViewMode]);
+
+  const setMapBoundaryData = useCallback((boundary: ResolvedPlaceBoundary | null) => {
+    const map = mapRef.current;
+    if (!map || !isLoadedRef.current) return;
+    const source = map.getSource(SOURCE_IDS.selectedPlaceBoundary) as
+      | GeoJSONSource
+      | undefined;
+    source?.setData(
+      boundary ? buildBoundaryFeatureCollection(boundary) : EMPTY_BOUNDARY_COLLECTION
+    );
+  }, []);
+
+  const fitBoundaryOnMap = useCallback((boundary: ResolvedPlaceBoundary) => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const canvas = map.getCanvas();
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
+    const isCompact = w < 640;
+
+    const padding = isCompact
+      ? {
+          top: Math.round(Math.min(110, h * 0.18)),
+          right: 28,
+          bottom: Math.round(Math.min(220, h * 0.36)),
+          left: 28,
+        }
+      : {
+          top: Math.round(Math.min(92, h * 0.14)),
+          right: Math.round(Math.min(280, w * 0.24)),
+          bottom: Math.round(Math.min(115, h * 0.18)),
+          left: Math.round(Math.min(340, w * 0.28)),
+        };
+
+    const maxZoom =
+      boundary.tier === "barangay"
+        ? 15.6
+        : boundary.tier === "city" || boundary.tier === "municipality"
+        ? 13.6
+        : boundary.tier === "region"
+        ? 9.8
+        : boundary.tier === "province" || boundary.tier === "island"
+        ? 11.2
+        : 14.0;
+
+    map.fitBounds(boundary.bounds, {
+      padding,
+      maxZoom,
+      pitch: Math.min(map.getPitch(), 48),
+      duration: 1350,
+      essential: true,
+    });
+  }, []);
+
+  const clearSelectedPlace = useCallback(() => {
+    boundaryAbortRef.current?.abort();
+    boundaryAbortRef.current = null;
+    setSelectedPlace(null);
+    setMapBoundaryData(null);
+  }, [setMapBoundaryData]);
+
+  const selectPlaceTarget = useCallback(
+    async (target: ClickedPlaceTarget) => {
+      boundaryAbortRef.current?.abort();
+      const controller = new AbortController();
+      boundaryAbortRef.current = controller;
+
+      searchMarkerRef.current?.remove();
+      searchMarkerRef.current = null;
+      setMobileControlsOpen(false);
+      setActivePresetId(null);
+      setActiveLabel(`${target.name} • ${formatPlaceTierLabel(target.tier)}`);
+      setSelectedPlace({
+        target,
+        status: "loading",
+        boundary: null,
+      });
+      setMapBoundaryData(null);
+
+      try {
+        const resolved = await resolvePlaceBoundary(target, controller.signal);
+        if (controller.signal.aborted) return;
+
+        setMapBoundaryData(resolved);
+        setSelectedPlace({
+          target,
+          status: "ready",
+          boundary: resolved,
+        });
+        setActiveLabel(`${resolved.name} • ${resolved.subtitle}`);
+        fitBoundaryOnMap(resolved);
+      } catch (err) {
+        if ((err as Error).name === "AbortError" || controller.signal.aborted) return;
+        setSelectedPlace({
+          target,
+          status: "error",
+          boundary: null,
+          errorMessage: "Could not fetch region boundary. Try again.",
+        });
+      }
+    },
+    [fitBoundaryOnMap, setMapBoundaryData]
+  );
+
+  const selectPlaceTargetRef = useRef(selectPlaceTarget);
+  useEffect(() => {
+    selectPlaceTargetRef.current = selectPlaceTarget;
+  }, [selectPlaceTarget]);
+
+  const extractPlaceAtPoint = useCallback(
+    (
+      map: MapLibreMap,
+      point: { x: number; y: number },
+      fallbackLngLat: { lng: number; lat: number },
+      hitRadius: number
+    ): ClickedPlaceTarget | null => {
+      if (!isLoadedRef.current || !clickablePlacesRef.current) return null;
+
+      const activeLayers = CLICKABLE_PLACE_LAYER_IDS.filter((id) => Boolean(map.getLayer(id)));
+      if (activeLayers.length === 0) return null;
+
+      const features = map.queryRenderedFeatures(
+        [
+          [point.x - hitRadius, point.y - hitRadius],
+          [point.x + hitRadius, point.y + hitRadius],
+        ],
+        { layers: activeLayers }
+      );
+      if (features.length === 0) return null;
+
+      // Prefer finest/most-specific administrative tier when labels overlap
+      const sorted = [...features].sort((a, b) => {
+        const ai = CLICKABLE_PLACE_LAYER_IDS.indexOf(
+          a.layer.id as (typeof CLICKABLE_PLACE_LAYER_IDS)[number]
+        );
+        const bi = CLICKABLE_PLACE_LAYER_IDS.indexOf(
+          b.layer.id as (typeof CLICKABLE_PLACE_LAYER_IDS)[number]
+        );
+        return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+      });
+
+      const top = sorted[0];
+      const props = (top.properties ?? {}) as Record<string, unknown>;
+      const rawName = String(props["name:en"] ?? props.name ?? "").trim();
+      if (!rawName) return null;
+
+      let lng = fallbackLngLat.lng;
+      let lat = fallbackLngLat.lat;
+      if (top.geometry.type === "Point") {
+        const coords = top.geometry.coordinates;
+        if (
+          Array.isArray(coords) &&
+          coords.length >= 2 &&
+          Number.isFinite(coords[0]) &&
+          Number.isFinite(coords[1])
+        ) {
+          lng = coords[0];
+          lat = coords[1];
+        }
+      }
+
+      const layerId = top.layer.id;
+      const osmClass = String(props.class ?? "");
+      let tier: PlaceTier;
+      if (layerId === LAYER_IDS.placeLabelsProvince) {
+        tier = props.tier === "region" ? "region" : "province";
+      } else if (layerId === LAYER_IDS.placeLabelsBarangay) {
+        tier = "barangay";
+      } else if (layerId === LAYER_IDS.placeLabelsCity) {
+        tier = "city";
+      } else if (layerId === LAYER_IDS.placeLabelsTown) {
+        tier = "municipality";
+      } else if (layerId === LAYER_IDS.placeLabelsIsland) {
+        tier = "island";
+      } else {
+        tier = mapOsmClassToTier(osmClass);
+      }
+
+      return {
+        name: rawName,
+        tier,
+        osmClass: osmClass || tier,
+        lng,
+        lat,
+        parentHint: typeof props.region === "string" ? props.region : undefined,
+        searchQuery: typeof props.searchQuery === "string" ? props.searchQuery : undefined,
+      };
+    },
+    []
+  );
 
   const sampleCenterTelemetry = useCallback((map: MapLibreMap) => {
     const center = map.getCenter();
@@ -177,6 +396,7 @@ export function PhilippinesElevationExplorer() {
       showContours: true,
       showSpotBadges: true,
       showBuildings: true,
+      clickablePlaces: true,
     });
 
     const isNarrowMobile = window.innerWidth < 640;
@@ -279,11 +499,32 @@ export function PhilippinesElevationExplorer() {
         const { lng, lat } = pendingMouseEvent.lngLat;
         const elevationMeters = queryTrueElevationMeters(mapRef.current, { lng, lat });
         setCursor({ lng, lat, elevationMeters, source: "cursor" });
+
+        if (!streetViewModeRef.current && clickablePlacesRef.current) {
+          const hit = extractPlaceAtPoint(
+            mapRef.current,
+            pendingMouseEvent.point,
+            pendingMouseEvent.lngLat,
+            6
+          );
+          const canvas = mapRef.current.getCanvas();
+          if (hit) {
+            canvas.style.cursor = "pointer";
+            setHoveredPlace((prev) =>
+              prev && prev.name === hit.name && prev.tier === hit.tier
+                ? prev
+                : { name: hit.name, tier: hit.tier }
+            );
+          } else {
+            canvas.style.cursor = "";
+            setHoveredPlace((prev) => (prev === null ? prev : null));
+          }
+        }
       });
     };
 
-    // Tap anywhere on Android/mobile to read that exact spot's elevation,
-    // or drop a Street View pin when Street View mode is active
+    // Tap anywhere to read exact elevation, drop a Street View pin,
+    // or click a place/barangay/province label to highlight its full region
     const handleClick = (e: MapMouseEvent) => {
       setMobileControlsOpen(false);
       const { lng, lat } = e.lngLat;
@@ -308,10 +549,20 @@ export function PhilippinesElevationExplorer() {
           heading: map.getBearing(),
         });
         setStreetViewMode(false);
+        return;
+      }
+
+      if (clickablePlacesRef.current) {
+        const hitRadius = window.matchMedia("(pointer: coarse)").matches ? 14 : 8;
+        const hit = extractPlaceAtPoint(map, e.point, e.lngLat, hitRadius);
+        if (hit) {
+          void selectPlaceTargetRef.current(hit);
+        }
       }
     };
 
     const handleMouseOut = () => {
+      setHoveredPlace(null);
       if (!window.matchMedia("(pointer: coarse)").matches) {
         setCursor(null);
       }
@@ -339,6 +590,8 @@ export function PhilippinesElevationExplorer() {
       searchMarkerRef.current = null;
       streetViewMarkerRef.current?.remove();
       streetViewMarkerRef.current = null;
+      boundaryAbortRef.current?.abort();
+      boundaryAbortRef.current = null;
 
       map.off("load", handleLoad);
       map.off("move", handleMove);
@@ -350,7 +603,7 @@ export function PhilippinesElevationExplorer() {
       map.remove();
       mapRef.current = null;
     };
-  }, [refreshSpotElevations, sampleCenterTelemetry, scheduleSpotSample]);
+  }, [extractPlaceAtPoint, refreshSpotElevations, sampleCenterTelemetry, scheduleSpotSample]);
 
   // Sync Basemap switcher without resetting terrain or camera
   useEffect(() => {
@@ -407,6 +660,26 @@ export function PhilippinesElevationExplorer() {
       LAYER_IDS.buildings3d,
       "fill-extrusion-opacity",
       isSatellite ? 0.8 : 0.88
+    );
+    map.setPaintProperty(
+      LAYER_IDS.selectedPlaceFill,
+      "fill-opacity",
+      isSatellite ? 0.21 : 0.17
+    );
+    map.setPaintProperty(
+      LAYER_IDS.adminBoundariesSubtle,
+      "line-color",
+      isSatellite ? "rgba(243, 237, 225, 0.3)" : "rgba(237, 231, 219, 0.2)"
+    );
+    map.setPaintProperty(
+      LAYER_IDS.waterLabels,
+      "text-color",
+      isSatellite ? "rgba(216, 232, 240, 0.72)" : "rgba(154, 174, 186, 0.62)"
+    );
+    map.setPaintProperty(
+      LAYER_IDS.roadLabels,
+      "text-color",
+      isSatellite ? "rgba(243, 237, 225, 0.78)" : "rgba(196, 189, 177, 0.72)"
     );
   }, [basemap, mapReady]);
 
@@ -487,6 +760,32 @@ export function PhilippinesElevationExplorer() {
     );
   }, [showBuildings, mapReady]);
 
+  // Sync Clickable Places mode (swaps Esri raster labels for interactive vector labels)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+
+    const placeVisibility = clickablePlaces ? "visible" : "none";
+    map.setLayoutProperty(
+      LAYER_IDS.referenceLabels,
+      "visibility",
+      clickablePlaces ? "none" : "visible"
+    );
+    for (const layerId of PLACE_MODE_LAYER_IDS) {
+      if (map.getLayer(layerId)) {
+        map.setLayoutProperty(layerId, "visibility", placeVisibility);
+      }
+    }
+
+    if (!clickablePlaces) {
+      setHoveredPlace(null);
+      if (!streetViewModeRef.current) {
+        map.getCanvas().style.cursor = "";
+      }
+      clearSelectedPlace();
+    }
+  }, [clickablePlaces, mapReady, clearSelectedPlace]);
+
   const clearSearchMarker = useCallback(() => {
     searchMarkerRef.current?.remove();
     searchMarkerRef.current = null;
@@ -512,12 +811,26 @@ export function PhilippinesElevationExplorer() {
     });
   }, []);
 
+  const handleSelectParentChip = useCallback(
+    (chip: ParentRegionChip) => {
+      void selectPlaceTarget({
+        name: chip.name,
+        tier: chip.tier,
+        osmClass: chip.tier,
+        lng: chip.lng,
+        lat: chip.lat,
+      });
+    },
+    [selectPlaceTarget]
+  );
+
   const handleSelectPreset = useCallback(
     (preset: TerrainPreset) => {
       const map = mapRef.current;
       if (!map) return;
 
       clearSearchMarker();
+      clearSelectedPlace();
       setMobileControlsOpen(false);
       setActivePresetId(preset.id);
       setActiveLabel(`${preset.name} • ${preset.region}`);
@@ -532,7 +845,7 @@ export function PhilippinesElevationExplorer() {
         essential: true,
       });
     },
-    [clearSearchMarker]
+    [clearSearchMarker, clearSelectedPlace]
   );
 
   const handleResetOverview = useCallback(() => {
@@ -540,6 +853,7 @@ export function PhilippinesElevationExplorer() {
     if (!map) return;
 
     clearSearchMarker();
+    clearSelectedPlace();
     setMobileControlsOpen(false);
     setActivePresetId(null);
     setActiveLabel(null);
@@ -553,7 +867,7 @@ export function PhilippinesElevationExplorer() {
       duration: 1800,
       essential: true,
     });
-  }, [clearSearchMarker]);
+  }, [clearSearchMarker, clearSelectedPlace]);
 
   const handleSelectSearchLocation = useCallback(
     (result: NominatimResult) => {
@@ -561,6 +875,7 @@ export function PhilippinesElevationExplorer() {
       if (!map) return;
 
       clearSearchMarker();
+      clearSelectedPlace();
       setMobileControlsOpen(false);
       setActivePresetId(null);
       setActiveLabel(`${result.primaryName} • ${result.secondaryName}`);
@@ -584,8 +899,36 @@ export function PhilippinesElevationExplorer() {
         duration: 1900,
         essential: true,
       });
+
+      if (clickablePlacesRef.current) {
+        const controller = new AbortController();
+        boundaryAbortRef.current = controller;
+
+        void resolveBoundaryForSearchResult(result, controller.signal)
+          .then((resolved) => {
+            if (!resolved || controller.signal.aborted) return;
+            clearSearchMarker();
+            setMapBoundaryData(resolved);
+            setSelectedPlace({
+              target: {
+                name: resolved.name,
+                tier: resolved.tier,
+                osmClass: result.addressType || result.type,
+                lng: result.lon,
+                lat: result.lat,
+              },
+              status: "ready",
+              boundary: resolved,
+            });
+            setActiveLabel(`${resolved.name} • ${resolved.subtitle}`);
+            fitBoundaryOnMap(resolved);
+          })
+          .catch(() => {
+            // Silently keep search point marker & flyTo if boundary lookup fails
+          });
+      }
     },
-    [clearSearchMarker]
+    [clearSearchMarker, clearSelectedPlace, fitBoundaryOnMap, setMapBoundaryData]
   );
 
   return (
@@ -626,6 +969,8 @@ export function PhilippinesElevationExplorer() {
             onToggleTerrain={() => setShowTerrain((prev) => !prev)}
             showBuildings={showBuildings}
             onToggleBuildings={() => setShowBuildings((prev) => !prev)}
+            clickablePlaces={clickablePlaces}
+            onToggleClickablePlaces={() => setClickablePlaces((prev) => !prev)}
             zoom={camera.zoom}
             spotBadgeCount={spotBadgeCount}
             mobileOpen={mobileControlsOpen}
@@ -633,8 +978,8 @@ export function PhilippinesElevationExplorer() {
           />
         </div>
 
-        {/* Street View drop-mode prompt banner */}
-        {streetViewMode && (
+        {/* Street View drop-mode prompt banner OR hover place hint */}
+        {streetViewMode ? (
           <div className="pointer-events-auto absolute top-[calc(5.25rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 sm:top-4">
             <div className="atlas-panel flex items-center gap-3 rounded-[3px] border-[#d4955a]/60 px-3 py-1.5 font-mono text-[11px] text-[#f3ede1]">
               <span>Tap any road or place for Street View</span>
@@ -647,10 +992,32 @@ export function PhilippinesElevationExplorer() {
               </button>
             </div>
           </div>
-        )}
+        ) : hoveredPlace ? (
+          <div className="pointer-events-none absolute top-4 left-1/2 hidden -translate-x-1/2 sm:block">
+            <div className="atlas-panel flex items-center gap-2 rounded-[3px] border-[#f26b55]/45 px-3 py-1.5 font-mono text-[10.5px] text-[#f3ede1]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#f26b55]" aria-hidden="true" />
+              <span className="max-w-[200px] truncate font-medium">{hoveredPlace.name}</span>
+              <span className="text-[#9c968b]">
+                · Click to highlight {formatPlaceTierLabel(hoveredPlace.tier).toLowerCase()}
+              </span>
+            </div>
+          </div>
+        ) : null}
 
         {/* Bottom-Left (visible on mobile AND desktop, clear of zoom controls on right) */}
         <div className="absolute right-[60px] bottom-[calc(68px+env(safe-area-inset-bottom))] left-3 space-y-2 sm:right-auto sm:bottom-[74px] sm:left-4">
+          {selectedPlace && (
+            <PlaceRegionCard
+              selected={selectedPlace}
+              onFitRegion={fitBoundaryOnMap}
+              onSelectParent={handleSelectParentChip}
+              onRetry={(target) => void selectPlaceTarget(target)}
+              onClose={() => {
+                clearSelectedPlace();
+                setActiveLabel(null);
+              }}
+            />
+          )}
           {streetViewPoint && (
             <StreetViewCard
               point={streetViewPoint}
