@@ -1,3 +1,4 @@
+import type { MultiPolygon, Polygon } from "geojson";
 import { PH_MAX_BOUNDS } from "./ph-presets";
 
 export interface NominatimResult {
@@ -12,7 +13,9 @@ export interface NominatimResult {
   category: string;
   type: string;
   addressType?: string;
+  address?: Record<string, string>;
   boundingBox?: [number, number, number, number]; // [south, north, west, east]
+  geojson?: Polygon | MultiPolygon;
 }
 
 interface RawNominatimItem {
@@ -27,7 +30,119 @@ interface RawNominatimItem {
   category?: string;
   type?: string;
   addresstype?: string;
+  address?: Record<string, string>;
   boundingbox?: [string, string, string, string];
+  geojson?: {
+    type: string;
+    coordinates?: unknown;
+  };
+}
+
+const NON_ZONE_TYPES = new Set([
+  "peak",
+  "volcano",
+  "ridge",
+  "saddle",
+  "cliff",
+  "spring",
+  "cave_entrance",
+  "waterfall",
+  "beach",
+  "stone",
+  "rock",
+  "tree",
+  "mall",
+  "supermarket",
+  "restaurant",
+  "hotel",
+  "hospital",
+  "school",
+  "university",
+  "aerodrome",
+  "airport",
+  "station",
+  "bridge",
+  "tower",
+  "monument",
+]);
+
+const NON_ZONE_CATEGORIES = new Set([
+  "amenity",
+  "shop",
+  "tourism",
+  "building",
+  "highway",
+  "railway",
+  "aeroway",
+  "office",
+  "craft",
+  "healthcare",
+  "man_made",
+  "historic",
+  "emergency",
+  "military",
+]);
+
+const ZONE_TYPES = new Set([
+  "administrative",
+  "political",
+  "region",
+  "state",
+  "province",
+  "county",
+  "state_district",
+  "district",
+  "city",
+  "municipality",
+  "town",
+  "borough",
+  "city_district",
+  "suburb",
+  "quarter",
+  "neighbourhood",
+  "village",
+  "hamlet",
+  "isolated_dwelling",
+  "island",
+  "archipelago",
+  "islet",
+  "peninsula",
+  "national_park",
+  "protected_area",
+  "nature_reserve",
+  "bay",
+  "lake",
+  "lagoon",
+  "water",
+]);
+
+/**
+ * Determine whether a Nominatim search result represents a geographical region
+ * or administrative zone (province, region, city, municipality, barangay, island, etc.)
+ * rather than a point landmark, peak, street, or POI.
+ */
+export function isGeographicZoneResult(result: NominatimResult): boolean {
+  const cat = result.category.toLowerCase();
+  const type = result.type.toLowerCase();
+  const addrType = (result.addressType ?? "").toLowerCase();
+
+  if (NON_ZONE_TYPES.has(type) || NON_ZONE_TYPES.has(addrType)) {
+    return false;
+  }
+  if (NON_ZONE_CATEGORIES.has(cat)) {
+    return false;
+  }
+
+  if (cat === "boundary") {
+    return true;
+  }
+  if (ZONE_TYPES.has(addrType) || ZONE_TYPES.has(type)) {
+    return true;
+  }
+  if (cat === "place" && Boolean(result.geojson)) {
+    return true;
+  }
+  return false;
 }
 
 export async function searchPhilippinesLocations(
@@ -42,6 +157,8 @@ export async function searchPhilippinesLocations(
     format: "jsonv2",
     countrycodes: "ph",
     addressdetails: "1",
+    polygon_geojson: "1",
+    polygon_threshold: "0.001",
     limit: "6",
     viewbox: `${PH_MAX_BOUNDS[0][0]},${PH_MAX_BOUNDS[1][1]},${PH_MAX_BOUNDS[1][0]},${PH_MAX_BOUNDS[0][1]}`,
     bounded: "1",
@@ -83,6 +200,14 @@ export async function searchPhilippinesLocations(
             ] as [number, number, number, number])
           : undefined;
 
+      const geojson =
+        item.geojson &&
+        (item.geojson.type === "Polygon" || item.geojson.type === "MultiPolygon") &&
+        Array.isArray(item.geojson.coordinates) &&
+        item.geojson.coordinates.length > 0
+          ? (item.geojson as Polygon | MultiPolygon)
+          : undefined;
+
       return {
         placeId: item.place_id,
         osmType: item.osm_type,
@@ -95,7 +220,9 @@ export async function searchPhilippinesLocations(
         category: item.category ?? item.class ?? "place",
         type: item.type ?? "locality",
         addressType: item.addresstype,
+        address: item.address,
         boundingBox,
+        geojson,
       };
     })
     .filter(

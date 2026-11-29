@@ -17,7 +17,11 @@ import {
   type ElevationUnit,
   type TerrainPreset,
 } from "@/lib/ph-presets";
-import { getCameraForSearchResult, type NominatimResult } from "@/lib/geocoder";
+import {
+  getCameraForSearchResult,
+  isGeographicZoneResult,
+  type NominatimResult,
+} from "@/lib/geocoder";
 import {
   parseUrlLocationState,
   replaceUrlLocationState,
@@ -36,6 +40,7 @@ import {
 } from "@/lib/map-style";
 import {
   buildBoundaryFeatureCollection,
+  buildBoundaryFromSearchResult,
   EMPTY_BOUNDARY_COLLECTION,
   formatPlaceTierLabel,
   mapOsmClassToTier,
@@ -1030,45 +1035,92 @@ export function PhilippinesElevationExplorer() {
       setActivePresetId(null);
       setActiveLabel(`${result.primaryName} • ${result.secondaryName}`);
 
-      const cameraTarget = getCameraForSearchResult(result);
+      // 1. Instant region/geographical-zone highlight when inline polygon is already available
+      const immediateBoundary = buildBoundaryFromSearchResult(result);
+      if (immediateBoundary) {
+        const searchTarget: ClickedPlaceTarget = {
+          name: immediateBoundary.name,
+          tier: immediateBoundary.tier,
+          osmClass: result.addressType || result.type || result.category,
+          lng: immediateBoundary.center[0],
+          lat: immediateBoundary.center[1],
+          osmType: result.osmType,
+          osmId: result.osmId,
+        };
+        setMapBoundaryData(immediateBoundary);
+        setSelectedPlace({
+          target: searchTarget,
+          status: "ready",
+          boundary: immediateBoundary,
+        });
+        setActiveLabel(`${immediateBoundary.name} • ${immediateBoundary.subtitle}`);
+        fitBoundaryOnMap(immediateBoundary);
+        replaceUrlLocationState({
+          kind: "place",
+          name: immediateBoundary.name,
+          tier: immediateBoundary.tier,
+          lat: immediateBoundary.center[1],
+          lng: immediateBoundary.center[0],
+          zoom: map.getZoom(),
+          osmType:
+            immediateBoundary.osmType === "node" ||
+            immediateBoundary.osmType === "way" ||
+            immediateBoundary.osmType === "relation"
+              ? immediateBoundary.osmType
+              : undefined,
+          osmId: immediateBoundary.osmId,
+        });
+        return;
+      }
 
-      placePinMarker(map, cameraTarget.center[0], cameraTarget.center[1]);
-      replaceUrlLocationState({
-        kind: "coordinate",
-        lat: result.lat,
-        lng: result.lon,
-        zoom: cameraTarget.zoom,
-        pitch: cameraTarget.pitch,
-        bearing: cameraTarget.bearing,
-        label: result.primaryName,
-      });
+      // 2. Geographic zone returned as a point (e.g. a barangay node): resolve & highlight its boundary
+      if (isGeographicZoneResult(result)) {
+        const tier = mapOsmClassToTier(result.addressType || result.type || result.category);
+        const searchTarget: ClickedPlaceTarget = {
+          name: result.primaryName,
+          tier,
+          osmClass: result.addressType || result.type || result.category,
+          lng: result.lon,
+          lat: result.lat,
+          osmType: result.osmType,
+          osmId: result.osmId,
+        };
 
-      map.flyTo({
-        center: cameraTarget.center,
-        zoom: cameraTarget.zoom,
-        pitch: cameraTarget.pitch,
-        bearing: cameraTarget.bearing,
-        duration: 1900,
-        essential: true,
-      });
-
-      if (clickablePlacesRef.current) {
         const controller = new AbortController();
         boundaryAbortRef.current = controller;
+
+        setSelectedPlace({
+          target: searchTarget,
+          status: "loading",
+          boundary: null,
+        });
+        replaceUrlLocationState({
+          kind: "place",
+          name: searchTarget.name,
+          tier: searchTarget.tier,
+          lat: result.lat,
+          lng: result.lon,
+          zoom: map.getZoom(),
+          osmType: result.osmType,
+          osmId: result.osmId,
+        });
+
+        const cameraTarget = getCameraForSearchResult(result);
+        map.flyTo({
+          center: cameraTarget.center,
+          zoom: cameraTarget.zoom,
+          pitch: Math.min(cameraTarget.pitch, 48),
+          bearing: cameraTarget.bearing,
+          duration: 1400,
+          essential: true,
+        });
 
         void resolveBoundaryForSearchResult(result, controller.signal)
           .then((resolved) => {
             if (!resolved || controller.signal.aborted) return;
-            clearSearchMarker();
             setMapBoundaryData(resolved);
             setSelectedPlace({
-              target: {
-                name: resolved.name,
-                tier: resolved.tier,
-                osmClass: result.addressType || result.type,
-                lng: result.lon,
-                lat: result.lat,
-              },
+              target: searchTarget,
               status: "ready",
               boundary: resolved,
             });
@@ -1090,10 +1142,39 @@ export function PhilippinesElevationExplorer() {
               osmId: resolved.osmId,
             });
           })
-          .catch(() => {
-            // Silently keep search point marker & flyTo if boundary lookup fails
+          .catch((err) => {
+            if ((err as Error).name === "AbortError" || controller.signal.aborted) return;
+            setSelectedPlace({
+              target: searchTarget,
+              status: "error",
+              boundary: null,
+              errorMessage: "Could not load region boundary. Try again.",
+            });
           });
+        return;
       }
+
+      // 3. Default behavior for non-regions (peaks, volcanoes, POIs, shops, landmarks)
+      const cameraTarget = getCameraForSearchResult(result);
+      placePinMarker(map, cameraTarget.center[0], cameraTarget.center[1]);
+      replaceUrlLocationState({
+        kind: "coordinate",
+        lat: result.lat,
+        lng: result.lon,
+        zoom: cameraTarget.zoom,
+        pitch: cameraTarget.pitch,
+        bearing: cameraTarget.bearing,
+        label: result.primaryName,
+      });
+
+      map.flyTo({
+        center: cameraTarget.center,
+        zoom: cameraTarget.zoom,
+        pitch: cameraTarget.pitch,
+        bearing: cameraTarget.bearing,
+        duration: 1900,
+        essential: true,
+      });
     },
     [clearSearchMarker, clearSelectedPlace, fitBoundaryOnMap, placePinMarker, setMapBoundaryData]
   );

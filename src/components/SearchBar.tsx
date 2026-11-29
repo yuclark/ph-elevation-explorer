@@ -106,7 +106,14 @@ export function SearchBar({
     }
   };
 
-  const formatType = (item: NominatimResult) => item.type.replace(/_/g, " ");
+  const formatType = (item: NominatimResult) => {
+    const raw = (item.addressType || item.type).toLowerCase();
+    if (raw === "state") return "province";
+    if (raw === "suburb" || raw === "quarter" || raw === "neighbourhood" || raw === "village") {
+      return "barangay";
+    }
+    return raw.replace(/_/g, " ");
+  };
 
   return (
     <div ref={containerRef} className="pointer-events-auto relative w-full sm:max-w-[320px]">

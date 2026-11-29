@@ -1,6 +1,6 @@
 import type { Feature, FeatureCollection, MultiPolygon, Polygon, Position } from "geojson";
 import { PH_MAX_BOUNDS } from "./ph-presets";
-import type { NominatimResult } from "./geocoder";
+import { isGeographicZoneResult, type NominatimResult } from "./geocoder";
 
 export type PlaceTier =
   | "region"
@@ -928,32 +928,66 @@ export async function resolvePlaceBoundary(
 }
 
 /**
+ * Synchronously build a highlighted region boundary from a SearchBar result
+ * when Nominatim already returned its inline polygon geometry.
+ */
+export function buildBoundaryFromSearchResult(
+  result: NominatimResult
+): ResolvedPlaceBoundary | null {
+  if (!isGeographicZoneResult(result) || !result.geojson) {
+    return null;
+  }
+
+  const tier = mapOsmClassToTier(result.addressType || result.type || result.category);
+  const candidate: RawBoundaryCandidate = {
+    place_id: result.placeId,
+    osm_type: result.osmType,
+    osm_id: result.osmId,
+    lat: String(result.lat),
+    lon: String(result.lon),
+    name: result.primaryName,
+    display_name: result.displayName,
+    category: result.category,
+    type: result.type,
+    addresstype: result.addressType,
+    address: result.address as NominatimAddress | undefined,
+    geojson: result.geojson,
+  };
+
+  const resolved = finalizeResolvedBoundary(candidate, {
+    name: result.primaryName,
+    tier,
+    osmClass: result.addressType || result.type || result.category,
+    lng: result.lon,
+    lat: result.lat,
+    osmType: result.osmType,
+    osmId: result.osmId,
+  });
+
+  if (result.osmType && result.osmId) {
+    boundaryCache.set(`osm:${result.osmType}:${result.osmId}`, resolved);
+  }
+  return resolved;
+}
+
+/**
  * Resolve the administrative boundary polygon for a SearchBar NominatimResult.
- * Returns null for non-regional point features like mountain peaks or POIs.
+ * Returns null for non-regional point features like mountain peaks, shops, or POIs.
  */
 export async function resolveBoundaryForSearchResult(
   result: NominatimResult,
   signal?: AbortSignal
 ): Promise<ResolvedPlaceBoundary | null> {
-  const cat = result.category.toLowerCase();
-  const t = result.type.toLowerCase();
-  const addrType = (result.addressType ?? "").toLowerCase();
-
-  // Skip peaks/volcanoes/POIs that are point landmarks rather than regions
-  if (
-    t === "peak" ||
-    t === "volcano" ||
-    t === "ridge" ||
-    t === "saddle" ||
-    cat === "amenity" ||
-    cat === "tourism" ||
-    cat === "shop" ||
-    cat === "highway"
-  ) {
+  if (!isGeographicZoneResult(result)) {
     return null;
   }
 
-  const tier = mapOsmClassToTier(addrType || t || cat);
+  const immediate = buildBoundaryFromSearchResult(result);
+  if (immediate) {
+    return immediate;
+  }
+
+  const tier = mapOsmClassToTier(result.addressType || result.type || result.category);
   const threshold = getPolygonThreshold(tier);
 
   if (result.osmType && result.osmId && result.osmType !== "node") {
@@ -971,7 +1005,7 @@ export async function resolveBoundaryForSearchResult(
       const resolved = finalizeResolvedBoundary(lookedUp, {
         name: result.primaryName,
         tier,
-        osmClass: addrType || t,
+        osmClass: result.addressType || result.type,
         lng: result.lon,
         lat: result.lat,
       });
@@ -980,25 +1014,14 @@ export async function resolveBoundaryForSearchResult(
     }
   }
 
-  // Only attempt fallback search resolution if this is clearly an administrative/place/island feature
-  if (
-    cat === "boundary" ||
-    cat === "place" ||
-    t === "administrative" ||
-    t === "island" ||
-    t === "archipelago"
-  ) {
-    return resolvePlaceBoundary(
-      {
-        name: result.primaryName,
-        tier,
-        osmClass: addrType || t || cat,
-        lng: result.lon,
-        lat: result.lat,
-      },
-      signal
-    );
-  }
-
-  return null;
+  return resolvePlaceBoundary(
+    {
+      name: result.primaryName,
+      tier,
+      osmClass: result.addressType || result.type || result.category,
+      lng: result.lon,
+      lat: result.lat,
+    },
+    signal
+  );
 }
