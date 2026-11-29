@@ -78,7 +78,7 @@ interface NominatimAddress {
   country?: string;
 }
 
-interface RawBoundaryCandidate {
+export interface RawBoundaryCandidate {
   place_id: number;
   osm_type?: "node" | "way" | "relation";
   osm_id?: number;
@@ -482,10 +482,116 @@ function buildSubtitle(
   return fallback ?? "Philippines";
 }
 
-function scoreCandidate(
+const EARTH_RADIUS_KM = 6371;
+
+export function haversineDistanceKm(
+  lng1: number,
+  lat1: number,
+  lng2: number,
+  lat2: number
+): number {
+  const toRad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * toRad;
+  const dLng = (lng2 - lng1) * toRad;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * toRad) *
+      Math.cos(lat2 * toRad) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+  return 2 * EARTH_RADIUS_KM * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+}
+
+/**
+ * Shortest great-circle distance (km) from a point to a [south, north, west, east] bbox.
+ * Returns 0 if the point lies inside the bounding box.
+ */
+export function distancePointToBboxKm(
+  lng: number,
+  lat: number,
+  bbox: [number, number, number, number]
+): number {
+  const [south, north, west, east] = bbox;
+  const clampedLng = Math.min(east, Math.max(west, lng));
+  const clampedLat = Math.min(north, Math.max(south, lat));
+  if (clampedLng === lng && clampedLat === lat) return 0;
+  return haversineDistanceKm(lng, lat, clampedLng, clampedLat);
+}
+
+interface TierProximityLimits {
+  maxEdgeKm: number;
+  maxCenterKm: number;
+  maxSpanDeg: number;
+}
+
+function getTierProximityLimits(tier: PlaceTier): TierProximityLimits {
+  switch (tier) {
+    case "barangay":
+      return { maxEdgeKm: 10, maxCenterKm: 25, maxSpanDeg: 0.45 };
+    case "city":
+    case "municipality":
+      return { maxEdgeKm: 22, maxCenterKm: 60, maxSpanDeg: 1.35 };
+    case "island":
+      return { maxEdgeKm: 30, maxCenterKm: 200, maxSpanDeg: 6.5 };
+    case "province":
+      return { maxEdgeKm: 55, maxCenterKm: 280, maxSpanDeg: 6.0 };
+    case "region":
+      return { maxEdgeKm: 110, maxCenterKm: 450, maxSpanDeg: 9.0 };
+    default:
+      return { maxEdgeKm: 20, maxCenterKm: 55, maxSpanDeg: 1.5 };
+  }
+}
+
+/**
+ * Hard geographic gate so a clicked label NEVER resolves to a same-name place
+ * located in a different city, province, or island far away.
+ */
+export function isCandidateWithinProximity(
+  candidate: RawBoundaryCandidate,
+  target: ClickedPlaceTarget
+): boolean {
+  const limits = getTierProximityLimits(target.tier);
+  const cLat = Number.parseFloat(candidate.lat);
+  const cLng = Number.parseFloat(candidate.lon);
+  const bbox = parseBbox(candidate.boundingbox);
+
+  if (bbox) {
+    const [south, north, west, east] = bbox;
+    const spanDeg = Math.max(east - west, north - south);
+    if (spanDeg > limits.maxSpanDeg) {
+      return false;
+    }
+
+    const edgeKm = distancePointToBboxKm(target.lng, target.lat, bbox);
+    if (edgeKm > limits.maxEdgeKm) {
+      return false;
+    }
+
+    if (edgeKm > 0 && Number.isFinite(cLat) && Number.isFinite(cLng)) {
+      const centerKm = haversineDistanceKm(target.lng, target.lat, cLng, cLat);
+      if (centerKm > limits.maxCenterKm) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  if (Number.isFinite(cLat) && Number.isFinite(cLng)) {
+    const centerKm = haversineDistanceKm(target.lng, target.lat, cLng, cLat);
+    return centerKm <= limits.maxEdgeKm;
+  }
+
+  return false;
+}
+
+export function scoreBoundaryCandidate(
   candidate: RawBoundaryCandidate,
   target: ClickedPlaceTarget
 ): number {
+  if (!isCandidateWithinProximity(candidate, target)) {
+    return -Infinity;
+  }
+
   let score = 0;
 
   const hasPoly = isPolygonalGeoJSON(candidate.geojson);
@@ -512,37 +618,35 @@ function scoreCandidate(
   ) {
     score += 30;
   } else {
-    score -= 25;
+    score -= 35;
   }
 
   const bbox = parseBbox(candidate.boundingbox);
   const cLat = Number.parseFloat(candidate.lat);
   const cLng = Number.parseFloat(candidate.lon);
+  const limits = getTierProximityLimits(target.tier);
 
   if (bbox) {
     const [south, north, west, east] = bbox;
     const span = Math.max(east - west, north - south);
-    const margin = target.tier === "barangay" ? 0.03 : 0.15;
-    const inside =
-      target.lat >= south - margin &&
-      target.lat <= north + margin &&
-      target.lng >= west - margin &&
-      target.lng <= east + margin;
+    const edgeKm = distancePointToBboxKm(target.lng, target.lat, bbox);
 
-    if (inside) {
-      score += 45;
-    } else if (Number.isFinite(cLat) && Number.isFinite(cLng)) {
-      const dist = Math.hypot(cLng - target.lng, cLat - target.lat);
-      score -= Math.min(80, dist * 40);
+    if (edgeKm === 0) {
+      score += 60;
+    } else {
+      score -= (edgeKm / Math.max(1, limits.maxEdgeKm)) * 90;
+    }
+
+    if (Number.isFinite(cLat) && Number.isFinite(cLng)) {
+      const centerKm = haversineDistanceKm(target.lng, target.lat, cLng, cLat);
+      score -= Math.min(45, (centerKm / Math.max(1, limits.maxCenterKm)) * 45);
     }
 
     // Tier-appropriate geographic scale checks
     if (target.tier === "barangay") {
-      if (span > 0.65) score -= 120; // reject province-scale match for a barangay
-      else if (span > 0.002 && span <= 0.35) score += 25;
+      if (span > 0.002 && span <= 0.25) score += 25;
     } else if (target.tier === "city" || target.tier === "municipality") {
-      if (span > 1.8) score -= 60;
-      else if (span >= 0.015 && span <= 0.9) score += 25;
+      if (span >= 0.015 && span <= 0.85) score += 25;
     } else if (target.tier === "province") {
       if (span < 0.08) score -= 60; // reject tiny street/barangay
       else if (span >= 0.2) score += 35;
@@ -550,6 +654,9 @@ function scoreCandidate(
       if (span < 0.2) score -= 70;
       else if (span >= 0.4) score += 35;
     }
+  } else if (Number.isFinite(cLat) && Number.isFinite(cLng)) {
+    const centerKm = haversineDistanceKm(target.lng, target.lat, cLng, cLat);
+    score -= (centerKm / Math.max(1, limits.maxEdgeKm)) * 80;
   }
 
   // Tier-specific addresstype match
@@ -762,6 +869,7 @@ export async function resolvePlaceBoundary(
 
       if (
         revSpan <= 0.45 &&
+        isCandidateWithinProximity(reverseContext, target) &&
         (revName === tgtName || revName.includes(tgtName) || tgtName.includes(revName))
       ) {
         const resolved = finalizeResolvedBoundary(reverseContext, target);
@@ -822,6 +930,7 @@ export async function resolvePlaceBoundary(
         q: primaryQuery,
         limit: "8",
         polygon_threshold: threshold,
+        viewbox: buildViewbox(target.lng, target.lat, 2.2),
       },
       signal
     );
@@ -829,6 +938,7 @@ export async function resolvePlaceBoundary(
 
     const hasStrongProvincePoly = candidates.some(
       (c) =>
+        isCandidateWithinProximity(c, target) &&
         isPolygonalGeoJSON(c.geojson) &&
         ["state", "province", "county", "region"].includes(
           (c.addresstype ?? "").toLowerCase()
@@ -841,13 +951,18 @@ export async function resolvePlaceBoundary(
           q: baseQuery,
           limit: "8",
           polygon_threshold: threshold,
+          viewbox: buildViewbox(target.lng, target.lat, 2.2),
         },
         signal
       );
       candidates.push(...bareHits);
     }
 
-    if (!candidates.some((c) => isPolygonalGeoJSON(c.geojson))) {
+    if (
+      !candidates.some(
+        (c) => isCandidateWithinProximity(c, target) && isPolygonalGeoJSON(c.geojson)
+      )
+    ) {
       const rev = await fetchNominatimReverse(target.lat, target.lng, 6, threshold, signal);
       if (rev) candidates.push(rev);
     }
@@ -857,6 +972,7 @@ export async function resolvePlaceBoundary(
         q: target.searchQuery ?? target.name,
         limit: "8",
         polygon_threshold: threshold,
+        viewbox: buildViewbox(target.lng, target.lat, 3.0),
       },
       signal
     );
@@ -867,49 +983,88 @@ export async function resolvePlaceBoundary(
         q: target.name,
         limit: "8",
         polygon_threshold: threshold,
-        viewbox: buildViewbox(target.lng, target.lat, 1.8),
+        viewbox: buildViewbox(target.lng, target.lat, 1.4),
+        bounded: "1",
       },
       signal
     );
     candidates.push(...islandHits);
   } else {
-    // City / Municipality / Town / generic place
+    // City / Municipality / Town: reverse-geocode first to disambiguate homonyms
+    // (e.g. "San Fernando" in Cebu vs Pampanga vs La Union)
+    reverseContext = await fetchNominatimReverse(
+      target.lat,
+      target.lng,
+      10,
+      threshold,
+      signal
+    );
+
+    if (reverseContext && isPolygonalGeoJSON(reverseContext.geojson)) {
+      const revName = normalizeName(
+        reverseContext.name ?? reverseContext.display_name?.split(",")[0] ?? ""
+      );
+      const tgtName = normalizeName(target.name);
+      const revAddrType = (reverseContext.addresstype ?? "").toLowerCase();
+      if (
+        isCandidateWithinProximity(reverseContext, target) &&
+        ["city", "municipality", "town", "city_district"].includes(revAddrType) &&
+        (revName === tgtName || revName.includes(tgtName) || tgtName.includes(revName))
+      ) {
+        const resolved = finalizeResolvedBoundary(reverseContext, target);
+        boundaryCache.set(cacheKey, resolved);
+        return resolved;
+      }
+      candidates.push(reverseContext);
+    }
+
+    const parentProvince =
+      reverseContext?.address?.province ??
+      reverseContext?.address?.state ??
+      reverseContext?.address?.region ??
+      target.parentHint;
+
+    const baseName = target.searchQuery ?? target.name;
+    const scopedQuery = parentProvince ? `${baseName}, ${parentProvince}` : baseName;
+
     const cityHits = await fetchNominatimSearch(
       {
-        q: target.searchQuery ?? target.name,
+        q: scopedQuery,
         limit: "10",
         polygon_threshold: threshold,
-        viewbox: buildViewbox(target.lng, target.lat, 0.5),
+        viewbox: buildViewbox(target.lng, target.lat, 0.4),
         bounded: "1",
       },
       signal
     );
     candidates.push(...cityHits);
 
-    if (!candidates.some((c) => isPolygonalGeoJSON(c.geojson))) {
-      const widerHits = await fetchNominatimSearch(
+    if (
+      parentProvince &&
+      !candidates.some(
+        (c) => isCandidateWithinProximity(c, target) && isPolygonalGeoJSON(c.geojson)
+      )
+    ) {
+      const localBareHits = await fetchNominatimSearch(
         {
-          q: target.searchQuery ?? target.name,
+          q: baseName,
           limit: "8",
           polygon_threshold: threshold,
+          viewbox: buildViewbox(target.lng, target.lat, 0.4),
+          bounded: "1",
         },
         signal
       );
-      candidates.push(...widerHits);
-    }
-
-    if (!candidates.some((c) => isPolygonalGeoJSON(c.geojson))) {
-      const rev = await fetchNominatimReverse(target.lat, target.lng, 10, threshold, signal);
-      if (rev) candidates.push(rev);
+      candidates.push(...localBareHits);
     }
   }
 
-  // Pick the highest-scoring candidate (strongly preferring polygonal boundaries)
+  // Pick the highest-scoring geographically valid candidate
   let bestCandidate: RawBoundaryCandidate | null = null;
   let bestScore = -Infinity;
 
   for (const cand of candidates) {
-    const s = scoreCandidate(cand, target);
+    const s = scoreBoundaryCandidate(cand, target);
     if (s > bestScore) {
       bestScore = s;
       bestCandidate = cand;
@@ -917,7 +1072,7 @@ export async function resolvePlaceBoundary(
   }
 
   let resolved: ResolvedPlaceBoundary;
-  if (bestCandidate && (isPolygonalGeoJSON(bestCandidate.geojson) || bestScore > 20)) {
+  if (bestCandidate && Number.isFinite(bestScore) && bestScore > 20) {
     resolved = finalizeResolvedBoundary(bestCandidate, target);
   } else {
     resolved = buildFallbackBoundary(target, reverseContext);

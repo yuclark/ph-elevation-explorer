@@ -75,15 +75,15 @@ const PH_PROVINCE_SEEDS: ProvinceSeed[] = [
   { name: "Batangas", region: "CALABARZON", center: [121.06, 13.85], rank: 1 },
   { name: "Cavite", region: "CALABARZON", center: [120.87, 14.28], rank: 2 },
   { name: "Laguna", region: "CALABARZON", center: [121.35, 14.23], rank: 2 },
-  { name: "Quezon", region: "CALABARZON", center: [122.02, 14.08], rank: 1 },
+  { name: "Quezon", region: "CALABARZON", center: [121.62, 13.98], rank: 1 },
   { name: "Rizal", region: "CALABARZON", center: [121.25, 14.62], rank: 2 },
 
   // MIMAROPA
   { name: "Marinduque", region: "MIMAROPA", center: [121.97, 13.39], rank: 3 },
   { name: "Occidental Mindoro", region: "MIMAROPA", center: [120.82, 12.96], rank: 1 },
   { name: "Oriental Mindoro", region: "MIMAROPA", center: [121.35, 13.02], rank: 1 },
-  { name: "Palawan", region: "MIMAROPA", center: [118.74, 9.84], rank: 1 },
-  { name: "Romblon", region: "MIMAROPA", center: [122.27, 12.55], rank: 3 },
+  { name: "Palawan", region: "MIMAROPA", center: [118.72, 9.78], rank: 1 },
+  { name: "Romblon", region: "MIMAROPA", center: [122.06, 12.4], rank: 3 },
 
   // Region V - Bicol
   { name: "Albay", region: "Bicol Region", center: [123.63, 13.19], rank: 1 },
@@ -153,7 +153,7 @@ const PH_PROVINCE_SEEDS: ProvinceSeed[] = [
   { name: "Maguindanao del Norte", region: "Bangsamoro", center: [124.24, 7.18], rank: 2 },
   { name: "Maguindanao del Sur", region: "Bangsamoro", center: [124.48, 6.86], rank: 2 },
   { name: "Sulu", region: "Bangsamoro", center: [121.08, 5.98], rank: 2 },
-  { name: "Tawi-Tawi", region: "Bangsamoro", center: [120.14, 5.18], rank: 2 },
+  { name: "Tawi-Tawi", region: "Bangsamoro", center: [119.95, 5.13], rank: 2 },
 ];
 
 export const PH_PROVINCE_LABELS_GEOJSON: ProvincePointCollection = {
