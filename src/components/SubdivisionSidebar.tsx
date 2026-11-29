@@ -1,0 +1,343 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Link2,
+  Loader2,
+  Maximize2,
+  RotateCw,
+  Search,
+  X,
+} from "lucide-react";
+import {
+  formatPlaceTierLabel,
+  type ParentRegionChip,
+  type ResolvedPlaceBoundary,
+} from "@/lib/place-boundaries";
+import type {
+  SubdivisionItem,
+  SubdivisionListResult,
+} from "@/lib/psgc-boundaries";
+import { copyCurrentUrlToClipboard } from "@/lib/url-state";
+
+export interface SubdivisionPanelState {
+  parentBoundary: ResolvedPlaceBoundary;
+  status: "loading" | "ready" | "error";
+  list: SubdivisionListResult | null;
+  activeChildCode: string | null;
+  activeChildName: string | null;
+  errorMessage?: string;
+}
+
+interface SubdivisionSidebarProps {
+  panel: SubdivisionPanelState;
+  onSelectItem: (item: SubdivisionItem, list: SubdivisionListResult) => void;
+  onSelectParent: (chip: ParentRegionChip) => void;
+  onFocusParent: (boundary: ResolvedPlaceBoundary) => void;
+  onRetry: (boundary: ResolvedPlaceBoundary) => void;
+  onClose: () => void;
+}
+
+export function SubdivisionSidebar({
+  panel,
+  onSelectItem,
+  onSelectParent,
+  onFocusParent,
+  onRetry,
+  onClose,
+}: SubdivisionSidebarProps) {
+  const { parentBoundary, status, list, activeChildCode, activeChildName, errorMessage } =
+    panel;
+
+  const [filterText, setFilterText] = useState("");
+  const [mobileCollapsed, setMobileCollapsed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  // Reset filter and expand when switching to a different parent region/province/city
+  useEffect(() => {
+    setFilterText("");
+    setMobileCollapsed(false);
+  }, [parentBoundary.id]);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
+
+  const filteredItems = useMemo(() => {
+    if (!list) return [];
+    const q = filterText.trim().toLowerCase();
+    if (!q) return list.items;
+    return list.items.filter((item) => item.name.toLowerCase().includes(q));
+  }, [list, filterText]);
+
+  const handleCopyLink = async () => {
+    const ok = await copyCurrentUrlToClipboard();
+    if (!ok) return;
+    setCopied(true);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => {
+      setCopied(false);
+      copiedTimerRef.current = null;
+    }, 1800);
+  };
+
+  const backChip =
+    list && list.parentParents.length > 0
+      ? list.parentParents[0]
+      : parentBoundary.parents.length > 0
+      ? parentBoundary.parents[0]
+      : null;
+
+  const parentTitle = list?.parentName ?? parentBoundary.name;
+  const parentTier = list?.parentTier ?? parentBoundary.tier;
+  const childLabel =
+    list?.childLabel ??
+    (parentTier === "province"
+      ? "Cities & Municipalities"
+      : parentTier === "region"
+      ? "Provinces"
+      : "Barangays");
+
+  const handleItemClick = (item: SubdivisionItem) => {
+    if (!list) return;
+    // On narrow mobile screens, collapse the list after picking a barangay so the bordered region is visible
+    if (item.tier === "barangay" && typeof window !== "undefined" && window.innerWidth < 640) {
+      setMobileCollapsed(true);
+    }
+    onSelectItem(item, list);
+  };
+
+  return (
+    <aside
+      aria-label={`${parentTitle} ${childLabel}`}
+      className="pointer-events-auto flex max-h-[44dvh] w-full flex-col sm:max-h-full sm:w-[320px]"
+    >
+      <div className="atlas-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-[3px]">
+        {/* Header */}
+        <div className="shrink-0 border-b border-[#ede7db]/10 px-3 py-2.5">
+          {/* Top bar: back breadcrumb + controls */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              {backChip ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectParent(backChip)}
+                  title={`Back to ${backChip.name}`}
+                  className="flex min-w-0 items-center gap-1 rounded-[2px] border border-[#ede7db]/14 bg-[#ede7db]/[0.04] px-1.5 py-0.5 font-mono text-[9.5px] text-[#cfc8ba] transition-colors hover:border-[#f26b55]/60 hover:text-[#f3ede1]"
+                >
+                  <ArrowLeft className="h-2.5 w-2.5 shrink-0 text-[#f26b55]" />
+                  <span className="truncate">{backChip.name}</span>
+                </button>
+              ) : (
+                <span className="flex items-center gap-1.5 font-mono text-[9.5px] tracking-[0.1em] text-[#f26b55] uppercase">
+                  <span className="h-2 w-2 rounded-full bg-[#f26b55]" aria-hidden="true" />
+                  {formatPlaceTierLabel(parentTier)}
+                </span>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onFocusParent(parentBoundary)}
+                title={`Fit ${parentTitle}`}
+                aria-label={`Fit ${parentTitle}`}
+                className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#9c968b] transition-colors hover:bg-[#ede7db]/10 hover:text-[#ede7db]"
+              >
+                <Maximize2 className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopyLink()}
+                title="Copy shareable link"
+                aria-label="Copy shareable link"
+                className={`flex h-6 items-center gap-1 rounded-[2px] px-1.5 font-mono text-[9.5px] transition-colors ${
+                  copied
+                    ? "bg-[#d4955a]/20 text-[#f3ede1]"
+                    : "text-[#9c968b] hover:bg-[#ede7db]/10 hover:text-[#ede7db]"
+                }`}
+              >
+                {copied ? (
+                  <Check className="h-3 w-3 text-[#d4955a]" />
+                ) : (
+                  <Link2 className="h-3 w-3" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileCollapsed((prev) => !prev)}
+                aria-label={mobileCollapsed ? "Expand list" : "Collapse list"}
+                className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#9c968b] transition-colors hover:text-[#ede7db] sm:hidden"
+              >
+                {mobileCollapsed ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                title="Close sidebar"
+                aria-label="Close places sidebar"
+                className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#8c877c] transition-colors hover:bg-[#ede7db]/10 hover:text-[#ede7db]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Parent name + count */}
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => onFocusParent(parentBoundary)}
+              className="min-w-0 truncate text-left text-[14.5px] font-medium text-[#f3ede1] transition-colors hover:text-[#f26b55]"
+              title={`Highlight entire ${parentTitle}`}
+            >
+              {parentTitle}
+            </button>
+            {status === "ready" && list && (
+              <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#9c968b]">
+                {list.items.length} {childLabel}
+              </span>
+            )}
+          </div>
+
+          {/* Active child barangay indicator pill */}
+          {activeChildName && (
+            <div className="mt-1.5 flex items-center justify-between gap-2 rounded-[2px] border border-[#f26b55]/35 bg-[#f26b55]/10 px-2 py-1">
+              <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-[#f3ede1]">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#f26b55]" />
+                <span className="truncate font-medium">{activeChildName}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => onFocusParent(parentBoundary)}
+                className="shrink-0 font-mono text-[9.5px] text-[#d4955a] hover:underline"
+              >
+                Show all
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Collapsible body (always open on sm+ desktop) */}
+        <div
+          className={`flex min-h-0 flex-1 flex-col ${mobileCollapsed ? "hidden sm:flex" : "flex"}`}
+        >
+          {/* Filter box when list has more than 6 entries */}
+          {status === "ready" && list && list.items.length > 6 && (
+            <div className="shrink-0 border-b border-[#ede7db]/10 bg-[#0d0d0c]/60 px-2.5 py-1.5">
+              <div className="flex items-center gap-2 rounded-[2px] border border-[#ede7db]/14 bg-[#111110]/90 px-2 py-1 focus-within:border-[#d4955a]/60">
+                <Search className="h-3 w-3 shrink-0 text-[#7c776d]" />
+                <input
+                  type="text"
+                  value={filterText}
+                  onChange={(e) => setFilterText(e.target.value)}
+                  placeholder={`Filter ${list.items.length} ${childLabel.toLowerCase()}…`}
+                  aria-label={`Filter ${childLabel}`}
+                  className="w-full bg-transparent text-[12px] text-[#ede7db] placeholder:text-[#706b62] focus:outline-none"
+                />
+                {filterText && (
+                  <button
+                    type="button"
+                    onClick={() => setFilterText("")}
+                    aria-label="Clear filter"
+                    className="text-[#8c877c] hover:text-[#ede7db]"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* List body */}
+          {status === "loading" && (
+            <div className="flex items-center gap-2 px-3 py-4 font-mono text-[11px] text-[#9c968b]">
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#d4955a]" />
+              <span>Loading {childLabel.toLowerCase()}…</span>
+            </div>
+          )}
+
+          {status === "error" && (
+            <div className="space-y-2 px-3 py-3">
+              <p className="text-[11.5px] text-[#e08a7a]">
+                {errorMessage ?? `Could not load ${childLabel.toLowerCase()}.`}
+              </p>
+              <button
+                type="button"
+                onClick={() => onRetry(parentBoundary)}
+                className="flex w-full items-center justify-center gap-1.5 rounded-[2px] border border-[#ede7db]/18 bg-[#ede7db]/[0.06] px-2.5 py-1.5 text-[11.5px] text-[#ede7db] hover:bg-[#ede7db]/14"
+              >
+                <RotateCw className="h-3 w-3 text-[#d4955a]" />
+                <span>Retry</span>
+              </button>
+            </div>
+          )}
+
+          {status === "ready" && list && (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              {filteredItems.length === 0 ? (
+                <div className="px-3 py-4 font-mono text-[11px] text-[#7c776d]">
+                  No matches for &ldquo;{filterText.trim()}&rdquo;
+                </div>
+              ) : (
+                <ul className="divide-y divide-[#ede7db]/[0.06]">
+                  {filteredItems.map((item) => {
+                    const isActive = item.code === activeChildCode;
+                    const isDrillable = item.tier !== "barangay";
+                    return (
+                      <li key={item.code}>
+                        <button
+                          type="button"
+                          onClick={() => handleItemClick(item)}
+                          className={`flex min-h-[38px] w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors sm:min-h-0 sm:py-1.5 ${
+                            isActive
+                              ? "border-l-2 border-[#f26b55] bg-[#f26b55]/14 text-[#f7f2e8]"
+                              : "border-l-2 border-transparent text-[#d8d2c6] hover:bg-[#ede7db]/[0.06] hover:text-[#f3ede1] active:bg-[#ede7db]/12"
+                          }`}
+                        >
+                          <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">
+                            {item.name}
+                          </span>
+                          <span className="flex shrink-0 items-center gap-1.5">
+                            <span
+                              className={`font-mono text-[9px] tracking-[0.05em] ${
+                                isActive ? "text-[#f26b55]" : "text-[#7c776d]"
+                              }`}
+                            >
+                              {item.levelTag}
+                            </span>
+                            {isDrillable ? (
+                              <ChevronRight className="h-3 w-3 text-[#7c776d]" />
+                            ) : isActive ? (
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#f26b55]" />
+                            ) : null}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </aside>
+  );
+}

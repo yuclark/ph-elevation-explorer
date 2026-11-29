@@ -51,6 +51,12 @@ import {
   type ResolvedPlaceBoundary,
 } from "@/lib/place-boundaries";
 import {
+  buildBoundaryFromSubdivisionItem,
+  loadSubdivisionsForBoundary,
+  type SubdivisionItem,
+  type SubdivisionListResult,
+} from "@/lib/psgc-boundaries";
+import {
   getLoadedCoastlineIndex,
   loadPhilippineCoastlineIndex,
   queryNearestCoastDistance,
@@ -66,6 +72,10 @@ import { ControlsPanel } from "./ControlsPanel";
 import { ElevationHud, type CursorTelemetry } from "./ElevationHud";
 import { StreetViewCard, type StreetViewPoint } from "./StreetViewCard";
 import { PlaceRegionCard, type SelectedPlaceState } from "./PlaceRegionCard";
+import {
+  SubdivisionSidebar,
+  type SubdivisionPanelState,
+} from "./SubdivisionSidebar";
 
 let singletonDemSource: InstanceType<typeof mlcontour.DemSource> | null = null;
 
@@ -94,6 +104,7 @@ export function PhilippinesElevationExplorer() {
   const mouseRafRef = useRef<number | null>(null);
   const lastSpotCountRef = useRef<number>(0);
   const boundaryAbortRef = useRef<AbortController | null>(null);
+  const subdivisionAbortRef = useRef<AbortController | null>(null);
 
   const [basemap, setBasemap] = useState<BasemapId>("dark-topo");
   const [unit, setUnit] = useState<ElevationUnit>("m");
@@ -109,6 +120,8 @@ export function PhilippinesElevationExplorer() {
   const [streetViewMode, setStreetViewMode] = useState<boolean>(false);
   const [streetViewPoint, setStreetViewPoint] = useState<StreetViewPoint | null>(null);
   const [selectedPlace, setSelectedPlace] = useState<SelectedPlaceState | null>(null);
+  const [subdivisionPanel, setSubdivisionPanel] =
+    useState<SubdivisionPanelState | null>(null);
   const [hoveredPlace, setHoveredPlace] = useState<{ name: string; tier: PlaceTier } | null>(
     null
   );
@@ -253,12 +266,74 @@ export function PhilippinesElevationExplorer() {
     });
   }, []);
 
+  const clearSubdivisionPanel = useCallback(() => {
+    subdivisionAbortRef.current?.abort();
+    subdivisionAbortRef.current = null;
+    setSubdivisionPanel(null);
+  }, []);
+
+  const openSubdivisionsForBoundary = useCallback(
+    async (boundary: ResolvedPlaceBoundary) => {
+      if (
+        boundary.tier !== "region" &&
+        boundary.tier !== "province" &&
+        boundary.tier !== "city" &&
+        boundary.tier !== "municipality"
+      ) {
+        clearSubdivisionPanel();
+        return;
+      }
+
+      subdivisionAbortRef.current?.abort();
+      const controller = new AbortController();
+      subdivisionAbortRef.current = controller;
+
+      setSubdivisionPanel({
+        parentBoundary: boundary,
+        status: "loading",
+        list: null,
+        activeChildCode: null,
+        activeChildName: null,
+      });
+
+      try {
+        const list = await loadSubdivisionsForBoundary(boundary, controller.signal);
+        if (controller.signal.aborted) return;
+
+        if (!list || list.items.length === 0) {
+          setSubdivisionPanel(null);
+          return;
+        }
+
+        setSubdivisionPanel({
+          parentBoundary: boundary,
+          status: "ready",
+          list,
+          activeChildCode: null,
+          activeChildName: null,
+        });
+      } catch (err) {
+        if ((err as Error).name === "AbortError" || controller.signal.aborted) return;
+        setSubdivisionPanel({
+          parentBoundary: boundary,
+          status: "error",
+          list: null,
+          activeChildCode: null,
+          activeChildName: null,
+          errorMessage: "Could not load subdivisions. Try again.",
+        });
+      }
+    },
+    [clearSubdivisionPanel]
+  );
+
   const clearSelectedPlace = useCallback(() => {
     boundaryAbortRef.current?.abort();
     boundaryAbortRef.current = null;
+    clearSubdivisionPanel();
     setSelectedPlace(null);
     setMapBoundaryData(null);
-  }, [setMapBoundaryData]);
+  }, [clearSubdivisionPanel, setMapBoundaryData]);
 
   const placePinMarker = useCallback((map: MapLibreMap, lng: number, lat: number) => {
     searchMarkerRef.current?.remove();
@@ -306,6 +381,7 @@ export function PhilippinesElevationExplorer() {
         if (controller.signal.aborted) return;
 
         if (!resolved) {
+          clearSubdivisionPanel();
           setSelectedPlace({
             target,
             status: "error",
@@ -337,8 +413,10 @@ export function PhilippinesElevationExplorer() {
               : undefined,
           osmId: resolved.osmId,
         });
+        void openSubdivisionsForBoundary(resolved);
       } catch (err) {
         if ((err as Error).name === "AbortError" || controller.signal.aborted) return;
+        clearSubdivisionPanel();
         setSelectedPlace({
           target,
           status: "error",
@@ -347,7 +425,7 @@ export function PhilippinesElevationExplorer() {
         });
       }
     },
-    [fitBoundaryOnMap, setMapBoundaryData]
+    [clearSubdivisionPanel, fitBoundaryOnMap, openSubdivisionsForBoundary, setMapBoundaryData]
   );
 
   const selectPlaceTargetRef = useRef(selectPlaceTarget);
@@ -816,6 +894,8 @@ export function PhilippinesElevationExplorer() {
       streetViewMarkerRef.current = null;
       boundaryAbortRef.current?.abort();
       boundaryAbortRef.current = null;
+      subdivisionAbortRef.current?.abort();
+      subdivisionAbortRef.current = null;
 
       map.off("load", handleLoad);
       map.off("move", handleMove);
@@ -1132,6 +1212,99 @@ export function PhilippinesElevationExplorer() {
     });
   }, []);
 
+  const handleSelectSubdivisionItem = useCallback(
+    (item: SubdivisionItem, list: SubdivisionListResult) => {
+      // Barangay with pre-loaded official polygon: highlight instantaneously & keep sidebar open
+      if (item.tier === "barangay" && item.geometry) {
+        const bgyBoundary = buildBoundaryFromSubdivisionItem(item, list);
+        if (bgyBoundary) {
+          boundaryAbortRef.current?.abort();
+          boundaryAbortRef.current = null;
+          clearSearchMarker();
+          setMapBoundaryData(bgyBoundary);
+          setSelectedPlace({
+            target: {
+              name: bgyBoundary.name,
+              tier: "barangay",
+              osmClass: "barangay",
+              lng: bgyBoundary.center[0],
+              lat: bgyBoundary.center[1],
+            },
+            status: "ready",
+            boundary: bgyBoundary,
+          });
+          setSubdivisionPanel((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  activeChildCode: item.code,
+                  activeChildName: item.name,
+                }
+              : prev
+          );
+          setActiveLabel(`${bgyBoundary.name} • ${bgyBoundary.subtitle}`);
+          fitBoundaryOnMap(bgyBoundary);
+          replaceUrlLocationState({
+            kind: "place",
+            name: bgyBoundary.name,
+            tier: "barangay",
+            lat: bgyBoundary.center[1],
+            lng: bgyBoundary.center[0],
+          });
+          return;
+        }
+      }
+
+      // Province / City / Municipality: highlight it on map & drill sidebar into its children
+      void selectPlaceTarget({
+        name: item.name,
+        tier: item.tier,
+        osmClass: item.tier,
+        lng: item.center[0],
+        lat: item.center[1],
+      });
+    },
+    [clearSearchMarker, fitBoundaryOnMap, selectPlaceTarget, setMapBoundaryData]
+  );
+
+  const handleFocusSubdivisionParent = useCallback(
+    (boundary: ResolvedPlaceBoundary) => {
+      clearSearchMarker();
+      setMapBoundaryData(boundary);
+      setSelectedPlace({
+        target: {
+          name: boundary.name,
+          tier: boundary.tier,
+          osmClass: boundary.tier,
+          lng: boundary.center[0],
+          lat: boundary.center[1],
+        },
+        status: "ready",
+        boundary,
+      });
+      setSubdivisionPanel((prev) =>
+        prev ? { ...prev, activeChildCode: null, activeChildName: null } : prev
+      );
+      setActiveLabel(`${boundary.name} • ${boundary.subtitle}`);
+      fitBoundaryOnMap(boundary);
+      replaceUrlLocationState({
+        kind: "place",
+        name: boundary.name,
+        tier: boundary.tier,
+        lat: boundary.center[1],
+        lng: boundary.center[0],
+        osmType:
+          boundary.osmType === "node" ||
+          boundary.osmType === "way" ||
+          boundary.osmType === "relation"
+            ? boundary.osmType
+            : undefined,
+        osmId: boundary.osmId,
+      });
+    },
+    [clearSearchMarker, fitBoundaryOnMap, setMapBoundaryData]
+  );
+
   const handleSelectParentChip = useCallback(
     (chip: ParentRegionChip) => {
       void selectPlaceTarget({
@@ -1189,6 +1362,7 @@ export function PhilippinesElevationExplorer() {
               : undefined,
           osmId: immediateBoundary.osmId,
         });
+        void openSubdivisionsForBoundary(immediateBoundary);
         return;
       }
 
@@ -1263,6 +1437,7 @@ export function PhilippinesElevationExplorer() {
                   : undefined,
               osmId: resolved.osmId,
             });
+            void openSubdivisionsForBoundary(resolved);
           })
           .catch((err) => {
             if ((err as Error).name === "AbortError" || controller.signal.aborted) return;
@@ -1298,7 +1473,14 @@ export function PhilippinesElevationExplorer() {
         essential: true,
       });
     },
-    [clearSearchMarker, clearSelectedPlace, fitBoundaryOnMap, placePinMarker, setMapBoundaryData]
+    [
+      clearSearchMarker,
+      clearSelectedPlace,
+      fitBoundaryOnMap,
+      openSubdivisionsForBoundary,
+      placePinMarker,
+      setMapBoundaryData,
+    ]
   );
 
   return (
@@ -1312,14 +1494,75 @@ export function PhilippinesElevationExplorer() {
 
       {/* Floating Cartographic UI Overlay */}
       <div className="pointer-events-none fixed inset-0 z-10">
-        {/* Top-Left: Atlas Masthead + Nominatim Search (+ mobile controls trigger) */}
-        <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 left-3 sm:top-4 sm:right-auto sm:left-4">
-          <SearchBar
-            onSelectLocation={handleSelectSearchLocation}
-            activeLabel={activeLabel}
-            mobileControlsOpen={mobileControlsOpen}
-            onToggleMobileControls={() => setMobileControlsOpen((prev) => !prev)}
-          />
+        {/* Left Rail: SearchBar (top) -> SubdivisionSidebar (middle, scrollable) -> HUD (bottom) */}
+        <div className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 flex flex-col gap-2 sm:top-4 sm:right-auto sm:bottom-4 sm:left-4 sm:w-[320px]">
+          <div className="relative z-20 shrink-0">
+            <SearchBar
+              onSelectLocation={handleSelectSearchLocation}
+              activeLabel={activeLabel}
+              mobileControlsOpen={mobileControlsOpen}
+              onToggleMobileControls={() => setMobileControlsOpen((prev) => !prev)}
+            />
+          </div>
+
+          {subdivisionPanel && !mobileControlsOpen && (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <SubdivisionSidebar
+                panel={subdivisionPanel}
+                onSelectItem={handleSelectSubdivisionItem}
+                onSelectParent={handleSelectParentChip}
+                onFocusParent={handleFocusSubdivisionParent}
+                onRetry={(boundary) => void openSubdivisionsForBoundary(boundary)}
+                onClose={() => {
+                  clearSelectedPlace();
+                  setActiveLabel(null);
+                  replaceUrlLocationState(null);
+                }}
+              />
+            </div>
+          )}
+
+          <div className="mt-auto shrink-0 space-y-2 pr-[52px] sm:pr-0">
+            {selectedPlace && !subdivisionPanel && (
+              <PlaceRegionCard
+                selected={selectedPlace}
+                onFitRegion={fitBoundaryOnMap}
+                onSelectParent={handleSelectParentChip}
+                onRetry={(target) => void selectPlaceTarget(target)}
+                onClose={() => {
+                  clearSelectedPlace();
+                  setActiveLabel(null);
+                  replaceUrlLocationState(null);
+                }}
+              />
+            )}
+            {streetViewPoint && (
+              <StreetViewCard
+                point={streetViewPoint}
+                unit={unit}
+                onFlyStreetLevel={handleFlyStreetLevel}
+                onClose={clearStreetViewPoint}
+              />
+            )}
+            <ElevationHud
+              cursor={cursor}
+              zoom={camera.zoom}
+              pitch={camera.pitch}
+              bearing={camera.bearing}
+              unit={unit}
+              showTerrain={showTerrain}
+              showCoastDistance={showCoastDistance}
+              coastIndexReady={coastIndexReady}
+              streetViewMode={streetViewMode}
+              onToggleStreetViewMode={() => {
+                setStreetViewMode((prev) => {
+                  const next = !prev;
+                  if (next) setMobileControlsOpen(false);
+                  return next;
+                });
+              }}
+            />
+          </div>
         </div>
 
         {/* Top-Right (Desktop) / Expandable Drawer below Search (Mobile) */}
@@ -1376,49 +1619,6 @@ export function PhilippinesElevationExplorer() {
             </div>
           </div>
         ) : null}
-
-        {/* Bottom-Left (visible on mobile AND desktop, clear of zoom controls on right) */}
-        <div className="absolute right-[60px] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 space-y-2 sm:right-auto sm:bottom-4 sm:left-4">
-          {selectedPlace && (
-            <PlaceRegionCard
-              selected={selectedPlace}
-              onFitRegion={fitBoundaryOnMap}
-              onSelectParent={handleSelectParentChip}
-              onRetry={(target) => void selectPlaceTarget(target)}
-              onClose={() => {
-                clearSelectedPlace();
-                setActiveLabel(null);
-                replaceUrlLocationState(null);
-              }}
-            />
-          )}
-          {streetViewPoint && (
-            <StreetViewCard
-              point={streetViewPoint}
-              unit={unit}
-              onFlyStreetLevel={handleFlyStreetLevel}
-              onClose={clearStreetViewPoint}
-            />
-          )}
-          <ElevationHud
-            cursor={cursor}
-            zoom={camera.zoom}
-            pitch={camera.pitch}
-            bearing={camera.bearing}
-            unit={unit}
-            showTerrain={showTerrain}
-            showCoastDistance={showCoastDistance}
-            coastIndexReady={coastIndexReady}
-            streetViewMode={streetViewMode}
-            onToggleStreetViewMode={() => {
-              setStreetViewMode((prev) => {
-                const next = !prev;
-                if (next) setMobileControlsOpen(false);
-                return next;
-              });
-            }}
-          />
-        </div>
       </div>
     </main>
   );
