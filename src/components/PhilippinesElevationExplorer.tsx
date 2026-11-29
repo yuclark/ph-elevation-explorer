@@ -15,7 +15,6 @@ import {
   TERRARIUM_DEM_URL,
   type BasemapId,
   type ElevationUnit,
-  type TerrainPreset,
 } from "@/lib/ph-presets";
 import {
   getCameraForSearchResult,
@@ -65,7 +64,6 @@ import { registerSmoothTerrariumProtocol } from "@/lib/smooth-terrarium";
 import { SearchBar } from "./SearchBar";
 import { ControlsPanel } from "./ControlsPanel";
 import { ElevationHud, type CursorTelemetry } from "./ElevationHud";
-import { QuickFlyBar } from "./QuickFlyBar";
 import { StreetViewCard, type StreetViewPoint } from "./StreetViewCard";
 import { PlaceRegionCard, type SelectedPlaceState } from "./PlaceRegionCard";
 
@@ -115,7 +113,6 @@ export function PhilippinesElevationExplorer() {
     null
   );
 
-  const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [activeLabel, setActiveLabel] = useState<string | null>(null);
   const [spotBadgeCount, setSpotBadgeCount] = useState<number>(0);
   const [mapReady, setMapReady] = useState<boolean>(false);
@@ -287,7 +284,6 @@ export function PhilippinesElevationExplorer() {
       streetViewMarkerRef.current = null;
       setStreetViewPoint(null);
       setMobileControlsOpen(false);
-      setActivePresetId(null);
       setActiveLabel(`${target.name} • ${formatPlaceTierLabel(target.tier)}`);
       setSelectedPlace({
         target,
@@ -604,7 +600,6 @@ export function PhilippinesElevationExplorer() {
 
       // Restore shared URL target (preset, place region, or pinned coordinate)
       if (matchedPreset) {
-        setActivePresetId(matchedPreset.id);
         setActiveLabel(`${matchedPreset.name} • ${matchedPreset.region}`);
       } else if (initialUrlState?.kind === "place") {
         void selectPlaceTargetRef.current({
@@ -751,7 +746,6 @@ export function PhilippinesElevationExplorer() {
           elevationMeters,
           heading: map.getBearing(),
         });
-        setActivePresetId(null);
         setActiveLabel(null);
         replaceUrlLocationState({
           kind: "coordinate",
@@ -777,7 +771,6 @@ export function PhilippinesElevationExplorer() {
       // Clicking any random coordinate pins it and updates the shareable URL
       clearSelectedPlace();
       placePinMarker(map, lng, lat);
-      setActivePresetId(null);
       setActiveLabel(null);
       replaceUrlLocationState({
         kind: "coordinate",
@@ -1065,7 +1058,6 @@ export function PhilippinesElevationExplorer() {
         clearSelectedPlace();
         searchMarkerRef.current?.remove();
         searchMarkerRef.current = null;
-        setActivePresetId(null);
         setActiveLabel(null);
         return;
       }
@@ -1076,7 +1068,6 @@ export function PhilippinesElevationExplorer() {
           clearSelectedPlace();
           searchMarkerRef.current?.remove();
           searchMarkerRef.current = null;
-          setActivePresetId(preset.id);
           setActiveLabel(`${preset.name} • ${preset.region}`);
           map.flyTo({
             center: preset.center,
@@ -1100,7 +1091,6 @@ export function PhilippinesElevationExplorer() {
       } else {
         clearSelectedPlace();
         placePinMarker(map, parsed.lng, parsed.lat);
-        setActivePresetId(null);
         setActiveLabel(parsed.label ?? null);
         map.flyTo({
           center: [parsed.lng, parsed.lat],
@@ -1155,41 +1145,6 @@ export function PhilippinesElevationExplorer() {
     [selectPlaceTarget]
   );
 
-  const handleSelectPreset = useCallback(
-    (preset: TerrainPreset) => {
-      const map = mapRef.current;
-      if (!map) return;
-
-      clearSearchMarker();
-      clearSelectedPlace();
-      setMobileControlsOpen(false);
-      setActivePresetId(preset.id);
-      setActiveLabel(`${preset.name} • ${preset.region}`);
-
-      const isCompact = window.innerWidth < 640;
-      const targetZoom = isCompact ? Math.max(10.2, preset.zoom - 0.5) : preset.zoom;
-      replaceUrlLocationState({
-        kind: "preset",
-        presetId: preset.id,
-        lat: preset.center[1],
-        lng: preset.center[0],
-        zoom: targetZoom,
-        pitch: preset.pitch,
-        bearing: preset.bearing,
-      });
-
-      map.flyTo({
-        center: preset.center,
-        zoom: targetZoom,
-        pitch: preset.pitch,
-        bearing: preset.bearing,
-        duration: 2000,
-        essential: true,
-      });
-    },
-    [clearSearchMarker, clearSelectedPlace]
-  );
-
   const handleSelectSearchLocation = useCallback(
     (result: NominatimResult) => {
       const map = mapRef.current;
@@ -1198,7 +1153,6 @@ export function PhilippinesElevationExplorer() {
       clearSearchMarker();
       clearSelectedPlace();
       setMobileControlsOpen(false);
-      setActivePresetId(null);
       setActiveLabel(`${result.primaryName} • ${result.secondaryName}`);
 
       // 1. Instant region/geographical-zone highlight when inline polygon is already available
@@ -1424,7 +1378,7 @@ export function PhilippinesElevationExplorer() {
         ) : null}
 
         {/* Bottom-Left (visible on mobile AND desktop, clear of zoom controls on right) */}
-        <div className="absolute right-[60px] bottom-[calc(68px+env(safe-area-inset-bottom))] left-3 space-y-2 sm:right-auto sm:bottom-[74px] sm:left-4">
+        <div className="absolute right-[60px] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 space-y-2 sm:right-auto sm:bottom-4 sm:left-4">
           {selectedPlace && (
             <PlaceRegionCard
               selected={selectedPlace}
@@ -1463,15 +1417,6 @@ export function PhilippinesElevationExplorer() {
                 return next;
               });
             }}
-          />
-        </div>
-
-        {/* Bottom-Center: Quick Fly Iconic Philippine Presets */}
-        <div className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] sm:inset-x-4 sm:bottom-3.5">
-          <QuickFlyBar
-            activePresetId={activePresetId}
-            unit={unit}
-            onSelectPreset={handleSelectPreset}
           />
         </div>
       </div>

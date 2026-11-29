@@ -121,7 +121,7 @@ body {
 
 /* Restyle MapLibre built-in navigation & attribution controls to match matte hairline aesthetic */
 .maplibregl-ctrl-bottom-right {
-  bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
   right: 12px !important;
   display: flex;
   flex-direction: column;
@@ -131,7 +131,7 @@ body {
 
 @media (min-width: 640px) {
   .maplibregl-ctrl-bottom-right {
-    bottom: 72px !important;
+    bottom: 16px !important;
     right: 16px !important;
   }
 }
