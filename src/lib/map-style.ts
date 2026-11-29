@@ -532,7 +532,7 @@ export function buildPhilippinesMapStyle({
         minzoom: 5.5,
         layout: {
           visibility: placesVisibility,
-          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name"]],
           "text-font": ["Noto Sans Regular"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 5.5, 10, 10, 11.5, 14, 12],
           "text-letter-spacing": 0.14,
@@ -580,7 +580,7 @@ export function buildPhilippinesMapStyle({
         filter: ["==", ["get", "class"], "island"],
         layout: {
           visibility: placesVisibility,
-          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name"]],
           "text-font": ["Noto Sans Regular"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 6.2, 10, 10, 12, 13, 13],
           "text-letter-spacing": 0.08,
@@ -630,7 +630,7 @@ export function buildPhilippinesMapStyle({
         layout: {
           visibility: placesVisibility,
           "symbol-sort-key": ["coalesce", ["get", "rank"], 10],
-          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name"]],
           "text-font": ["Noto Sans Bold"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 8.2, 10, 11, 12, 14, 13.5],
           "text-max-width": 9,
@@ -655,7 +655,7 @@ export function buildPhilippinesMapStyle({
         layout: {
           visibility: placesVisibility,
           "symbol-sort-key": ["coalesce", ["get", "rank"], 5],
-          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name"]],
           "text-font": ["Noto Sans Bold"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 5.5, 10.5, 9, 13, 13, 15],
           "text-max-width": 9,
@@ -693,7 +693,7 @@ export function buildPhilippinesMapStyle({
         layout: {
           visibility: placesVisibility,
           "symbol-sort-key": ["coalesce", ["get", "rank"], 12],
-          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name"]],
           "text-font": ["Noto Sans Bold"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 11.2, 10, 13.5, 11.5, 16, 13],
           "text-max-width": 8.5,

@@ -123,16 +123,19 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     clickablePlacesRef.current = clickablePlaces;
   }, [clickablePlaces]);
+  const setMapCursor = useCallback((map: MapLibreMap | null, cursorValue: string) => {
+    if (!map) return;
+    map.getCanvas().style.cursor = cursorValue;
+    map.getCanvasContainer().style.cursor = cursorValue;
+  }, []);
+
   useEffect(() => {
     streetViewModeRef.current = streetViewMode;
-    const canvas = mapRef.current?.getCanvas();
-    if (canvas) {
-      canvas.style.cursor = streetViewMode ? "crosshair" : "";
-    }
+    setMapCursor(mapRef.current, streetViewMode ? "crosshair" : "");
     if (streetViewMode) {
       setHoveredPlace(null);
     }
-  }, [streetViewMode]);
+  }, [streetViewMode, setMapCursor]);
 
   const setMapBoundaryData = useCallback((boundary: ResolvedPlaceBoundary | null) => {
     const map = mapRef.current;
@@ -277,7 +280,7 @@ export function PhilippinesElevationExplorer() {
 
       const top = sorted[0];
       const props = (top.properties ?? {}) as Record<string, unknown>;
-      const rawName = String(props["name:en"] ?? props.name ?? "").trim();
+      const rawName = String(props["name:en"] ?? props["name_en"] ?? props.name ?? "").trim();
       if (!rawName) return null;
 
       let lng = fallbackLngLat.lng;
@@ -505,18 +508,17 @@ export function PhilippinesElevationExplorer() {
             mapRef.current,
             pendingMouseEvent.point,
             pendingMouseEvent.lngLat,
-            6
+            12
           );
-          const canvas = mapRef.current.getCanvas();
           if (hit) {
-            canvas.style.cursor = "pointer";
+            setMapCursor(mapRef.current, "pointer");
             setHoveredPlace((prev) =>
               prev && prev.name === hit.name && prev.tier === hit.tier
                 ? prev
                 : { name: hit.name, tier: hit.tier }
             );
           } else {
-            canvas.style.cursor = "";
+            setMapCursor(mapRef.current, "");
             setHoveredPlace((prev) => (prev === null ? prev : null));
           }
         }
@@ -553,7 +555,7 @@ export function PhilippinesElevationExplorer() {
       }
 
       if (clickablePlacesRef.current) {
-        const hitRadius = window.matchMedia("(pointer: coarse)").matches ? 14 : 8;
+        const hitRadius = window.matchMedia("(pointer: coarse)").matches ? 18 : 14;
         const hit = extractPlaceAtPoint(map, e.point, e.lngLat, hitRadius);
         if (hit) {
           void selectPlaceTargetRef.current(hit);
@@ -563,6 +565,9 @@ export function PhilippinesElevationExplorer() {
 
     const handleMouseOut = () => {
       setHoveredPlace(null);
+      if (!streetViewModeRef.current) {
+        setMapCursor(mapRef.current, "");
+      }
       if (!window.matchMedia("(pointer: coarse)").matches) {
         setCursor(null);
       }
@@ -603,7 +608,13 @@ export function PhilippinesElevationExplorer() {
       map.remove();
       mapRef.current = null;
     };
-  }, [extractPlaceAtPoint, refreshSpotElevations, sampleCenterTelemetry, scheduleSpotSample]);
+  }, [
+    extractPlaceAtPoint,
+    refreshSpotElevations,
+    sampleCenterTelemetry,
+    scheduleSpotSample,
+    setMapCursor,
+  ]);
 
   // Sync Basemap switcher without resetting terrain or camera
   useEffect(() => {
@@ -780,11 +791,11 @@ export function PhilippinesElevationExplorer() {
     if (!clickablePlaces) {
       setHoveredPlace(null);
       if (!streetViewModeRef.current) {
-        map.getCanvas().style.cursor = "";
+        setMapCursor(map, "");
       }
       clearSelectedPlace();
     }
-  }, [clickablePlaces, mapReady, clearSelectedPlace]);
+  }, [clickablePlaces, mapReady, clearSelectedPlace, setMapCursor]);
 
   const clearSearchMarker = useCallback(() => {
     searchMarkerRef.current?.remove();
