@@ -1,5 +1,6 @@
 import type { MultiPolygon, Polygon } from "geojson";
 import { PH_MAX_BOUNDS } from "./ph-presets";
+import { fetchNominatimJson } from "./nominatim-client";
 
 export interface NominatimResult {
   placeId: number;
@@ -164,21 +165,8 @@ export async function searchPhilippinesLocations(
     bounded: "1",
   });
 
-  const response = await fetch(
-    `https://nominatim.openstreetmap.org/search?${params.toString()}`,
-    {
-      signal,
-      headers: {
-        Accept: "application/json",
-      },
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error(`Nominatim search failed (${response.status})`);
-  }
-
-  const raw: RawNominatimItem[] = await response.json();
+  const raw = await fetchNominatimJson<RawNominatimItem[]>("search", params, signal);
+  if (!Array.isArray(raw)) return [];
 
   return raw
     .map((item) => {

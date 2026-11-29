@@ -1,6 +1,7 @@
 import type { Feature, FeatureCollection, MultiPolygon, Polygon, Position } from "geojson";
 import { PH_MAX_BOUNDS } from "./ph-presets";
 import { isGeographicZoneResult, type NominatimResult } from "./geocoder";
+import { fetchNominatimJson } from "./nominatim-client";
 
 export type PlaceTier =
   | "region"
@@ -98,7 +99,29 @@ export interface RawBoundaryCandidate {
   };
 }
 
+const MAX_BOUNDARY_CACHE_ENTRIES = 80;
 const boundaryCache = new Map<string, ResolvedPlaceBoundary>();
+
+function getCachedBoundary(key: string): ResolvedPlaceBoundary | undefined {
+  const existing = boundaryCache.get(key);
+  if (!existing) return undefined;
+  // Refresh recency for LRU eviction
+  boundaryCache.delete(key);
+  boundaryCache.set(key, existing);
+  return existing;
+}
+
+function setCachedBoundary(key: string, value: ResolvedPlaceBoundary): void {
+  if (boundaryCache.has(key)) {
+    boundaryCache.delete(key);
+  } else if (boundaryCache.size >= MAX_BOUNDARY_CACHE_ENTRIES) {
+    const oldestKey = boundaryCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      boundaryCache.delete(oldestKey);
+    }
+  }
+  boundaryCache.set(key, value);
+}
 
 export function buildBoundaryFeatureCollection(
   boundary: ResolvedPlaceBoundary | null
@@ -315,18 +338,8 @@ async function fetchNominatimSearch(
     ...paramsObj,
   });
 
-  const res = await fetch(
-    `https://nominatim.openstreetmap.org/search?${params.toString()}`,
-    {
-      signal,
-      headers: { Accept: "application/json" },
-    }
-  );
-  if (!res.ok) {
-    throw new Error(`Boundary search failed (${res.status})`);
-  }
-  const data = await res.json();
-  return Array.isArray(data) ? (data as RawBoundaryCandidate[]) : [];
+  const data = await fetchNominatimJson<RawBoundaryCandidate[]>("search", params, signal);
+  return Array.isArray(data) ? data : [];
 }
 
 async function fetchNominatimReverse(
@@ -346,17 +359,18 @@ async function fetchNominatimReverse(
     polygon_threshold: polygonThreshold,
   });
 
-  const res = await fetch(
-    `https://nominatim.openstreetmap.org/reverse?${params.toString()}`,
-    {
-      signal,
-      headers: { Accept: "application/json" },
-    }
-  );
-  if (!res.ok) return null;
-  const data = (await res.json()) as RawBoundaryCandidate & { error?: string };
-  if (data.error || !data.place_id) return null;
-  return data;
+  try {
+    const data = await fetchNominatimJson<RawBoundaryCandidate & { error?: string }>(
+      "reverse",
+      params,
+      signal
+    );
+    if (!data || data.error || !data.place_id) return null;
+    return data;
+  } catch (err) {
+    if ((err as Error).name === "AbortError") throw err;
+    return null;
+  }
 }
 
 async function fetchNominatimLookup(
@@ -374,16 +388,13 @@ async function fetchNominatimLookup(
     polygon_threshold: polygonThreshold,
   });
 
-  const res = await fetch(
-    `https://nominatim.openstreetmap.org/lookup?${params.toString()}`,
-    {
-      signal,
-      headers: { Accept: "application/json" },
-    }
-  );
-  if (!res.ok) return null;
-  const data = await res.json();
-  return Array.isArray(data) && data.length > 0 ? (data[0] as RawBoundaryCandidate) : null;
+  try {
+    const data = await fetchNominatimJson<RawBoundaryCandidate[]>("lookup", params, signal);
+    return Array.isArray(data) && data.length > 0 ? data[0] : null;
+  } catch (err) {
+    if ((err as Error).name === "AbortError") throw err;
+    return null;
+  }
 }
 
 function inferTierFromCandidate(
@@ -819,7 +830,7 @@ export async function resolvePlaceBoundary(
   signal?: AbortSignal
 ): Promise<ResolvedPlaceBoundary> {
   const cacheKey = getCacheKey(target);
-  const cached = boundaryCache.get(cacheKey);
+  const cached = getCachedBoundary(cacheKey);
   if (cached) return cached;
 
   const threshold = getPolygonThreshold(target.tier);
@@ -827,7 +838,7 @@ export async function resolvePlaceBoundary(
   // Direct OSM lookup when restoring from a shared URL or exact OSM reference
   if (target.osmType && target.osmId && target.osmType !== "node") {
     const osmCacheKey = `osm:${target.osmType}:${target.osmId}`;
-    const cachedOsm = boundaryCache.get(osmCacheKey);
+    const cachedOsm = getCachedBoundary(osmCacheKey);
     if (cachedOsm) return cachedOsm;
 
     const direct = await fetchNominatimLookup(
@@ -838,8 +849,8 @@ export async function resolvePlaceBoundary(
     );
     if (direct && isPolygonalGeoJSON(direct.geojson)) {
       const resolved = finalizeResolvedBoundary(direct, target);
-      boundaryCache.set(osmCacheKey, resolved);
-      boundaryCache.set(cacheKey, resolved);
+      setCachedBoundary(osmCacheKey, resolved);
+      setCachedBoundary(cacheKey, resolved);
       return resolved;
     }
   }
@@ -873,7 +884,7 @@ export async function resolvePlaceBoundary(
         (revName === tgtName || revName.includes(tgtName) || tgtName.includes(revName))
       ) {
         const resolved = finalizeResolvedBoundary(reverseContext, target);
-        boundaryCache.set(cacheKey, resolved);
+        setCachedBoundary(cacheKey, resolved);
         return resolved;
       }
     }
@@ -1012,7 +1023,7 @@ export async function resolvePlaceBoundary(
         (revName === tgtName || revName.includes(tgtName) || tgtName.includes(revName))
       ) {
         const resolved = finalizeResolvedBoundary(reverseContext, target);
-        boundaryCache.set(cacheKey, resolved);
+        setCachedBoundary(cacheKey, resolved);
         return resolved;
       }
       candidates.push(reverseContext);
@@ -1078,7 +1089,7 @@ export async function resolvePlaceBoundary(
     resolved = buildFallbackBoundary(target, reverseContext);
   }
 
-  boundaryCache.set(cacheKey, resolved);
+  setCachedBoundary(cacheKey, resolved);
   return resolved;
 }
 
@@ -1120,7 +1131,7 @@ export function buildBoundaryFromSearchResult(
   });
 
   if (result.osmType && result.osmId) {
-    boundaryCache.set(`osm:${result.osmType}:${result.osmId}`, resolved);
+    setCachedBoundary(`osm:${result.osmType}:${result.osmId}`, resolved);
   }
   return resolved;
 }
@@ -1147,7 +1158,7 @@ export async function resolveBoundaryForSearchResult(
 
   if (result.osmType && result.osmId && result.osmType !== "node") {
     const cacheKey = `osm:${result.osmType}:${result.osmId}`;
-    const cached = boundaryCache.get(cacheKey);
+    const cached = getCachedBoundary(cacheKey);
     if (cached) return cached;
 
     const lookedUp = await fetchNominatimLookup(
@@ -1164,7 +1175,7 @@ export async function resolveBoundaryForSearchResult(
         lng: result.lon,
         lat: result.lat,
       });
-      boundaryCache.set(cacheKey, resolved);
+      setCachedBoundary(cacheKey, resolved);
       return resolved;
     }
   }
