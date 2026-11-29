@@ -309,6 +309,16 @@ export function PhilippinesElevationExplorer() {
         const resolved = await resolvePlaceBoundary(target, controller.signal);
         if (controller.signal.aborted) return;
 
+        if (!resolved) {
+          setSelectedPlace({
+            target,
+            status: "error",
+            boundary: null,
+            errorMessage: "No official boundary polygon available for this location.",
+          });
+          return;
+        }
+
         setMapBoundaryData(resolved);
         setSelectedPlace({
           target,
@@ -1180,28 +1190,6 @@ export function PhilippinesElevationExplorer() {
     [clearSearchMarker, clearSelectedPlace]
   );
 
-  const handleResetOverview = useCallback(() => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    clearSearchMarker();
-    clearSelectedPlace();
-    setMobileControlsOpen(false);
-    setActivePresetId(null);
-    setActiveLabel(null);
-    replaceUrlLocationState(null);
-
-    const isCompact = window.innerWidth < 640;
-    map.flyTo({
-      center: PH_INITIAL_VIEW.center,
-      zoom: isCompact ? 5.0 : PH_INITIAL_VIEW.zoom,
-      pitch: PH_INITIAL_VIEW.pitch,
-      bearing: PH_INITIAL_VIEW.bearing,
-      duration: 1800,
-      essential: true,
-    });
-  }, [clearSearchMarker, clearSelectedPlace]);
-
   const handleSelectSearchLocation = useCallback(
     (result: NominatimResult) => {
       const map = mapRef.current;
@@ -1293,7 +1281,12 @@ export function PhilippinesElevationExplorer() {
 
         void resolveBoundaryForSearchResult(result, controller.signal)
           .then((resolved) => {
-            if (!resolved || controller.signal.aborted) return;
+            if (controller.signal.aborted) return;
+            if (!resolved) {
+              setSelectedPlace(null);
+              placePinMarker(map, result.lon, result.lat);
+              return;
+            }
             setMapBoundaryData(resolved);
             setSelectedPlace({
               target: searchTarget,
@@ -1479,7 +1472,6 @@ export function PhilippinesElevationExplorer() {
             activePresetId={activePresetId}
             unit={unit}
             onSelectPreset={handleSelectPreset}
-            onResetOverview={handleResetOverview}
           />
         </div>
       </div>

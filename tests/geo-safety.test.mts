@@ -36,6 +36,10 @@ const {
   queryNearestCoastDistance,
 } = await import("../src/lib/coast-distance.ts");
 const {
+  isPointInGeometry,
+  normalizePsgcName,
+} = await import("../src/lib/psgc-boundaries.ts");
+const {
   distancePointToBboxKm,
   haversineDistanceKm,
   isCandidateWithinProximity,
@@ -308,4 +312,25 @@ test("Philippine coastline index computes accurate nearest sea distance and land
   assert.equal(formatCoastDistance(4250, "m"), "4.3km");
   assert.equal(formatCoastDistance(300, "ft"), "984ft");
   assert.equal(formatCoastDistance(4828, "ft"), "3.0mi");
+});
+
+test("PSGC spatial index covers all 18 regions, 88 provdists, and 1,600+ municities", () => {
+  const raw = readFileSync(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/data/ph-psgc-index.json"),
+    "utf8"
+  );
+  const idx = JSON.parse(raw);
+  assert.equal(idx.regions.length, 18);
+  assert.ok(idx.provdists.length >= 85);
+  assert.ok(idx.municities.length >= 1600);
+
+  // Normalization aligns OSM names with official PSGC names
+  assert.equal(normalizePsgcName("City of Cebu"), normalizePsgcName("Cebu City"));
+  assert.equal(normalizePsgcName("Sto. Domingo"), normalizePsgcName("Santo Domingo"));
+  assert.equal(normalizePsgcName("Brgy. 649"), normalizePsgcName("Barangay 649"));
+  assert.equal(normalizePsgcName("Sta. Cruz (Pob.)"), normalizePsgcName("Santa Cruz"));
+
+  // Point-in-polygon check
+  assert.equal(isPointInGeometry(120.05, 14.05, SAMPLE_SQUARE), true);
+  assert.equal(isPointInGeometry(121.05, 14.05, SAMPLE_SQUARE), false);
 });

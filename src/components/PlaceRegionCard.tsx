@@ -35,7 +35,6 @@ export function PlaceRegionCard({
   const { target, status, boundary, errorMessage } = selected;
   const activeTier = boundary?.tier ?? target.tier;
   const activeName = boundary?.name ?? target.name;
-  const isApprox = boundary?.isApproximate ?? false;
 
   const [copied, setCopied] = useState(false);
   const copiedTimerRef = useRef<number | null>(null);
@@ -71,21 +70,13 @@ export function PlaceRegionCard({
             <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.1em] uppercase">
               <span
                 className={`h-2 w-2 shrink-0 rounded-full ${
-                  status === "loading"
-                    ? "animate-pulse bg-[#d4955a]"
-                    : isApprox
-                    ? "bg-[#e5a463]"
-                    : "bg-[#f26b55]"
+                  status === "loading" ? "animate-pulse bg-[#d4955a]" : "bg-[#f26b55]"
                 }`}
                 aria-hidden="true"
               />
-              <span className={isApprox ? "text-[#e5a463]" : "text-[#f26b55]"}>
-                {formatPlaceTierLabel(activeTier)}
-              </span>
+              <span className="text-[#f26b55]">{formatPlaceTierLabel(activeTier)}</span>
               {status === "ready" && (
-                <span className="text-[#7c776d]">
-                  · {isApprox ? "Approx Area" : "Boundary"}
-                </span>
+                <span className="text-[#7c776d]">· Boundary</span>
               )}
             </div>
 
@@ -122,13 +113,6 @@ export function PlaceRegionCard({
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
-
-        {/* Approximate fallback note */}
-        {status === "ready" && isApprox && (
-          <p className="mt-2 border-t border-[#ede7db]/10 pt-1.5 font-mono text-[9.5px] leading-relaxed text-[#9c968b]">
-            Exact OSM polygon unavailable for this locality. Highlighting approximate area.
-          </p>
-        )}
 
         {/* Drill-up parent region chips (e.g. Barangay -> City -> Province -> Region) */}
         {status === "ready" && boundary && boundary.parents.length > 0 && (

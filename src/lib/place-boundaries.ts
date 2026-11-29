@@ -2,6 +2,7 @@ import type { Feature, FeatureCollection, MultiPolygon, Polygon, Position } from
 import { PH_MAX_BOUNDS } from "./ph-presets";
 import { isGeographicZoneResult, type NominatimResult } from "./geocoder";
 import { fetchNominatimJson } from "./nominatim-client";
+import { resolvePsgcBoundary } from "./psgc-boundaries";
 
 export type PlaceTier =
   | "region"
@@ -275,29 +276,6 @@ function computePolygonBounds(
     [minLng, minLat],
     [maxLng, maxLat],
   ];
-}
-
-function createApproximateCirclePolygon(
-  lng: number,
-  lat: number,
-  radiusDeg: number
-): Polygon {
-  const steps = 48;
-  const latRad = (lat * Math.PI) / 180;
-  const cosLat = Math.max(0.2, Math.cos(latRad));
-  const ring: Position[] = [];
-
-  for (let i = 0; i <= steps; i++) {
-    const angle = (i / steps) * Math.PI * 2;
-    const dLng = (Math.cos(angle) * radiusDeg) / cosLat;
-    const dLat = Math.sin(angle) * radiusDeg;
-    ring.push([lng + dLng, lat + dLat]);
-  }
-
-  return {
-    type: "Polygon",
-    coordinates: [ring],
-  };
 }
 
 function getPolygonThreshold(tier: PlaceTier): string {
@@ -721,7 +699,11 @@ export function scoreBoundaryCandidate(
 function finalizeResolvedBoundary(
   candidate: RawBoundaryCandidate,
   target: ClickedPlaceTarget
-): ResolvedPlaceBoundary {
+): ResolvedPlaceBoundary | null {
+  if (!isPolygonalGeoJSON(candidate.geojson)) {
+    return null;
+  }
+
   const tier = inferTierFromCandidate(candidate, target.tier);
   const rawName =
     candidate.name?.trim() ||
@@ -733,24 +715,7 @@ function finalizeResolvedBoundary(
   const centerLng = Number.isFinite(cLng) ? cLng : target.lng;
   const centerLat = Number.isFinite(cLat) ? cLat : target.lat;
 
-  let geometry: Polygon | MultiPolygon;
-  let isApproximate = false;
-
-  if (isPolygonalGeoJSON(candidate.geojson)) {
-    geometry = candidate.geojson;
-  } else {
-    isApproximate = true;
-    const bbox = parseBbox(candidate.boundingbox);
-    let radiusDeg = target.tier === "barangay" ? 0.0075 : 0.025;
-    if (bbox) {
-      const span = Math.max(bbox[1] - bbox[0], bbox[3] - bbox[2]);
-      if (span > 0.002) {
-        radiusDeg = Math.min(0.04, Math.max(0.0045, span * 0.55));
-      }
-    }
-    geometry = createApproximateCirclePolygon(centerLng, centerLat, radiusDeg);
-  }
-
+  const geometry = candidate.geojson;
   const bounds = computePolygonBounds(geometry, centerLng, centerLat);
   const resolvedCenter: [number, number] = [
     (bounds[0][0] + bounds[1][0]) / 2,
@@ -774,44 +739,9 @@ function finalizeResolvedBoundary(
     center: resolvedCenter,
     bounds,
     geometry,
-    isApproximate,
+    isApproximate: false,
     osmType: candidate.osm_type,
     osmId: candidate.osm_id,
-    parents,
-  };
-}
-
-function buildFallbackBoundary(
-  target: ClickedPlaceTarget,
-  reverseContext?: RawBoundaryCandidate | null
-): ResolvedPlaceBoundary {
-  const radiusDeg =
-    target.tier === "barangay"
-      ? 0.0075
-      : target.tier === "city" || target.tier === "municipality"
-      ? 0.03
-      : 0.12;
-  const geometry = createApproximateCirclePolygon(target.lng, target.lat, radiusDeg);
-  const bounds = computePolygonBounds(geometry, target.lng, target.lat);
-  const parents = extractParentChips(
-    reverseContext?.address,
-    target.name,
-    target.tier,
-    target.lng,
-    target.lat,
-    target.parentHint
-  );
-
-  return {
-    id: `approx-${target.tier}-${normalizeName(target.name)}-${target.lng.toFixed(3)}-${target.lat.toFixed(3)}`,
-    name: target.name,
-    displayName: target.name,
-    subtitle: buildSubtitle(reverseContext ?? null, parents, target.parentHint),
-    tier: target.tier,
-    center: [target.lng, target.lat],
-    bounds,
-    geometry,
-    isApproximate: true,
     parents,
   };
 }
@@ -823,19 +753,36 @@ function getCacheKey(target: ClickedPlaceTarget): string {
 
 /**
  * Resolve any clicked map place label (barangay, city, municipality, province,
- * region, or island) into its administrative GeoJSON polygon boundary.
+ * region, or island) into its exact administrative GeoJSON polygon boundary.
+ * Uses official 2026-Q3 PSA/NAMRIA PSGC polygons first, then exact OSM polygons,
+ * never falling back to inaccurate synthetic circles.
  */
 export async function resolvePlaceBoundary(
   target: ClickedPlaceTarget,
   signal?: AbortSignal
-): Promise<ResolvedPlaceBoundary> {
+): Promise<ResolvedPlaceBoundary | null> {
   const cacheKey = getCacheKey(target);
   const cached = getCachedBoundary(cacheKey);
   if (cached) return cached;
 
+  // 1. Official 2026-Q3 PSA PSGC exact boundaries (covers all 18 regions,
+  //    82 provinces + NCR, 1,642 cities/municipalities, and 42,000+ barangays)
+  if (target.tier !== "island") {
+    try {
+      const psgcBoundary = await resolvePsgcBoundary(target, signal);
+      if (psgcBoundary) {
+        setCachedBoundary(cacheKey, psgcBoundary);
+        return psgcBoundary;
+      }
+    } catch (err) {
+      if ((err as Error).name === "AbortError") throw err;
+      // Fall through to exact OSM Nominatim lookup if PSGC CDN is temporarily unreachable
+    }
+  }
+
   const threshold = getPolygonThreshold(target.tier);
 
-  // Direct OSM lookup when restoring from a shared URL or exact OSM reference
+  // 2. Direct OSM polygon lookup when restoring from a shared URL or exact OSM reference
   if (target.osmType && target.osmId && target.osmType !== "node") {
     const osmCacheKey = `osm:${target.osmType}:${target.osmId}`;
     const cachedOsm = getCachedBoundary(osmCacheKey);
@@ -849,9 +796,11 @@ export async function resolvePlaceBoundary(
     );
     if (direct && isPolygonalGeoJSON(direct.geojson)) {
       const resolved = finalizeResolvedBoundary(direct, target);
-      setCachedBoundary(osmCacheKey, resolved);
-      setCachedBoundary(cacheKey, resolved);
-      return resolved;
+      if (resolved) {
+        setCachedBoundary(osmCacheKey, resolved);
+        setCachedBoundary(cacheKey, resolved);
+        return resolved;
+      }
     }
   }
 
@@ -884,8 +833,10 @@ export async function resolvePlaceBoundary(
         (revName === tgtName || revName.includes(tgtName) || tgtName.includes(revName))
       ) {
         const resolved = finalizeResolvedBoundary(reverseContext, target);
-        setCachedBoundary(cacheKey, resolved);
-        return resolved;
+        if (resolved) {
+          setCachedBoundary(cacheKey, resolved);
+          return resolved;
+        }
       }
     }
 
@@ -1023,8 +974,10 @@ export async function resolvePlaceBoundary(
         (revName === tgtName || revName.includes(tgtName) || tgtName.includes(revName))
       ) {
         const resolved = finalizeResolvedBoundary(reverseContext, target);
-        setCachedBoundary(cacheKey, resolved);
-        return resolved;
+        if (resolved) {
+          setCachedBoundary(cacheKey, resolved);
+          return resolved;
+        }
       }
       candidates.push(reverseContext);
     }
@@ -1070,11 +1023,12 @@ export async function resolvePlaceBoundary(
     }
   }
 
-  // Pick the highest-scoring geographically valid candidate
+  // Pick the highest-scoring geographically valid polygonal candidate
   let bestCandidate: RawBoundaryCandidate | null = null;
   let bestScore = -Infinity;
 
   for (const cand of candidates) {
+    if (!isPolygonalGeoJSON(cand.geojson)) continue;
     const s = scoreBoundaryCandidate(cand, target);
     if (s > bestScore) {
       bestScore = s;
@@ -1082,15 +1036,15 @@ export async function resolvePlaceBoundary(
     }
   }
 
-  let resolved: ResolvedPlaceBoundary;
   if (bestCandidate && Number.isFinite(bestScore) && bestScore > 20) {
-    resolved = finalizeResolvedBoundary(bestCandidate, target);
-  } else {
-    resolved = buildFallbackBoundary(target, reverseContext);
+    const resolved = finalizeResolvedBoundary(bestCandidate, target);
+    if (resolved) {
+      setCachedBoundary(cacheKey, resolved);
+      return resolved;
+    }
   }
 
-  setCachedBoundary(cacheKey, resolved);
-  return resolved;
+  return null;
 }
 
 /**
@@ -1130,7 +1084,7 @@ export function buildBoundaryFromSearchResult(
     osmId: result.osmId,
   });
 
-  if (result.osmType && result.osmId) {
+  if (resolved && result.osmType && result.osmId) {
     setCachedBoundary(`osm:${result.osmType}:${result.osmId}`, resolved);
   }
   return resolved;
@@ -1175,8 +1129,10 @@ export async function resolveBoundaryForSearchResult(
         lng: result.lon,
         lat: result.lat,
       });
-      setCachedBoundary(cacheKey, resolved);
-      return resolved;
+      if (resolved) {
+        setCachedBoundary(cacheKey, resolved);
+        return resolved;
+      }
     }
   }
 

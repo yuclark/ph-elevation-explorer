@@ -25,7 +25,6 @@ export const LAYER_IDS = {
   selectedPlaceFill: "selected-place-fill",
   selectedPlaceOutlineCasing: "selected-place-outline-casing",
   selectedPlaceOutline: "selected-place-outline",
-  selectedPlaceOutlineDashed: "selected-place-outline-dashed",
   buildings3d: "buildings-3d",
   waterLabels: "context-water-labels",
   roadLabels: "context-road-labels",
@@ -408,12 +407,7 @@ export function buildPhilippinesMapStyle({
         type: "fill",
         source: SOURCE_IDS.selectedPlaceBoundary,
         paint: {
-          "fill-color": [
-            "case",
-            ["==", ["get", "approximate"], true],
-            "#d4955a",
-            "#e85d4a",
-          ],
+          "fill-color": "#e85d4a",
           "fill-opacity": isSatellite ? 0.21 : 0.17,
         },
       },
@@ -437,7 +431,6 @@ export function buildPhilippinesMapStyle({
         id: LAYER_IDS.selectedPlaceOutline,
         type: "line",
         source: SOURCE_IDS.selectedPlaceBoundary,
-        filter: ["!=", ["get", "approximate"], true],
         layout: {
           "line-join": "round",
           "line-cap": "round",
@@ -445,22 +438,6 @@ export function buildPhilippinesMapStyle({
         paint: {
           "line-color": "#f26b55",
           "line-width": ["interpolate", ["linear"], ["zoom"], 5, 2.0, 11, 2.6, 16, 3.2],
-        },
-      },
-      // Dashed warm ochre border when an OSM barangay only has an approximate area
-      {
-        id: LAYER_IDS.selectedPlaceOutlineDashed,
-        type: "line",
-        source: SOURCE_IDS.selectedPlaceBoundary,
-        filter: ["==", ["get", "approximate"], true],
-        layout: {
-          "line-join": "round",
-          "line-cap": "round",
-        },
-        paint: {
-          "line-color": "#e5a463",
-          "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.8, 14, 2.4],
-          "line-dasharray": [3, 2.5],
         },
       },
       // 3D extruded architectural buildings (OpenFreeMap OSM building footprints)
