@@ -228,6 +228,9 @@ export function PhilippinesElevationExplorer() {
 
       searchMarkerRef.current?.remove();
       searchMarkerRef.current = null;
+      streetViewMarkerRef.current?.remove();
+      streetViewMarkerRef.current = null;
+      setStreetViewPoint(null);
       setMobileControlsOpen(false);
       setActivePresetId(null);
       setActiveLabel(`${target.name} • ${formatPlaceTierLabel(target.tier)}`);
@@ -243,7 +246,6 @@ export function PhilippinesElevationExplorer() {
         tier: target.tier,
         lat: target.lat,
         lng: target.lng,
-        zoom: mapRef.current?.getZoom(),
         osmType: target.osmType,
         osmId: target.osmId,
       });
@@ -266,7 +268,6 @@ export function PhilippinesElevationExplorer() {
           tier: resolved.tier,
           lat: resolved.center[1],
           lng: resolved.center[0],
-          zoom: mapRef.current?.getZoom(),
           osmType:
             resolved.osmType === "node" ||
             resolved.osmType === "way" ||
@@ -611,6 +612,14 @@ export function PhilippinesElevationExplorer() {
         setCursor({ lng, lat, elevationMeters, source: "cursor" });
 
         if (!streetViewModeRef.current && clickablePlacesRef.current) {
+          const isInteracting =
+            pendingMouseEvent.originalEvent.buttons !== 0 || mapRef.current.isMoving();
+          if (isInteracting) {
+            setMapCursor(mapRef.current, "");
+            setHoveredPlace((prev) => (prev === null ? prev : null));
+            return;
+          }
+
           const hit = extractPlaceAtPoint(
             mapRef.current,
             pendingMouseEvent.point,
@@ -641,6 +650,9 @@ export function PhilippinesElevationExplorer() {
       setCursor({ lng, lat, elevationMeters, source: "tap" });
 
       if (streetViewModeRef.current) {
+        clearSelectedPlace();
+        searchMarkerRef.current?.remove();
+        searchMarkerRef.current = null;
         streetViewMarkerRef.current?.remove();
         const pinEl = document.createElement("div");
         pinEl.className = "ph-survey-marker";
@@ -657,6 +669,8 @@ export function PhilippinesElevationExplorer() {
           elevationMeters,
           heading: map.getBearing(),
         });
+        setActivePresetId(null);
+        setActiveLabel(null);
         replaceUrlLocationState({
           kind: "coordinate",
           lat,
@@ -926,8 +940,99 @@ export function PhilippinesElevationExplorer() {
         setMapCursor(map, "");
       }
       clearSelectedPlace();
+      setActiveLabel(null);
+      replaceUrlLocationState(null);
     }
   }, [clickablePlaces, mapReady, clearSelectedPlace, setMapCursor]);
+
+  // Escape key cancels active Street View mode, mobile drawer, or highlighted selection
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
+
+      if (streetViewModeRef.current) {
+        setStreetViewMode(false);
+      } else if (mobileControlsOpen) {
+        setMobileControlsOpen(false);
+      } else if (selectedPlace) {
+        clearSelectedPlace();
+        setActiveLabel(null);
+        replaceUrlLocationState(null);
+      } else if (streetViewPoint) {
+        streetViewMarkerRef.current?.remove();
+        streetViewMarkerRef.current = null;
+        setStreetViewPoint(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [clearSelectedPlace, mobileControlsOpen, selectedPlace, streetViewPoint]);
+
+  // Sync map when navigating back/forward through shared URLs
+  useEffect(() => {
+    const handlePopState = () => {
+      const map = mapRef.current;
+      if (!map || !isLoadedRef.current) return;
+
+      const parsed = parseUrlLocationState(window.location.search);
+      if (!parsed) {
+        clearSelectedPlace();
+        searchMarkerRef.current?.remove();
+        searchMarkerRef.current = null;
+        setActivePresetId(null);
+        setActiveLabel(null);
+        return;
+      }
+
+      if (parsed.kind === "preset") {
+        const preset = PH_TERRAIN_PRESETS.find((p) => p.id === parsed.presetId);
+        if (preset) {
+          clearSelectedPlace();
+          searchMarkerRef.current?.remove();
+          searchMarkerRef.current = null;
+          setActivePresetId(preset.id);
+          setActiveLabel(`${preset.name} • ${preset.region}`);
+          map.flyTo({
+            center: preset.center,
+            zoom: parsed.zoom ?? preset.zoom,
+            pitch: parsed.pitch ?? preset.pitch,
+            bearing: parsed.bearing ?? preset.bearing,
+            duration: 1200,
+            essential: true,
+          });
+        }
+      } else if (parsed.kind === "place") {
+        void selectPlaceTargetRef.current({
+          name: parsed.name,
+          tier: parsed.tier,
+          osmClass: parsed.tier,
+          lng: parsed.lng,
+          lat: parsed.lat,
+          osmType: parsed.osmType,
+          osmId: parsed.osmId,
+        });
+      } else {
+        clearSelectedPlace();
+        placePinMarker(map, parsed.lng, parsed.lat);
+        setActivePresetId(null);
+        setActiveLabel(parsed.label ?? null);
+        map.flyTo({
+          center: [parsed.lng, parsed.lat],
+          zoom: parsed.zoom ?? 13.4,
+          pitch: parsed.pitch ?? 54,
+          bearing: parsed.bearing ?? 0,
+          duration: 1200,
+          essential: true,
+        });
+      }
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [clearSelectedPlace, placePinMarker]);
 
   const clearSearchMarker = useCallback(() => {
     searchMarkerRef.current?.remove();
@@ -1061,7 +1166,6 @@ export function PhilippinesElevationExplorer() {
           tier: immediateBoundary.tier,
           lat: immediateBoundary.center[1],
           lng: immediateBoundary.center[0],
-          zoom: map.getZoom(),
           osmType:
             immediateBoundary.osmType === "node" ||
             immediateBoundary.osmType === "way" ||
@@ -1100,7 +1204,6 @@ export function PhilippinesElevationExplorer() {
           tier: searchTarget.tier,
           lat: result.lat,
           lng: result.lon,
-          zoom: map.getZoom(),
           osmType: result.osmType,
           osmId: result.osmId,
         });
@@ -1132,7 +1235,6 @@ export function PhilippinesElevationExplorer() {
               tier: resolved.tier,
               lat: resolved.center[1],
               lng: resolved.center[0],
-              zoom: map.getZoom(),
               osmType:
                 resolved.osmType === "node" ||
                 resolved.osmType === "way" ||
