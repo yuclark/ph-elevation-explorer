@@ -40,6 +40,7 @@ const {
   isPointInGeometry,
   loadSubdivisionsForBoundary,
   normalizePsgcName,
+  resolvePsgcBoundary,
   setPsgcIndexForTesting,
 } = await import("../src/lib/psgc-boundaries.ts");
 const {
@@ -394,4 +395,71 @@ test("PSGC subdivision listing returns sorted cities/municipalities for province
   assert.equal(ncrList.items.length, 17);
   assert.ok(ncrList.items.some((i) => i.name === "Manila"));
   assert.ok(ncrList.items.some((i) => i.name === "Quezon City"));
+});
+
+test("non-barangay place inside a barangay does not hijack to the enclosing barangay", async () => {
+  const raw = readFileSync(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/data/ph-psgc-index.json"),
+    "utf8"
+  );
+  setPsgcIndexForTesting(JSON.parse(raw));
+
+  const originalFetch = globalThis.fetch;
+  const mockBgyCollection = {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        properties: {
+          adm4_psgc: 1380301001,
+          adm4_en: "Bel-Air",
+          geo_level: "Bgy",
+        },
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [121.02, 14.55],
+              [121.04, 14.55],
+              [121.04, 14.57],
+              [121.02, 14.57],
+              [121.02, 14.55],
+            ],
+          ],
+        },
+      },
+    ],
+  };
+
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify(mockBgyCollection), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    })) as typeof fetch;
+
+  try {
+    // Clicking a place covered by Bel-Air (Salcedo Village) must NOT return Bel-Air
+    const nonBarangay = await resolvePsgcBoundary({
+      name: "Salcedo Village",
+      tier: "barangay",
+      osmClass: "neighbourhood",
+      lng: 121.026,
+      lat: 14.56,
+    });
+    assert.equal(nonBarangay, null);
+
+    // Clicking the actual barangay Bel-Air returns Bel-Air cleanly
+    const actualBarangay = await resolvePsgcBoundary({
+      name: "Bel-Air",
+      tier: "barangay",
+      osmClass: "suburb",
+      lng: 121.028,
+      lat: 14.563,
+    });
+    assert.ok(actualBarangay);
+    assert.equal(actualBarangay.name, "Bel-Air");
+    assert.equal(actualBarangay.tier, "barangay");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

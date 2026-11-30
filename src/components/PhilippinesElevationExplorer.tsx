@@ -381,13 +381,26 @@ export function PhilippinesElevationExplorer() {
         if (controller.signal.aborted) return;
 
         if (!resolved) {
+          // If the clicked place (e.g., a neighborhood or sitio covered by a barangay)
+          // has no official region boundary of its own, pin the spot without popping up
+          // an enclosing barangay or error card.
           clearSubdivisionPanel();
-          setSelectedPlace({
-            target,
-            status: "error",
-            boundary: null,
-            errorMessage: "No official boundary polygon available for this location.",
-          });
+          setSelectedPlace(null);
+          setMapBoundaryData(null);
+          const map = mapRef.current;
+          if (map) {
+            placePinMarker(map, target.lng, target.lat);
+            replaceUrlLocationState({
+              kind: "coordinate",
+              lat: target.lat,
+              lng: target.lng,
+              zoom: map.getZoom(),
+              pitch: map.getPitch(),
+              bearing: map.getBearing(),
+              label: target.name,
+            });
+          }
+          setActiveLabel(target.name);
           return;
         }
 
@@ -425,7 +438,13 @@ export function PhilippinesElevationExplorer() {
         });
       }
     },
-    [clearSubdivisionPanel, fitBoundaryOnMap, openSubdivisionsForBoundary, setMapBoundaryData]
+    [
+      clearSubdivisionPanel,
+      fitBoundaryOnMap,
+      openSubdivisionsForBoundary,
+      placePinMarker,
+      setMapBoundaryData,
+    ]
   );
 
   const selectPlaceTargetRef = useRef(selectPlaceTarget);
@@ -445,17 +464,50 @@ export function PhilippinesElevationExplorer() {
       const activeLayers = CLICKABLE_PLACE_LAYER_IDS.filter((id) => Boolean(map.getLayer(id)));
       if (activeLayers.length === 0) return null;
 
-      const features = map.queryRenderedFeatures(
-        [
-          [point.x - hitRadius, point.y - hitRadius],
-          [point.x + hitRadius, point.y + hitRadius],
-        ],
-        { layers: activeLayers }
-      );
+      // 1. Check the exact cursor pixel first so clicking a label or nearby map spot
+      //    never gets hijacked by an adjacent barangay label's padded hit box.
+      let features = map.queryRenderedFeatures([point.x, point.y], {
+        layers: activeLayers,
+      });
+
+      // 2. Only fall back to a tight buffer if the exact pixel didn't intersect any glyph box.
+      if (features.length === 0 && hitRadius > 0) {
+        features = map.queryRenderedFeatures(
+          [
+            [point.x - hitRadius, point.y - hitRadius],
+            [point.x + hitRadius, point.y + hitRadius],
+          ],
+          { layers: activeLayers }
+        );
+      }
+
       if (features.length === 0) return null;
 
-      // Prefer finest/most-specific administrative tier when labels overlap
+      // Rank matching labels by screen-space closeness to the pointer/tap,
+      // breaking near-ties by administrative specificity.
+      const distSqToPoint = (feat: (typeof features)[number]): number => {
+        if (feat.geometry.type !== "Point") return Infinity;
+        const coords = feat.geometry.coordinates;
+        if (
+          !Array.isArray(coords) ||
+          coords.length < 2 ||
+          !Number.isFinite(coords[0]) ||
+          !Number.isFinite(coords[1])
+        ) {
+          return Infinity;
+        }
+        const projected = map.project([coords[0], coords[1]]);
+        const dx = projected.x - point.x;
+        const dy = projected.y - point.y;
+        return dx * dx + dy * dy;
+      };
+
       const sorted = [...features].sort((a, b) => {
+        const da = distSqToPoint(a);
+        const db = distSqToPoint(b);
+        if (Math.abs(da - db) > 64) {
+          return da - db;
+        }
         const ai = CLICKABLE_PLACE_LAYER_IDS.indexOf(
           a.layer.id as (typeof CLICKABLE_PLACE_LAYER_IDS)[number]
         );
@@ -773,7 +825,7 @@ export function PhilippinesElevationExplorer() {
             mapRef.current,
             pendingMouseEvent.point,
             pendingMouseEvent.lngLat,
-            12
+            2
           );
           if (hit) {
             setMapCursor(mapRef.current, "pointer");
@@ -838,7 +890,7 @@ export function PhilippinesElevationExplorer() {
       }
 
       if (clickablePlacesRef.current) {
-        const hitRadius = window.matchMedia("(pointer: coarse)").matches ? 18 : 14;
+        const hitRadius = window.matchMedia("(pointer: coarse)").matches ? 7 : 3;
         const hit = extractPlaceAtPoint(map, e.point, e.lngLat, hitRadius);
         if (hit) {
           void selectPlaceTargetRef.current(hit);

@@ -628,10 +628,6 @@ export async function resolvePsgcBoundary(
     muni: PsgcMuniCityEntry;
     score: number;
   } | null = null;
-  let enclosingBarangay: {
-    feat: PsgcFeature;
-    muni: PsgcMuniCityEntry;
-  } | null = null;
 
   for (const { m } of candidateMunis) {
     let bgyFc: PsgcCollection;
@@ -652,29 +648,24 @@ export async function resolvePsgcBoundary(
       if (!rawName) continue;
 
       const geoLevel = String(feat.properties?.geo_level ?? "");
-      const containsPt = isPointInGeometry(target.lng, target.lat, feat.geometry);
       const strength = nameMatchStrength(rawName, target.name);
+      if (strength === 0) continue;
 
-      if (containsPt && geoLevel === "Bgy" && !enclosingBarangay) {
-        enclosingBarangay = { feat, muni: m };
-      }
+      const containsPt = isPointInGeometry(target.lng, target.lat, feat.geometry);
+      const bounds = computeBounds(feat.geometry, target.lng, target.lat);
+      const edgeKm = distancePointToBboxKm(target.lng, target.lat, [
+        bounds[0][1],
+        bounds[1][1],
+        bounds[0][0],
+        bounds[1][0],
+      ]);
+      if (edgeKm > 8) continue;
 
-      if (strength > 0) {
-        const bounds = computeBounds(feat.geometry, target.lng, target.lat);
-        const edgeKm = distancePointToBboxKm(target.lng, target.lat, [
-          bounds[0][1],
-          bounds[1][1],
-          bounds[0][0],
-          bounds[1][0],
-        ]);
-        if (edgeKm > 8) continue;
+      const levelBonus = geoLevel === "Bgy" ? 25 : geoLevel === "SubMun" ? 15 : 0;
+      const score = strength * 120 + (containsPt ? 100 : 0) + levelBonus - edgeKm * 12;
 
-        const levelBonus = geoLevel === "Bgy" ? 25 : geoLevel === "SubMun" ? 15 : 0;
-        const score = strength * 120 + (containsPt ? 100 : 0) + levelBonus - edgeKm * 12;
-
-        if (!bestNameMatch || score > bestNameMatch.score) {
-          bestNameMatch = { feat, muni: m, score };
-        }
+      if (!bestNameMatch || score > bestNameMatch.score) {
+        bestNameMatch = { feat, muni: m, score };
       }
     }
 
@@ -684,13 +675,11 @@ export async function resolvePsgcBoundary(
     }
   }
 
-  const winner = bestNameMatch
-    ? { feat: bestNameMatch.feat, muni: bestNameMatch.muni }
-    : enclosingBarangay;
+  // Never fall back to an enclosing barangay if the clicked place name
+  // does not match any official barangay (e.g., subdivisions, sitios, or districts).
+  if (!bestNameMatch) return null;
 
-  if (!winner) return null;
-
-  const { feat, muni } = winner;
+  const { feat, muni } = bestNameMatch;
   const rawBgyName = String(feat.properties?.adm4_en ?? target.name).trim();
   const prov = provByCode.get(muni.provCode);
   const reg = regionByCode.get(muni.regCode);
