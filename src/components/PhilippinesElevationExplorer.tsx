@@ -352,8 +352,19 @@ export function PhilippinesElevationExplorer() {
       .addTo(map);
   }, []);
 
+  const revealBoundaryWithoutZoom = useCallback((boundary: ResolvedPlaceBoundary) => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const currentBounds = map.getBounds();
+    if (!currentBounds.contains(boundary.center)) {
+      map.panTo(boundary.center, { duration: 480 });
+    }
+  }, []);
+
   const selectPlaceTarget = useCallback(
-    async (target: ClickedPlaceTarget) => {
+    async (target: ClickedPlaceTarget, options?: { autoFit?: boolean }) => {
+      const autoFit = options?.autoFit ?? true;
       boundaryAbortRef.current?.abort();
       const controller = new AbortController();
       boundaryAbortRef.current = controller;
@@ -416,7 +427,11 @@ export function PhilippinesElevationExplorer() {
           boundary: resolved,
         });
         setActiveLabel(`${resolved.name} • ${resolved.subtitle}`);
-        fitBoundaryOnMap(resolved);
+        if (autoFit) {
+          fitBoundaryOnMap(resolved);
+        } else {
+          revealBoundaryWithoutZoom(resolved);
+        }
         replaceUrlLocationState({
           kind: "place",
           name: resolved.name,
@@ -448,6 +463,7 @@ export function PhilippinesElevationExplorer() {
       fitBoundaryOnMap,
       openSubdivisionsForBoundary,
       placePinMarker,
+      revealBoundaryWithoutZoom,
       setMapBoundaryData,
     ]
   );
@@ -1321,7 +1337,7 @@ export function PhilippinesElevationExplorer() {
               : prev
           );
           setActiveLabel(`${bgyBoundary.name} • ${bgyBoundary.subtitle}`);
-          fitBoundaryOnMap(bgyBoundary);
+          revealBoundaryWithoutZoom(bgyBoundary);
           replaceUrlLocationState({
             kind: "place",
             name: bgyBoundary.name,
@@ -1333,16 +1349,19 @@ export function PhilippinesElevationExplorer() {
         }
       }
 
-      // Province / City / Municipality: highlight it on map & drill sidebar into its children
-      void selectPlaceTarget({
-        name: item.name,
-        tier: item.tier,
-        osmClass: item.tier,
-        lng: item.center[0],
-        lat: item.center[1],
-      });
+      // Province / City / Municipality: highlight it on map & drill sidebar without zooming in
+      void selectPlaceTarget(
+        {
+          name: item.name,
+          tier: item.tier,
+          osmClass: item.tier,
+          lng: item.center[0],
+          lat: item.center[1],
+        },
+        { autoFit: false }
+      );
     },
-    [clearSearchMarker, fitBoundaryOnMap, selectPlaceTarget, setMapBoundaryData]
+    [clearSearchMarker, revealBoundaryWithoutZoom, selectPlaceTarget, setMapBoundaryData]
   );
 
   const handleFocusSubdivisionParent = useCallback(
@@ -1587,9 +1606,11 @@ export function PhilippinesElevationExplorer() {
             <div className="flex min-h-0 flex-1 flex-col">
               <SubdivisionSidebar
                 panel={subdivisionPanel}
+                activeBoundary={selectedPlace?.boundary ?? null}
                 onSelectItem={handleSelectSubdivisionItem}
                 onSelectParent={handleSelectParentChip}
                 onFocusParent={handleFocusSubdivisionParent}
+                onFitBoundary={fitBoundaryOnMap}
                 onRetry={(boundary) => void openSubdivisionsForBoundary(boundary)}
                 onClose={() => {
                   clearSelectedPlace();

@@ -36,18 +36,22 @@ export interface SubdivisionPanelState {
 
 interface SubdivisionSidebarProps {
   panel: SubdivisionPanelState;
+  activeBoundary: ResolvedPlaceBoundary | null;
   onSelectItem: (item: SubdivisionItem, list: SubdivisionListResult) => void;
   onSelectParent: (chip: ParentRegionChip) => void;
   onFocusParent: (boundary: ResolvedPlaceBoundary) => void;
+  onFitBoundary: (boundary: ResolvedPlaceBoundary) => void;
   onRetry: (boundary: ResolvedPlaceBoundary) => void;
   onClose: () => void;
 }
 
 export function SubdivisionSidebar({
   panel,
+  activeBoundary,
   onSelectItem,
   onSelectParent,
   onFocusParent,
+  onFitBoundary,
   onRetry,
   onClose,
 }: SubdivisionSidebarProps) {
@@ -151,9 +155,9 @@ export function SubdivisionSidebar({
             <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
-                onClick={() => onFocusParent(parentBoundary)}
-                title={`Fit ${parentTitle}`}
-                aria-label={`Fit ${parentTitle}`}
+                onClick={() => onFitBoundary(activeBoundary ?? parentBoundary)}
+                title={`Zoom to ${activeChildName ?? parentTitle}`}
+                aria-label={`Zoom to ${activeChildName ?? parentTitle}`}
                 className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#9c968b] transition-colors hover:bg-[#ede7db]/10 hover:text-[#ede7db]"
               >
                 <Maximize2 className="h-3 w-3" />
@@ -223,13 +227,24 @@ export function SubdivisionSidebar({
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#f26b55]" />
                 <span className="truncate font-medium">{activeChildName}</span>
               </span>
-              <button
-                type="button"
-                onClick={() => onFocusParent(parentBoundary)}
-                className="shrink-0 font-mono text-[9.5px] text-[#d4955a] hover:underline"
-              >
-                Show all
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                {activeBoundary && (
+                  <button
+                    type="button"
+                    onClick={() => onFitBoundary(activeBoundary)}
+                    className="font-mono text-[9.5px] text-[#cfc8ba] hover:text-[#f3ede1] hover:underline"
+                  >
+                    Zoom
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onFocusParent(parentBoundary)}
+                  className="font-mono text-[9.5px] text-[#d4955a] hover:underline"
+                >
+                  Show all
+                </button>
+              </div>
             </div>
           )}
         </div>
