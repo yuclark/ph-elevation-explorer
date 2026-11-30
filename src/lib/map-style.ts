@@ -45,11 +45,19 @@ export const CLICKABLE_PLACE_LAYER_IDS = [
   LAYER_IDS.placeLabelsProvince,
 ] as const;
 
-export const PLACE_MODE_LAYER_IDS = [
-  LAYER_IDS.adminBoundariesSubtle,
+export const NON_BARANGAY_PLACE_LAYER_IDS = [
   LAYER_IDS.waterLabels,
   LAYER_IDS.roadLabels,
-  ...CLICKABLE_PLACE_LAYER_IDS,
+  LAYER_IDS.placeLabelsIsland,
+  LAYER_IDS.placeLabelsProvince,
+  LAYER_IDS.placeLabelsTown,
+  LAYER_IDS.placeLabelsCity,
+] as const;
+
+export const PLACE_MODE_LAYER_IDS = [
+  LAYER_IDS.adminBoundariesSubtle,
+  ...NON_BARANGAY_PLACE_LAYER_IDS,
+  LAYER_IDS.placeLabelsBarangay,
 ] as const;
 
 export const SOURCE_IDS = {
@@ -168,6 +176,7 @@ interface BuildStyleParams {
   showSpotBadges: boolean;
   showBuildings: boolean;
   clickablePlaces: boolean;
+  barangaysOnly?: boolean;
 }
 
 export function buildPhilippinesMapStyle({
@@ -180,12 +189,14 @@ export function buildPhilippinesMapStyle({
   showSpotBadges,
   showBuildings,
   clickablePlaces,
+  barangaysOnly = false,
 }: BuildStyleParams): StyleSpecification {
   const isSatellite = basemap === "satellite";
   const contourVisibility = showContours ? "visible" : "none";
   const spotVisibility = showSpotBadges ? "visible" : "none";
   const buildingsVisibility = showBuildings ? "visible" : "none";
   const placesVisibility = clickablePlaces ? "visible" : "none";
+  const nonBarangayVisibility = clickablePlaces && !barangaysOnly ? "visible" : "none";
   const referenceLabelsVisibility = clickablePlaces ? "none" : "visible";
 
   return {
@@ -508,7 +519,7 @@ export function buildPhilippinesMapStyle({
         "source-layer": "water_name",
         minzoom: 5.5,
         layout: {
-          visibility: placesVisibility,
+          visibility: nonBarangayVisibility,
           "text-field": ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name"]],
           "text-font": ["Noto Sans Regular"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 5.5, 10, 10, 11.5, 14, 12],
@@ -530,7 +541,7 @@ export function buildPhilippinesMapStyle({
         "source-layer": "transportation_name",
         minzoom: 13,
         layout: {
-          visibility: placesVisibility,
+          visibility: nonBarangayVisibility,
           "symbol-placement": "line",
           "symbol-spacing": 320,
           "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
@@ -556,7 +567,7 @@ export function buildPhilippinesMapStyle({
         maxzoom: 13.5,
         filter: ["==", ["get", "class"], "island"],
         layout: {
-          visibility: placesVisibility,
+          visibility: nonBarangayVisibility,
           "text-field": ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name"]],
           "text-font": ["Noto Sans Regular"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 6.2, 10, 10, 12, 13, 13],
@@ -579,7 +590,7 @@ export function buildPhilippinesMapStyle({
         minzoom: 5,
         maxzoom: 11.4,
         layout: {
-          visibility: placesVisibility,
+          visibility: nonBarangayVisibility,
           "symbol-sort-key": ["get", "rank"],
           "text-field": ["upcase", ["get", "name"]],
           "text-font": ["Noto Sans Bold"],
@@ -605,7 +616,7 @@ export function buildPhilippinesMapStyle({
         maxzoom: 16,
         filter: ["==", ["get", "class"], "town"],
         layout: {
-          visibility: placesVisibility,
+          visibility: nonBarangayVisibility,
           "symbol-sort-key": ["coalesce", ["get", "rank"], 10],
           "text-field": ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name"]],
           "text-font": ["Noto Sans Bold"],
@@ -630,7 +641,7 @@ export function buildPhilippinesMapStyle({
         maxzoom: 15.5,
         filter: ["==", ["get", "class"], "city"],
         layout: {
-          visibility: placesVisibility,
+          visibility: nonBarangayVisibility,
           "symbol-sort-key": ["coalesce", ["get", "rank"], 5],
           "text-field": ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name"]],
           "text-font": ["Noto Sans Bold"],
@@ -645,7 +656,7 @@ export function buildPhilippinesMapStyle({
           "text-halo-blur": 0.3,
         },
       },
-      // Clickable Barangays, Suburbs, Quarters, Villages & Neighbourhoods
+      // Clickable Barangays, Suburbs, Quarters & Villages
       {
         id: LAYER_IDS.placeLabelsBarangay,
         type: "symbol",
@@ -655,15 +666,7 @@ export function buildPhilippinesMapStyle({
         filter: [
           "match",
           ["get", "class"],
-          [
-            "suburb",
-            "quarter",
-            "neighbourhood",
-            "village",
-            "hamlet",
-            "isolated_dwelling",
-            "borough",
-          ],
+          ["suburb", "quarter", "neighbourhood", "village", "borough"],
           true,
           false,
         ],
@@ -674,7 +677,7 @@ export function buildPhilippinesMapStyle({
           "text-font": ["Noto Sans Bold"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 11.2, 10, 13.5, 11.5, 16, 13],
           "text-max-width": 8.5,
-          "text-padding": 5,
+          "text-padding": barangaysOnly ? 10 : 7,
         },
         paint: {
           "text-color": "#f3e5cf",

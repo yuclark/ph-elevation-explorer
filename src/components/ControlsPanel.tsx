@@ -25,6 +25,8 @@ interface ControlsPanelProps {
   onToggleBuildings: () => void;
   clickablePlaces: boolean;
   onToggleClickablePlaces: () => void;
+  barangaysOnly: boolean;
+  onToggleBarangaysOnly: () => void;
   showCoastDistance: boolean;
   coastIndexReady: boolean;
   onToggleCoastDistance: () => void;
@@ -51,6 +53,8 @@ export function ControlsPanel({
   onToggleBuildings,
   clickablePlaces,
   onToggleClickablePlaces,
+  barangaysOnly,
+  onToggleBarangaysOnly,
   showCoastDistance,
   coastIndexReady,
   onToggleCoastDistance,
@@ -243,14 +247,28 @@ export function ControlsPanel({
                 meta={
                   !clickablePlaces
                     ? "Off"
-                    : zoom >= 11.2
+                    : barangaysOnly
                     ? "Barangays"
+                    : zoom >= 11.2
+                    ? "All · Brgy"
                     : zoom >= 8.2
                     ? "Cities · Towns"
                     : "Provinces"
                 }
                 checked={clickablePlaces}
                 onToggle={onToggleClickablePlaces}
+              />
+              <LayerRow
+                label="Barangays Only"
+                meta={
+                  !clickablePlaces || !barangaysOnly
+                    ? "Off"
+                    : zoom >= 11.2
+                    ? "Only"
+                    : "Z11.2+"
+                }
+                checked={clickablePlaces && barangaysOnly}
+                onToggle={onToggleBarangaysOnly}
               />
               <LayerRow
                 label="Coast Distance"

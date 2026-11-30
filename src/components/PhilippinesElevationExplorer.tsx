@@ -33,7 +33,7 @@ import {
   getContourLabelExpression,
   getSpotLabelExpression,
   LAYER_IDS,
-  PLACE_MODE_LAYER_IDS,
+  NON_BARANGAY_PLACE_LAYER_IDS,
   SOURCE_IDS,
   SPOT_BADGE_IMAGE_ID,
 } from "@/lib/map-style";
@@ -114,6 +114,7 @@ export function PhilippinesElevationExplorer() {
   const [showTerrain, setShowTerrain] = useState<boolean>(true);
   const [showBuildings, setShowBuildings] = useState<boolean>(true);
   const [clickablePlaces, setClickablePlaces] = useState<boolean>(true);
+  const [barangaysOnly, setBarangaysOnly] = useState<boolean>(false);
   const [showCoastDistance, setShowCoastDistance] = useState<boolean>(true);
   const [coastIndexReady, setCoastIndexReady] = useState<boolean>(false);
   const [mobileControlsOpen, setMobileControlsOpen] = useState<boolean>(false);
@@ -141,6 +142,7 @@ export function PhilippinesElevationExplorer() {
   const showSpotBadgesRef = useRef(showSpotBadges);
   const streetViewModeRef = useRef(streetViewMode);
   const clickablePlacesRef = useRef(clickablePlaces);
+  const barangaysOnlyRef = useRef(barangaysOnly);
   const showCoastDistanceRef = useRef(showCoastDistance);
   useEffect(() => {
     showTerrainRef.current = showTerrain;
@@ -151,6 +153,9 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     clickablePlacesRef.current = clickablePlaces;
   }, [clickablePlaces]);
+  useEffect(() => {
+    barangaysOnlyRef.current = barangaysOnly;
+  }, [barangaysOnly]);
   useEffect(() => {
     showCoastDistanceRef.current = showCoastDistance;
     if (!showCoastDistance) return;
@@ -461,7 +466,11 @@ export function PhilippinesElevationExplorer() {
     ): ClickedPlaceTarget | null => {
       if (!isLoadedRef.current || !clickablePlacesRef.current) return null;
 
-      const activeLayers = CLICKABLE_PLACE_LAYER_IDS.filter((id) => Boolean(map.getLayer(id)));
+      const activeLayers = (
+        barangaysOnlyRef.current
+          ? [LAYER_IDS.placeLabelsBarangay]
+          : [...CLICKABLE_PLACE_LAYER_IDS]
+      ).filter((id) => Boolean(map.getLayer(id)));
       if (activeLayers.length === 0) return null;
 
       // 1. Check the exact cursor pixel first so clicking a label or nearby map spot
@@ -643,6 +652,7 @@ export function PhilippinesElevationExplorer() {
       showSpotBadges: true,
       showBuildings: true,
       clickablePlaces: true,
+      barangaysOnly: false,
     });
 
     const isNarrowMobile = window.innerWidth < 640;
@@ -1125,20 +1135,34 @@ export function PhilippinesElevationExplorer() {
     );
   }, [showBuildings, mapReady]);
 
-  // Sync Clickable Places mode (swaps Esri raster labels for interactive vector labels)
+  // Sync Clickable Places & Barangays Only modes
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
     const placeVisibility = clickablePlaces ? "visible" : "none";
+    const nonBarangayVisibility = clickablePlaces && !barangaysOnly ? "visible" : "none";
+
     map.setLayoutProperty(
       LAYER_IDS.referenceLabels,
       "visibility",
       clickablePlaces ? "none" : "visible"
     );
-    for (const layerId of PLACE_MODE_LAYER_IDS) {
+
+    if (map.getLayer(LAYER_IDS.adminBoundariesSubtle)) {
+      map.setLayoutProperty(LAYER_IDS.adminBoundariesSubtle, "visibility", placeVisibility);
+    }
+    if (map.getLayer(LAYER_IDS.placeLabelsBarangay)) {
+      map.setLayoutProperty(LAYER_IDS.placeLabelsBarangay, "visibility", placeVisibility);
+      map.setLayoutProperty(
+        LAYER_IDS.placeLabelsBarangay,
+        "text-padding",
+        barangaysOnly ? 10 : 7
+      );
+    }
+    for (const layerId of NON_BARANGAY_PLACE_LAYER_IDS) {
       if (map.getLayer(layerId)) {
-        map.setLayoutProperty(layerId, "visibility", placeVisibility);
+        map.setLayoutProperty(layerId, "visibility", nonBarangayVisibility);
       }
     }
 
@@ -1150,8 +1174,10 @@ export function PhilippinesElevationExplorer() {
       clearSelectedPlace();
       setActiveLabel(null);
       replaceUrlLocationState(null);
+    } else if (barangaysOnly) {
+      setHoveredPlace((prev) => (prev && prev.tier !== "barangay" ? null : prev));
     }
-  }, [clickablePlaces, mapReady, clearSelectedPlace, setMapCursor]);
+  }, [clickablePlaces, barangaysOnly, mapReady, clearSelectedPlace, setMapCursor]);
 
   // Escape key cancels active Street View mode, mobile drawer, or highlighted selection
   useEffect(() => {
@@ -1636,6 +1662,15 @@ export function PhilippinesElevationExplorer() {
             onToggleBuildings={() => setShowBuildings((prev) => !prev)}
             clickablePlaces={clickablePlaces}
             onToggleClickablePlaces={() => setClickablePlaces((prev) => !prev)}
+            barangaysOnly={barangaysOnly}
+            onToggleBarangaysOnly={() => {
+              if (!clickablePlaces) {
+                setClickablePlaces(true);
+                setBarangaysOnly(true);
+              } else {
+                setBarangaysOnly((prev) => !prev);
+              }
+            }}
             showCoastDistance={showCoastDistance}
             coastIndexReady={coastIndexReady}
             onToggleCoastDistance={() => setShowCoastDistance((prev) => !prev)}
