@@ -1,4 +1,4 @@
-import type { Feature, FeatureCollection, MultiPolygon, Polygon, Position } from "geojson";
+import type { Feature, FeatureCollection, MultiPolygon, Point, Polygon, Position } from "geojson";
 import type {
   ClickedPlaceTarget,
   ParentRegionChip,
@@ -400,6 +400,11 @@ export async function resolvePsgcBoundary(
   signal?: AbortSignal
 ): Promise<ResolvedPlaceBoundary | null> {
   if (target.tier === "island") return null;
+
+  if (target.psgcCode && target.tier === "barangay") {
+    const cachedBgy = getOfficialBarangayBoundaryByCode(target.psgcCode);
+    if (cachedBgy) return cachedBgy;
+  }
 
   const index = await loadPsgcIndex(signal);
   const regionByCode = new Map(index.regions.map((r) => [r.code, r]));
@@ -1030,4 +1035,434 @@ export function buildBoundaryFromSubdivisionItem(
     fallbackLng: item.center[0],
     fallbackLat: item.center[1],
   });
+}
+
+export interface OfficialBarangayLabelProperties {
+  code: string;
+  name: string;
+  muniCode: string;
+  muniName: string;
+  provName?: string;
+  regName?: string;
+}
+
+export type OfficialBarangayLabelCollection = FeatureCollection<
+  Point,
+  OfficialBarangayLabelProperties
+>;
+
+export type OfficialBarangayBorderCollection = FeatureCollection<
+  Polygon | MultiPolygon,
+  { code: string; name: string }
+>;
+
+export const EMPTY_OFFICIAL_BARANGAY_LABELS: OfficialBarangayLabelCollection = {
+  type: "FeatureCollection",
+  features: [],
+};
+
+export const EMPTY_OFFICIAL_BARANGAY_BORDERS: OfficialBarangayBorderCollection = {
+  type: "FeatureCollection",
+  features: [],
+};
+
+export interface ViewportBoundsBox {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+}
+
+const MAX_BARANGAY_BOUNDARY_CACHE = 400;
+const officialBarangayBoundaryCache = new Map<string, ResolvedPlaceBoundary>();
+
+function cacheOfficialBarangayBoundary(code: string, boundary: ResolvedPlaceBoundary): void {
+  if (officialBarangayBoundaryCache.has(code)) {
+    officialBarangayBoundaryCache.delete(code);
+  } else if (officialBarangayBoundaryCache.size >= MAX_BARANGAY_BOUNDARY_CACHE) {
+    const oldest = officialBarangayBoundaryCache.keys().next().value;
+    if (oldest !== undefined) officialBarangayBoundaryCache.delete(oldest);
+  }
+  officialBarangayBoundaryCache.set(code, boundary);
+}
+
+export function getOfficialBarangayBoundaryByCode(
+  code: string
+): ResolvedPlaceBoundary | null {
+  return officialBarangayBoundaryCache.get(code) ?? null;
+}
+
+function ringSignedArea(ring: Position[]): number {
+  let area = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    area += (ring[j][0] + ring[i][0]) * (ring[j][1] - ring[i][1]);
+  }
+  return Math.abs(area) * 0.5;
+}
+
+/**
+ * Compute an interior visual label anchor for a barangay polygon.
+ * Uses the largest outer ring's bbox center if inside, otherwise searches
+ * a lightweight 5x5 interior grid so concave barangays still get an interior label.
+ */
+export function computePolygonLabelPoint(
+  geometry: Polygon | MultiPolygon
+): [number, number] {
+  const outerRings: Position[][] =
+    geometry.type === "Polygon"
+      ? [geometry.coordinates[0]]
+      : geometry.coordinates.map((poly) => poly[0]);
+
+  let largestRing = outerRings[0] ?? [];
+  let largestArea = -1;
+  for (const ring of outerRings) {
+    if (!ring || ring.length < 3) continue;
+    const area = ringSignedArea(ring);
+    if (area > largestArea) {
+      largestArea = area;
+      largestRing = ring;
+    }
+  }
+
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let sumLng = 0;
+  let sumLat = 0;
+  let count = 0;
+
+  for (const pt of largestRing) {
+    const lng = pt[0];
+    const lat = pt[1];
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+    if (lng < minLng) minLng = lng;
+    if (lng > maxLng) maxLng = lng;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+    sumLng += lng;
+    sumLat += lat;
+    count++;
+  }
+
+  if (!Number.isFinite(minLng) || count === 0) {
+    return [122.5, 12.8];
+  }
+
+  const cx = (minLng + maxLng) / 2;
+  const cy = (minLat + maxLat) / 2;
+  if (isPointInGeometry(cx, cy, geometry)) {
+    return [cx, cy];
+  }
+
+  // Concave polygon: sample a 5x5 grid inside the largest ring's bbox and pick the interior
+  // point closest to the bbox center.
+  let bestPt: [number, number] | null = null;
+  let bestDistSq = Infinity;
+  for (let row = 1; row <= 5; row++) {
+    const lat = minLat + ((maxLat - minLat) * row) / 6;
+    for (let col = 1; col <= 5; col++) {
+      const lng = minLng + ((maxLng - minLng) * col) / 6;
+      if (!isPointInGeometry(lng, lat, geometry)) continue;
+      const dx = lng - cx;
+      const dy = lat - cy;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq;
+        bestPt = [lng, lat];
+      }
+    }
+  }
+
+  if (bestPt) return bestPt;
+  return [sumLng / count, sumLat / count];
+}
+
+function boxesIntersect(
+  a: [number, number, number, number], // [west, south, east, north]
+  b: ViewportBoundsBox
+): boolean {
+  return a[0] <= b.east && a[2] >= b.west && a[1] <= b.north && a[3] >= b.south;
+}
+
+export function findMunisIntersectingBounds(
+  index: PsgcIndex,
+  bounds: ViewportBoundsBox,
+  maxCount = 6
+): PsgcMuniCityEntry[] {
+  const centerLng = (bounds.west + bounds.east) / 2;
+  const centerLat = (bounds.south + bounds.north) / 2;
+
+  return index.municities
+    .filter((m) => boxesIntersect(m.bbox, bounds))
+    .map((m) => {
+      const mx = (m.bbox[0] + m.bbox[2]) / 2;
+      const my = (m.bbox[1] + m.bbox[3]) / 2;
+      return {
+        m,
+        dist: haversineDistanceKm(centerLng, centerLat, mx, my),
+      };
+    })
+    .sort((a, b) => a.dist - b.dist)
+    .slice(0, maxCount)
+    .map((x) => x.m);
+}
+
+/**
+ * Load ONLY official 2026 PSA PSGC barangays (`geo_level === "Bgy"`) intersecting
+ * the current map viewport. Used when "Barangays Only" mode is enabled so residential
+ * subdivisions, puroks, and sitios from OSM never pollute the map.
+ */
+export async function loadOfficialBarangaysInBounds(
+  bounds: ViewportBoundsBox,
+  signal?: AbortSignal
+): Promise<{
+  labels: OfficialBarangayLabelCollection;
+  borders: OfficialBarangayBorderCollection;
+}> {
+  const index = await loadPsgcIndex(signal);
+  const munis = findMunisIntersectingBounds(index, bounds, 6);
+  if (munis.length === 0) {
+    return {
+      labels: EMPTY_OFFICIAL_BARANGAY_LABELS,
+      borders: EMPTY_OFFICIAL_BARANGAY_BORDERS,
+    };
+  }
+
+  const regionByCode = new Map(index.regions.map((r) => [r.code, r]));
+  const provByCode = new Map(index.provdists.map((p) => [p.code, p]));
+
+  // Slight padding around viewport so labels don't pop awkwardly right at screen edge
+  const lngPad = Math.max(0.008, (bounds.east - bounds.west) * 0.15);
+  const latPad = Math.max(0.008, (bounds.north - bounds.south) * 0.15);
+  const paddedBounds: ViewportBoundsBox = {
+    west: bounds.west - lngPad,
+    south: bounds.south - latPad,
+    east: bounds.east + lngPad,
+    north: bounds.north + latPad,
+  };
+
+  const fetched = await Promise.all(
+    munis.map(async (muni) => {
+      try {
+        const fc = await fetchPsgcGeojson(
+          `municities/medres/bgysubmuns-municity-${muni.code}.0.01.json`,
+          `municities/lowres/bgysubmuns-municity-${muni.code}.0.001.json`,
+          signal
+        );
+        return { muni, fc };
+      } catch (err) {
+        if ((err as Error).name === "AbortError") throw err;
+        return null;
+      }
+    })
+  );
+
+  const labelFeatures: Feature<Point, OfficialBarangayLabelProperties>[] = [];
+  const borderFeatures: Feature<Polygon | MultiPolygon, { code: string; name: string }>[] =
+    [];
+  const seenCodes = new Set<string>();
+
+  for (const item of fetched) {
+    if (!item) continue;
+    const { muni, fc } = item;
+    const prov = provByCode.get(muni.provCode);
+    const reg = regionByCode.get(muni.regCode);
+    const cleanMuniName = formatCleanMuniName(muni.name);
+    const muniTier: PlaceTier =
+      muni.level === "City" || /\bcity\b/i.test(muni.name) ? "city" : "municipality";
+    const provName = prov && !isNcrDistrict(prov) ? prov.name : undefined;
+    const regName = reg ? formatCleanRegionName(reg.name) : undefined;
+
+    const parents: ParentRegionChip[] = [
+      {
+        name: cleanMuniName,
+        tier: muniTier,
+        lng: (muni.bbox[0] + muni.bbox[2]) / 2,
+        lat: (muni.bbox[1] + muni.bbox[3]) / 2,
+      },
+    ];
+    if (prov && provName) {
+      parents.push({
+        name: provName,
+        tier: "province",
+        lng: (prov.bbox[0] + prov.bbox[2]) / 2,
+        lat: (prov.bbox[1] + prov.bbox[3]) / 2,
+      });
+    }
+    if (reg && regName) {
+      parents.push({
+        name: regName,
+        tier: "region",
+        lng: (reg.bbox[0] + reg.bbox[2]) / 2,
+        lat: (reg.bbox[1] + reg.bbox[3]) / 2,
+      });
+    }
+
+    for (const feat of fc.features) {
+      if (!isPolygonal(feat.geometry)) continue;
+      // Strictly include ONLY official PSA barangays — never SubMun districts or non-Bgy entries
+      if (String(feat.properties?.geo_level ?? "") !== "Bgy") continue;
+
+      const rawName = String(feat.properties?.adm4_en ?? "").trim();
+      if (!rawName) continue;
+
+      const code = String(feat.properties?.adm4_psgc ?? `${muni.code}-${rawName}`);
+      if (seenCodes.has(code)) continue;
+
+      const b = computeBounds(
+        feat.geometry,
+        (muni.bbox[0] + muni.bbox[2]) / 2,
+        (muni.bbox[1] + muni.bbox[3]) / 2
+      );
+      if (!boxesIntersect([b[0][0], b[0][1], b[1][0], b[1][1]], paddedBounds)) {
+        continue;
+      }
+
+      seenCodes.add(code);
+      const labelPt = computePolygonLabelPoint(feat.geometry);
+
+      const resolved = buildResolved({
+        id: `psgc-bgy-${code}`,
+        psgcCode: code,
+        name: rawName,
+        tier: "barangay",
+        geometry: feat.geometry,
+        parents: parents.slice(0, 3),
+        fallbackLng: labelPt[0],
+        fallbackLat: labelPt[1],
+      });
+      cacheOfficialBarangayBoundary(code, resolved);
+
+      labelFeatures.push({
+        type: "Feature",
+        geometry: {
+          type: "Point",
+          coordinates: labelPt,
+        },
+        properties: {
+          code,
+          name: rawName,
+          muniCode: muni.code,
+          muniName: cleanMuniName,
+          provName,
+          regName,
+        },
+      });
+
+      borderFeatures.push({
+        type: "Feature",
+        geometry: feat.geometry,
+        properties: {
+          code,
+          name: rawName,
+        },
+      });
+    }
+  }
+
+  return {
+    labels: {
+      type: "FeatureCollection",
+      features: labelFeatures,
+    },
+    borders: {
+      type: "FeatureCollection",
+      features: borderFeatures,
+    },
+  };
+}
+
+/**
+ * Find the official 2026 PSA PSGC barangay containing an exact [lng, lat] point
+ * (used for live GPS "Where am I?" barangay identification).
+ */
+export async function findOfficialBarangayAtPoint(
+  lng: number,
+  lat: number,
+  signal?: AbortSignal
+): Promise<ResolvedPlaceBoundary | null> {
+  const index = await loadPsgcIndex(signal);
+  const candidates = index.municities
+    .map((m) => ({
+      m,
+      edgeKm: distancePointToBboxKm(lng, lat, toSouthNorthWestEast(m.bbox)),
+    }))
+    .filter((x) => x.edgeKm <= 2)
+    .sort((a, b) => a.edgeKm - b.edgeKm)
+    .slice(0, 4);
+
+  if (candidates.length === 0) return null;
+
+  const regionByCode = new Map(index.regions.map((r) => [r.code, r]));
+  const provByCode = new Map(index.provdists.map((p) => [p.code, p]));
+
+  for (const { m } of candidates) {
+    let bgyFc: PsgcCollection;
+    try {
+      bgyFc = await fetchPsgcGeojson(
+        `municities/medres/bgysubmuns-municity-${m.code}.0.01.json`,
+        `municities/lowres/bgysubmuns-municity-${m.code}.0.001.json`,
+        signal
+      );
+    } catch (err) {
+      if ((err as Error).name === "AbortError") throw err;
+      continue;
+    }
+
+    for (const feat of bgyFc.features) {
+      if (!isPolygonal(feat.geometry)) continue;
+      if (String(feat.properties?.geo_level ?? "") !== "Bgy") continue;
+      if (!isPointInGeometry(lng, lat, feat.geometry)) continue;
+
+      const rawName = String(feat.properties?.adm4_en ?? "").trim();
+      if (!rawName) continue;
+      const code = String(feat.properties?.adm4_psgc ?? rawName);
+      const prov = provByCode.get(m.provCode);
+      const reg = regionByCode.get(m.regCode);
+      const cleanMuniName = formatCleanMuniName(m.name);
+      const muniTier: PlaceTier =
+        m.level === "City" || /\bcity\b/i.test(m.name) ? "city" : "municipality";
+
+      const parents: ParentRegionChip[] = [
+        {
+          name: cleanMuniName,
+          tier: muniTier,
+          lng: (m.bbox[0] + m.bbox[2]) / 2,
+          lat: (m.bbox[1] + m.bbox[3]) / 2,
+        },
+      ];
+      if (prov && !isNcrDistrict(prov)) {
+        parents.push({
+          name: prov.name,
+          tier: "province",
+          lng: (prov.bbox[0] + prov.bbox[2]) / 2,
+          lat: (prov.bbox[1] + prov.bbox[3]) / 2,
+        });
+      }
+      if (reg) {
+        parents.push({
+          name: formatCleanRegionName(reg.name),
+          tier: "region",
+          lng: (reg.bbox[0] + reg.bbox[2]) / 2,
+          lat: (reg.bbox[1] + reg.bbox[3]) / 2,
+        });
+      }
+
+      const resolved = buildResolved({
+        id: `psgc-bgy-${code}`,
+        psgcCode: code,
+        name: rawName,
+        tier: "barangay",
+        geometry: feat.geometry,
+        parents: parents.slice(0, 3),
+        fallbackLng: lng,
+        fallbackLat: lat,
+      });
+      cacheOfficialBarangayBoundary(code, resolved);
+      return resolved;
+    }
+  }
+
+  return null;
 }

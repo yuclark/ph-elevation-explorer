@@ -19,6 +19,7 @@ export interface ClickedPlaceTarget {
   osmClass: string;
   lng: number;
   lat: number;
+  psgcCode?: string;
   parentHint?: string;
   searchQuery?: string;
   osmType?: "node" | "way" | "relation";

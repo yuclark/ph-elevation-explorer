@@ -37,12 +37,16 @@ const {
 } = await import("../src/lib/coast-distance.ts");
 const {
   compareSubdivisionNames,
+  computePolygonLabelPoint,
+  findMunisIntersectingBounds,
   isPointInGeometry,
+  loadOfficialBarangaysInBounds,
   loadSubdivisionsForBoundary,
   normalizePsgcName,
   resolvePsgcBoundary,
   setPsgcIndexForTesting,
 } = await import("../src/lib/psgc-boundaries.ts");
+const { buildPhilippinesMapStyle, LAYER_IDS } = await import("../src/lib/map-style.ts");
 const {
   distancePointToBboxKm,
   haversineDistanceKm,
@@ -459,6 +463,119 @@ test("non-barangay place inside a barangay does not hijack to the enclosing bara
     assert.ok(actualBarangay);
     assert.equal(actualBarangay.name, "Bel-Air");
     assert.equal(actualBarangay.tier, "barangay");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Barangays Only hides OSM neighbourhood/subdivision layer and loads only official PSGC Bgy entries", async () => {
+  // 1. Style verification: OSM placeLabelsBarangay (which includes subdivisions/puroks/sitios)
+  //    MUST be hidden when barangaysOnly is enabled, while official PSGC layers are visible.
+  const style = buildPhilippinesMapStyle({
+    contourTileUrl: "test-contour://{z}/{x}/{y}",
+    basemap: "dark-topo",
+    unit: "m",
+    exaggeration: 1.5,
+    showTerrain: true,
+    showContours: true,
+    showSpotBadges: true,
+    showBuildings: true,
+    clickablePlaces: true,
+    barangaysOnly: true,
+  });
+
+  const layerById = new Map(style.layers.map((l) => [l.id, l]));
+  assert.equal(layerById.get(LAYER_IDS.placeLabelsBarangay)?.layout?.visibility, "none");
+  assert.equal(layerById.get(LAYER_IDS.roadLabels)?.layout?.visibility, "none");
+  assert.equal(layerById.get(LAYER_IDS.placeLabelsCity)?.layout?.visibility, "none");
+  assert.equal(layerById.get(LAYER_IDS.officialBarangayLabels)?.layout?.visibility, "visible");
+  assert.equal(layerById.get(LAYER_IDS.officialBarangayBorders)?.layout?.visibility, "visible");
+
+  // 2. Concave C-shaped polygon label point must fall inside the polygon
+  const cShape = {
+    type: "Polygon" as const,
+    coordinates: [
+      [
+        [125.67, 7.3],
+        [125.7, 7.3],
+        [125.7, 7.31],
+        [125.68, 7.31],
+        [125.68, 7.32],
+        [125.7, 7.32],
+        [125.7, 7.33],
+        [125.67, 7.33],
+        [125.67, 7.3],
+      ],
+    ],
+  };
+  const anchor = computePolygonLabelPoint(cShape);
+  assert.equal(isPointInGeometry(anchor[0], anchor[1], cShape), true);
+
+  // 3. Official PSGC viewport loader keeps ONLY geo_level === "Bgy" (e.g., Gredu, Santo Niño, New Pandan)
+  const raw = readFileSync(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/data/ph-psgc-index.json"),
+    "utf8"
+  );
+  const index = JSON.parse(raw);
+  setPsgcIndexForTesting(index);
+
+  const panaboBounds = { west: 125.66, south: 7.29, east: 125.71, north: 7.33 };
+  const intersecting = findMunisIntersectingBounds(index, panaboBounds, 4);
+  assert.ok(
+    intersecting.some((m) => /panabo/i.test(m.name)),
+    "expected Panabo City in intersecting municipalities"
+  );
+
+  const originalFetch = globalThis.fetch;
+  const mockPanaboFc = {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        properties: { adm4_psgc: 1102315010, adm4_en: "Gredu (Pob.)", geo_level: "Bgy" },
+        geometry: {
+          type: "Polygon",
+          coordinates: [[[125.675, 7.302], [125.685, 7.302], [125.685, 7.312], [125.675, 7.312], [125.675, 7.302]]],
+        },
+      },
+      {
+        type: "Feature",
+        properties: { adm4_psgc: 1102315022, adm4_en: "New Pandan (Pob.)", geo_level: "Bgy" },
+        geometry: {
+          type: "Polygon",
+          coordinates: [[[125.686, 7.305], [125.696, 7.305], [125.696, 7.315], [125.686, 7.315], [125.686, 7.305]]],
+        },
+      },
+      {
+        type: "Feature",
+        properties: { adm4_psgc: 1102315035, adm4_en: "Santo Niño", geo_level: "Bgy" },
+        geometry: {
+          type: "Polygon",
+          coordinates: [[[125.67, 7.314], [125.68, 7.314], [125.68, 7.324], [125.67, 7.324], [125.67, 7.314]]],
+        },
+      },
+      {
+        type: "Feature",
+        properties: { adm4_psgc: 1102315999, adm4_en: "JC Homes", geo_level: "SubMun" },
+        geometry: {
+          type: "Polygon",
+          coordinates: [[[125.672, 7.308], [125.676, 7.308], [125.676, 7.311], [125.672, 7.311], [125.672, 7.308]]],
+        },
+      },
+    ],
+  };
+
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify(mockPanaboFc), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    })) as typeof fetch;
+
+  try {
+    const result = await loadOfficialBarangaysInBounds(panaboBounds);
+    const names = result.labels.features.map((f) => f.properties.name);
+    assert.deepEqual(names.sort(), ["Gredu (Pob.)", "New Pandan (Pob.)", "Santo Niño"]);
+    assert.equal(names.includes("JC Homes"), false);
   } finally {
     globalThis.fetch = originalFetch;
   }

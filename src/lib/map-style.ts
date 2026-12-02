@@ -13,6 +13,10 @@ import { SMOOTH_TERRARIUM_URL } from "./smooth-terrarium";
 import { EMPTY_SPOT_COLLECTION } from "./spot-elevation";
 import { PH_PROVINCE_LABELS_GEOJSON } from "./ph-provinces";
 import { EMPTY_BOUNDARY_COLLECTION } from "./place-boundaries";
+import {
+  EMPTY_OFFICIAL_BARANGAY_BORDERS,
+  EMPTY_OFFICIAL_BARANGAY_LABELS,
+} from "./psgc-boundaries";
 
 export const LAYER_IDS = {
   darkTopo: "basemap-dark-topo",
@@ -20,6 +24,7 @@ export const LAYER_IDS = {
   referenceLabels: "basemap-reference-labels",
   hillshade: "terrain-hillshade",
   adminBoundariesSubtle: "admin-boundaries-subtle",
+  officialBarangayBorders: "official-barangay-borders",
   contoursMinor: "contours-minor",
   contoursMajor: "contours-major",
   selectedPlaceFill: "selected-place-fill",
@@ -34,10 +39,12 @@ export const LAYER_IDS = {
   placeLabelsTown: "place-labels-town",
   placeLabelsCity: "place-labels-city",
   placeLabelsBarangay: "place-labels-barangay",
+  officialBarangayLabels: "official-barangay-labels",
   spotElevationBadges: "spot-elevation-badges",
 } as const;
 
 export const CLICKABLE_PLACE_LAYER_IDS = [
+  LAYER_IDS.officialBarangayLabels,
   LAYER_IDS.placeLabelsBarangay,
   LAYER_IDS.placeLabelsTown,
   LAYER_IDS.placeLabelsCity,
@@ -52,12 +59,18 @@ export const NON_BARANGAY_PLACE_LAYER_IDS = [
   LAYER_IDS.placeLabelsProvince,
   LAYER_IDS.placeLabelsTown,
   LAYER_IDS.placeLabelsCity,
+  LAYER_IDS.placeLabelsBarangay,
+] as const;
+
+export const OFFICIAL_BARANGAY_ONLY_LAYER_IDS = [
+  LAYER_IDS.officialBarangayBorders,
+  LAYER_IDS.officialBarangayLabels,
 ] as const;
 
 export const PLACE_MODE_LAYER_IDS = [
   LAYER_IDS.adminBoundariesSubtle,
   ...NON_BARANGAY_PLACE_LAYER_IDS,
-  LAYER_IDS.placeLabelsBarangay,
+  ...OFFICIAL_BARANGAY_ONLY_LAYER_IDS,
 ] as const;
 
 export const SOURCE_IDS = {
@@ -69,6 +82,8 @@ export const SOURCE_IDS = {
   contours: "contours",
   buildings: "openfreemap-buildings",
   phProvinces: "ph-provinces",
+  officialBarangayBorders: "official-barangay-borders",
+  officialBarangayLabels: "official-barangay-labels",
   selectedPlaceBoundary: "selected-place-boundary",
   spotElevations: "spot-elevations",
 } as const;
@@ -197,6 +212,7 @@ export function buildPhilippinesMapStyle({
   const buildingsVisibility = showBuildings ? "visible" : "none";
   const placesVisibility = clickablePlaces ? "visible" : "none";
   const nonBarangayVisibility = clickablePlaces && !barangaysOnly ? "visible" : "none";
+  const officialBarangayVisibility = clickablePlaces && barangaysOnly ? "visible" : "none";
   const referenceLabelsVisibility = clickablePlaces ? "none" : "visible";
 
   return {
@@ -265,6 +281,14 @@ export function buildPhilippinesMapStyle({
       [SOURCE_IDS.phProvinces]: {
         type: "geojson",
         data: PH_PROVINCE_LABELS_GEOJSON,
+      },
+      [SOURCE_IDS.officialBarangayBorders]: {
+        type: "geojson",
+        data: EMPTY_OFFICIAL_BARANGAY_BORDERS,
+      },
+      [SOURCE_IDS.officialBarangayLabels]: {
+        type: "geojson",
+        data: EMPTY_OFFICIAL_BARANGAY_LABELS,
       },
       [SOURCE_IDS.selectedPlaceBoundary]: {
         type: "geojson",
@@ -370,6 +394,25 @@ export function buildPhilippinesMapStyle({
             1.15,
           ],
           "line-dasharray": [3, 2.5],
+        },
+      },
+      // Official PSA PSGC barangay borders when Barangays Only mode is enabled
+      {
+        id: LAYER_IDS.officialBarangayBorders,
+        type: "line",
+        source: SOURCE_IDS.officialBarangayBorders,
+        minzoom: 10.5,
+        layout: {
+          visibility: officialBarangayVisibility,
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": isSatellite
+            ? "rgba(243, 229, 207, 0.42)"
+            : "rgba(216, 154, 94, 0.34)",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 10.5, 0.85, 14, 1.35],
+          "line-dasharray": [3, 2],
         },
       },
       // Minor contour lines (engraved topo parchment tone)
@@ -656,7 +699,7 @@ export function buildPhilippinesMapStyle({
           "text-halo-blur": 0.3,
         },
       },
-      // Clickable Barangays, Suburbs, Quarters & Villages
+      // Clickable Barangays, Suburbs, Quarters & Villages (OSM — hidden when Barangays Only is active)
       {
         id: LAYER_IDS.placeLabelsBarangay,
         type: "symbol",
@@ -671,18 +714,39 @@ export function buildPhilippinesMapStyle({
           false,
         ],
         layout: {
-          visibility: placesVisibility,
+          visibility: nonBarangayVisibility,
           "symbol-sort-key": ["coalesce", ["get", "rank"], 12],
           "text-field": ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name"]],
           "text-font": ["Noto Sans Bold"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 11.2, 10, 13.5, 11.5, 16, 13],
           "text-max-width": 8.5,
-          "text-padding": barangaysOnly ? 10 : 7,
+          "text-padding": 7,
         },
         paint: {
           "text-color": "#f3e5cf",
           "text-halo-color": "rgba(13, 13, 11, 0.94)",
           "text-halo-width": 1.7,
+          "text-halo-blur": 0.25,
+        },
+      },
+      // Official 2026 PSA PSGC Barangays Only (excludes OSM subdivisions, puroks, and sitios)
+      {
+        id: LAYER_IDS.officialBarangayLabels,
+        type: "symbol",
+        source: SOURCE_IDS.officialBarangayLabels,
+        minzoom: 10.5,
+        layout: {
+          visibility: officialBarangayVisibility,
+          "text-field": ["get", "name"],
+          "text-font": ["Noto Sans Bold"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 10.5, 10, 13, 12, 16, 13.5],
+          "text-max-width": 9,
+          "text-padding": 8,
+        },
+        paint: {
+          "text-color": "#f7ebd5",
+          "text-halo-color": "rgba(13, 13, 11, 0.96)",
+          "text-halo-width": 1.85,
           "text-halo-blur": 0.25,
         },
       },

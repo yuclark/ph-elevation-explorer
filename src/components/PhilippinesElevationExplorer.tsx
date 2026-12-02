@@ -34,6 +34,7 @@ import {
   getSpotLabelExpression,
   LAYER_IDS,
   NON_BARANGAY_PLACE_LAYER_IDS,
+  OFFICIAL_BARANGAY_ONLY_LAYER_IDS,
   SOURCE_IDS,
   SPOT_BADGE_IMAGE_ID,
 } from "@/lib/map-style";
@@ -52,6 +53,9 @@ import {
 } from "@/lib/place-boundaries";
 import {
   buildBoundaryFromSubdivisionItem,
+  EMPTY_OFFICIAL_BARANGAY_BORDERS,
+  EMPTY_OFFICIAL_BARANGAY_LABELS,
+  loadOfficialBarangaysInBounds,
   loadSubdivisionsForBoundary,
   type SubdivisionItem,
   type SubdivisionListResult,
@@ -101,6 +105,8 @@ export function PhilippinesElevationExplorer() {
   const searchMarkerRef = useRef<maplibregl.Marker | null>(null);
   const streetViewMarkerRef = useRef<maplibregl.Marker | null>(null);
   const spotTimerRef = useRef<number | null>(null);
+  const officialBarangayTimerRef = useRef<number | null>(null);
+  const officialBarangayAbortRef = useRef<AbortController | null>(null);
   const mouseRafRef = useRef<number | null>(null);
   const lastSpotCountRef = useRef<number>(0);
   const boundaryAbortRef = useRef<AbortController | null>(null);
@@ -129,6 +135,8 @@ export function PhilippinesElevationExplorer() {
 
   const [activeLabel, setActiveLabel] = useState<string | null>(null);
   const [spotBadgeCount, setSpotBadgeCount] = useState<number>(0);
+  const [officialBarangayCount, setOfficialBarangayCount] = useState<number>(0);
+  const [officialBarangaysLoading, setOfficialBarangaysLoading] = useState<boolean>(false);
   const [mapReady, setMapReady] = useState<boolean>(false);
 
   const [camera, setCamera] = useState({
@@ -484,8 +492,10 @@ export function PhilippinesElevationExplorer() {
 
       const activeLayers = (
         barangaysOnlyRef.current
-          ? [LAYER_IDS.placeLabelsBarangay]
-          : [...CLICKABLE_PLACE_LAYER_IDS]
+          ? [LAYER_IDS.officialBarangayLabels]
+          : [...CLICKABLE_PLACE_LAYER_IDS].filter(
+              (id) => id !== LAYER_IDS.officialBarangayLabels
+            )
       ).filter((id) => Boolean(map.getLayer(id)));
       if (activeLayers.length === 0) return null;
 
@@ -567,7 +577,10 @@ export function PhilippinesElevationExplorer() {
       let tier: PlaceTier;
       if (layerId === LAYER_IDS.placeLabelsProvince) {
         tier = props.tier === "region" ? "region" : "province";
-      } else if (layerId === LAYER_IDS.placeLabelsBarangay) {
+      } else if (
+        layerId === LAYER_IDS.officialBarangayLabels ||
+        layerId === LAYER_IDS.placeLabelsBarangay
+      ) {
         tier = "barangay";
       } else if (layerId === LAYER_IDS.placeLabelsCity) {
         tier = "city";
@@ -585,7 +598,16 @@ export function PhilippinesElevationExplorer() {
         osmClass: osmClass || tier,
         lng,
         lat,
-        parentHint: typeof props.region === "string" ? props.region : undefined,
+        psgcCode:
+          layerId === LAYER_IDS.officialBarangayLabels && typeof props.code === "string"
+            ? props.code
+            : undefined,
+        parentHint:
+          typeof props.muniName === "string"
+            ? props.muniName
+            : typeof props.region === "string"
+            ? props.region
+            : undefined,
         searchQuery: typeof props.searchQuery === "string" ? props.searchQuery : undefined,
       };
     },
@@ -638,6 +660,72 @@ export function PhilippinesElevationExplorer() {
       }, delayMs);
     },
     [refreshSpotElevations]
+  );
+
+  const refreshOfficialBarangays = useCallback(async () => {
+    const map = mapRef.current;
+    if (!map || !isLoadedRef.current) return;
+
+    const labelSource = map.getSource(SOURCE_IDS.officialBarangayLabels) as
+      | GeoJSONSource
+      | undefined;
+    const borderSource = map.getSource(SOURCE_IDS.officialBarangayBorders) as
+      | GeoJSONSource
+      | undefined;
+    if (!labelSource || !borderSource) return;
+
+    if (!clickablePlacesRef.current || !barangaysOnlyRef.current || map.getZoom() < 10.5) {
+      officialBarangayAbortRef.current?.abort();
+      officialBarangayAbortRef.current = null;
+      labelSource.setData(EMPTY_OFFICIAL_BARANGAY_LABELS);
+      borderSource.setData(EMPTY_OFFICIAL_BARANGAY_BORDERS);
+      setOfficialBarangayCount(0);
+      setOfficialBarangaysLoading(false);
+      return;
+    }
+
+    officialBarangayAbortRef.current?.abort();
+    const controller = new AbortController();
+    officialBarangayAbortRef.current = controller;
+    setOfficialBarangaysLoading(true);
+
+    try {
+      const b = map.getBounds();
+      const { labels, borders } = await loadOfficialBarangaysInBounds(
+        {
+          west: b.getWest(),
+          south: b.getSouth(),
+          east: b.getEast(),
+          north: b.getNorth(),
+        },
+        controller.signal
+      );
+      if (controller.signal.aborted || !isLoadedRef.current) return;
+      labelSource.setData(labels);
+      borderSource.setData(borders);
+      setOfficialBarangayCount(labels.features.length);
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") {
+        // Keep existing labels on transient fetch failure
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setOfficialBarangaysLoading(false);
+      }
+    }
+  }, []);
+
+  const scheduleOfficialBarangaysRefresh = useCallback(
+    (delayMs = 200) => {
+      if (officialBarangayTimerRef.current !== null) {
+        window.clearTimeout(officialBarangayTimerRef.current);
+      }
+      officialBarangayTimerRef.current = window.setTimeout(() => {
+        officialBarangayTimerRef.current = null;
+        void refreshOfficialBarangays();
+      }, delayMs);
+    },
+    [refreshOfficialBarangays]
   );
 
   // Initialize MapLibre GL JS instance cleanly with teardown
@@ -750,6 +838,9 @@ export function PhilippinesElevationExplorer() {
       if (map.getZoom() >= 11) {
         scheduleSpotSample(300);
       }
+      if (clickablePlacesRef.current && barangaysOnlyRef.current && map.getZoom() >= 10.5) {
+        scheduleOfficialBarangaysRefresh(150);
+      }
       if (window.matchMedia("(pointer: coarse)").matches) {
         sampleCenterTelemetry(map);
       }
@@ -801,6 +892,9 @@ export function PhilippinesElevationExplorer() {
         bearing: map.getBearing(),
       });
       scheduleSpotSample(250);
+      if (clickablePlacesRef.current && barangaysOnlyRef.current) {
+        scheduleOfficialBarangaysRefresh(220);
+      }
       if (window.matchMedia("(pointer: coarse)").matches) {
         sampleCenterTelemetry(map);
       }
@@ -962,6 +1056,12 @@ export function PhilippinesElevationExplorer() {
         window.clearTimeout(spotTimerRef.current);
         spotTimerRef.current = null;
       }
+      if (officialBarangayTimerRef.current !== null) {
+        window.clearTimeout(officialBarangayTimerRef.current);
+        officialBarangayTimerRef.current = null;
+      }
+      officialBarangayAbortRef.current?.abort();
+      officialBarangayAbortRef.current = null;
       if (mouseRafRef.current !== null) {
         window.cancelAnimationFrame(mouseRafRef.current);
         mouseRafRef.current = null;
@@ -992,6 +1092,7 @@ export function PhilippinesElevationExplorer() {
     placePinMarker,
     refreshSpotElevations,
     sampleCenterTelemetry,
+    scheduleOfficialBarangaysRefresh,
     scheduleSpotSample,
     setMapCursor,
   ]);
@@ -1061,6 +1162,11 @@ export function PhilippinesElevationExplorer() {
       LAYER_IDS.adminBoundariesSubtle,
       "line-color",
       isSatellite ? "rgba(243, 237, 225, 0.3)" : "rgba(237, 231, 219, 0.2)"
+    );
+    map.setPaintProperty(
+      LAYER_IDS.officialBarangayBorders,
+      "line-color",
+      isSatellite ? "rgba(243, 229, 207, 0.42)" : "rgba(216, 154, 94, 0.34)"
     );
     map.setPaintProperty(
       LAYER_IDS.waterLabels,
@@ -1151,13 +1257,14 @@ export function PhilippinesElevationExplorer() {
     );
   }, [showBuildings, mapReady]);
 
-  // Sync Clickable Places & Barangays Only modes
+  // Sync Clickable Places & Official PSGC Barangays Only modes
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
     const placeVisibility = clickablePlaces ? "visible" : "none";
     const nonBarangayVisibility = clickablePlaces && !barangaysOnly ? "visible" : "none";
+    const officialBarangayVisibility = clickablePlaces && barangaysOnly ? "visible" : "none";
 
     map.setLayoutProperty(
       LAYER_IDS.referenceLabels,
@@ -1168,17 +1275,14 @@ export function PhilippinesElevationExplorer() {
     if (map.getLayer(LAYER_IDS.adminBoundariesSubtle)) {
       map.setLayoutProperty(LAYER_IDS.adminBoundariesSubtle, "visibility", placeVisibility);
     }
-    if (map.getLayer(LAYER_IDS.placeLabelsBarangay)) {
-      map.setLayoutProperty(LAYER_IDS.placeLabelsBarangay, "visibility", placeVisibility);
-      map.setLayoutProperty(
-        LAYER_IDS.placeLabelsBarangay,
-        "text-padding",
-        barangaysOnly ? 10 : 7
-      );
-    }
     for (const layerId of NON_BARANGAY_PLACE_LAYER_IDS) {
       if (map.getLayer(layerId)) {
         map.setLayoutProperty(layerId, "visibility", nonBarangayVisibility);
+      }
+    }
+    for (const layerId of OFFICIAL_BARANGAY_ONLY_LAYER_IDS) {
+      if (map.getLayer(layerId)) {
+        map.setLayoutProperty(layerId, "visibility", officialBarangayVisibility);
       }
     }
 
@@ -1190,10 +1294,21 @@ export function PhilippinesElevationExplorer() {
       clearSelectedPlace();
       setActiveLabel(null);
       replaceUrlLocationState(null);
+      scheduleOfficialBarangaysRefresh(0);
     } else if (barangaysOnly) {
       setHoveredPlace((prev) => (prev && prev.tier !== "barangay" ? null : prev));
+      scheduleOfficialBarangaysRefresh(0);
+    } else {
+      scheduleOfficialBarangaysRefresh(0);
     }
-  }, [clickablePlaces, barangaysOnly, mapReady, clearSelectedPlace, setMapCursor]);
+  }, [
+    clickablePlaces,
+    barangaysOnly,
+    mapReady,
+    clearSelectedPlace,
+    scheduleOfficialBarangaysRefresh,
+    setMapCursor,
+  ]);
 
   // Escape key cancels active Street View mode, mobile drawer, or highlighted selection
   useEffect(() => {
@@ -1697,6 +1812,8 @@ export function PhilippinesElevationExplorer() {
             onToggleCoastDistance={() => setShowCoastDistance((prev) => !prev)}
             zoom={camera.zoom}
             spotBadgeCount={spotBadgeCount}
+            officialBarangayCount={officialBarangayCount}
+            officialBarangaysLoading={officialBarangaysLoading}
             mobileOpen={mobileControlsOpen}
             onCloseMobile={() => setMobileControlsOpen(false)}
           />

@@ -32,6 +32,8 @@ interface ControlsPanelProps {
   onToggleCoastDistance: () => void;
   zoom: number;
   spotBadgeCount: number;
+  officialBarangayCount: number;
+  officialBarangaysLoading: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -60,6 +62,8 @@ export function ControlsPanel({
   onToggleCoastDistance,
   zoom,
   spotBadgeCount,
+  officialBarangayCount,
+  officialBarangaysLoading,
   mobileOpen,
   onCloseMobile,
 }: ControlsPanelProps) {
@@ -263,9 +267,11 @@ export function ControlsPanel({
                 meta={
                   !clickablePlaces || !barangaysOnly
                     ? "Off"
-                    : zoom >= 11.2
-                    ? "Only"
-                    : "Z11.2+"
+                    : zoom < 10.5
+                    ? "Z10.5+"
+                    : officialBarangaysLoading
+                    ? "Loading…"
+                    : `${officialBarangayCount} official`
                 }
                 checked={clickablePlaces && barangaysOnly}
                 onToggle={onToggleBarangaysOnly}
