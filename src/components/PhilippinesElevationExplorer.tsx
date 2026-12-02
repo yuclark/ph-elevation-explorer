@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, LocateFixed, Navigation } from "lucide-react";
+import { Loader2, LocateFixed, Navigation, RotateCcw } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -16,6 +16,7 @@ import {
   TERRARIUM_DEM_URL,
   type BasemapId,
   type ElevationUnit,
+  type TerrainPreset,
 } from "@/lib/ph-presets";
 import {
   getCameraForSearchResult,
@@ -84,7 +85,7 @@ import {
 } from "@/lib/spot-elevation";
 import { registerSmoothTerrariumProtocol } from "@/lib/smooth-terrarium";
 import { SearchBar } from "./SearchBar";
-import { ControlsPanel } from "./ControlsPanel";
+import { ControlsPanel, type PlaceLabelsMode } from "./ControlsPanel";
 import { ElevationHud, type CursorTelemetry } from "./ElevationHud";
 import { StreetViewCard, type StreetViewPoint } from "./StreetViewCard";
 import { PlaceRegionCard, type SelectedPlaceState } from "./PlaceRegionCard";
@@ -1924,6 +1925,98 @@ export function PhilippinesElevationExplorer() {
     ]
   );
 
+  const handleSelectPreset = useCallback(
+    (preset: TerrainPreset) => {
+      const map = mapRef.current;
+      if (!map) return;
+      clearSearchMarker();
+      clearSelectedPlace();
+      setActiveLabel(`${preset.name} • ${preset.region}`);
+      setMobileControlsOpen(false);
+      replaceUrlLocationState({
+        kind: "coordinate",
+        lat: preset.center[1],
+        lng: preset.center[0],
+        zoom: preset.zoom,
+        pitch: preset.pitch,
+        bearing: preset.bearing,
+        label: preset.name,
+      });
+      map.flyTo({
+        center: preset.center,
+        zoom: preset.zoom,
+        pitch: preset.pitch,
+        bearing: preset.bearing,
+        duration: 1800,
+        essential: true,
+      });
+    },
+    [clearSearchMarker, clearSelectedPlace]
+  );
+
+  const handleResetOverview = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    clearSearchMarker();
+    clearSelectedPlace();
+    setActiveLabel(null);
+    replaceUrlLocationState(null);
+    map.flyTo({
+      center: PH_INITIAL_VIEW.center,
+      zoom: PH_INITIAL_VIEW.zoom,
+      pitch: PH_INITIAL_VIEW.pitch,
+      bearing: PH_INITIAL_VIEW.bearing,
+      duration: 1400,
+      essential: true,
+    });
+  }, [clearSearchMarker, clearSelectedPlace]);
+
+  const handleToggle3DTilt = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const isTilted = map.getPitch() > 15;
+    if (isTilted) {
+      map.easeTo({ pitch: 0, bearing: 0, duration: 650, essential: true });
+    } else {
+      if (!showTerrainRef.current) {
+        setShowTerrain(true);
+      }
+      map.easeTo({ pitch: 55, duration: 650, essential: true });
+    }
+  }, []);
+
+  const handleZoomToBarangays = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    setMobileControlsOpen(false);
+    map.easeTo({
+      zoom: Math.max(map.getZoom(), 12.2),
+      duration: 900,
+      essential: true,
+    });
+  }, []);
+
+  const placeLabelsMode: PlaceLabelsMode = !clickablePlaces
+    ? "off"
+    : barangaysOnly
+    ? "barangays"
+    : "all";
+
+  const handleChangePlaceLabelsMode = useCallback((mode: PlaceLabelsMode) => {
+    if (mode === "off") {
+      setClickablePlaces(false);
+      setBarangaysOnly(false);
+    } else if (mode === "barangays") {
+      setClickablePlaces(true);
+      setBarangaysOnly(true);
+    } else {
+      setClickablePlaces(true);
+      setBarangaysOnly(false);
+    }
+  }, []);
+
+  const isTilted3D = camera.pitch > 15;
+
   return (
     <main className="relative h-dvh w-screen overflow-hidden bg-[#111110] select-none">
       {/* Full-bleed 3D WebGL Map Canvas */}
@@ -1940,6 +2033,9 @@ export function PhilippinesElevationExplorer() {
           <div className="relative z-20 shrink-0">
             <SearchBar
               onSelectLocation={handleSelectSearchLocation}
+              onSelectPreset={handleSelectPreset}
+              onResetOverview={handleResetOverview}
+              unit={unit}
               activeLabel={activeLabel}
               mobileControlsOpen={mobileControlsOpen}
               onToggleMobileControls={() => setMobileControlsOpen((prev) => !prev)}
@@ -2037,8 +2133,32 @@ export function PhilippinesElevationExplorer() {
           </div>
         </div>
 
-        {/* Bottom-Right Map Action Button: Live GPS Location Tracker (above MapLibre zoom controls) */}
+        {/* Bottom-Right Map Action Stack: Reset View, 3D/2D Tilt, Live GPS (above MapLibre zoom controls) */}
         <div className="pointer-events-auto fixed right-3 bottom-[calc(154px+env(safe-area-inset-bottom))] flex flex-col gap-1.5 sm:right-4 sm:bottom-[142px]">
+          <button
+            type="button"
+            onClick={handleResetOverview}
+            aria-label="Reset view to full Philippines"
+            title="Reset view to full Philippines"
+            className="atlas-panel flex h-[36px] w-[36px] items-center justify-center rounded-[3px] text-[#cfc8ba] transition-colors hover:bg-[#ede7db]/10 hover:text-[#f3ede1] sm:h-[32px] sm:w-[32px]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggle3DTilt}
+            aria-label={isTilted3D ? "Switch to flat 2D top-down view" : "Switch to tilted 3D relief view"}
+            title={isTilted3D ? "Switch to flat 2D view" : "Tilt into 3D relief view"}
+            className={`atlas-panel flex h-[36px] w-[36px] items-center justify-center rounded-[3px] font-mono text-[10.5px] font-semibold tracking-[0.02em] transition-colors sm:h-[32px] sm:w-[32px] sm:text-[10px] ${
+              isTilted3D
+                ? "border-[#d4955a]/70 text-[#d4955a] hover:bg-[#d4955a]/15"
+                : "text-[#cfc8ba] hover:bg-[#ede7db]/10 hover:text-[#f3ede1]"
+            }`}
+          >
+            {isTilted3D ? "3D" : "2D"}
+          </button>
+
           <button
             type="button"
             onClick={handleToggleLocationTracker}
@@ -2097,17 +2217,9 @@ export function PhilippinesElevationExplorer() {
             onToggleTerrain={() => setShowTerrain((prev) => !prev)}
             showBuildings={showBuildings}
             onToggleBuildings={() => setShowBuildings((prev) => !prev)}
-            clickablePlaces={clickablePlaces}
-            onToggleClickablePlaces={() => setClickablePlaces((prev) => !prev)}
-            barangaysOnly={barangaysOnly}
-            onToggleBarangaysOnly={() => {
-              if (!clickablePlaces) {
-                setClickablePlaces(true);
-                setBarangaysOnly(true);
-              } else {
-                setBarangaysOnly((prev) => !prev);
-              }
-            }}
+            placeLabelsMode={placeLabelsMode}
+            onChangePlaceLabelsMode={handleChangePlaceLabelsMode}
+            onZoomToBarangays={handleZoomToBarangays}
             showCoastDistance={showCoastDistance}
             coastIndexReady={coastIndexReady}
             onToggleCoastDistance={() => setShowCoastDistance((prev) => !prev)}
@@ -2120,7 +2232,7 @@ export function PhilippinesElevationExplorer() {
           />
         </div>
 
-        {/* Street View drop-mode prompt banner OR hover place hint */}
+        {/* Street View drop-mode prompt banner OR Barangays zoom-in hint OR hover place hint */}
         {streetViewMode ? (
           <div className="pointer-events-auto absolute top-[calc(5.25rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 sm:top-4">
             <div className="atlas-panel flex items-center gap-3 rounded-[3px] border-[#d4955a]/60 px-3 py-1.5 font-mono text-[11px] text-[#f3ede1]">
@@ -2131,6 +2243,19 @@ export function PhilippinesElevationExplorer() {
                 className="text-[#d4955a] underline-offset-2 hover:underline"
               >
                 Cancel
+              </button>
+            </div>
+          </div>
+        ) : placeLabelsMode === "barangays" && camera.zoom < 10.5 && !mobileControlsOpen ? (
+          <div className="pointer-events-auto absolute top-[calc(5.25rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 sm:top-4">
+            <div className="atlas-panel flex items-center gap-2.5 rounded-[3px] border-[#d4955a]/50 px-3 py-1.5 font-mono text-[10.5px] text-[#f3ede1]">
+              <span>Zoom in to view official PSA barangays</span>
+              <button
+                type="button"
+                onClick={handleZoomToBarangays}
+                className="rounded-[2px] border border-[#d4955a]/60 bg-[#d4955a]/15 px-2 py-0.5 text-[10px] text-[#f3ede1] transition-colors hover:bg-[#d4955a]/25"
+              >
+                Zoom in
               </button>
             </div>
           </div>

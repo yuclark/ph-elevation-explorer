@@ -1,12 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Search, SlidersHorizontal, X } from "lucide-react";
+import { Compass, Loader2, Mountain, Search, SlidersHorizontal, X } from "lucide-react";
 import { searchPhilippinesLocations, type NominatimResult } from "@/lib/geocoder";
 import { NominatimError } from "@/lib/nominatim-client";
+import {
+  formatElevation,
+  PH_TERRAIN_PRESETS,
+  type ElevationUnit,
+  type TerrainPreset,
+} from "@/lib/ph-presets";
 
 interface SearchBarProps {
   onSelectLocation: (result: NominatimResult) => void;
+  onSelectPreset?: (preset: TerrainPreset) => void;
+  onResetOverview?: () => void;
+  unit?: ElevationUnit;
   activeLabel?: string | null;
   mobileControlsOpen?: boolean;
   onToggleMobileControls?: () => void;
@@ -14,6 +23,9 @@ interface SearchBarProps {
 
 export function SearchBar({
   onSelectLocation,
+  onSelectPreset,
+  onResetOverview,
+  unit = "m",
   activeLabel,
   mobileControlsOpen = false,
   onToggleMobileControls,
@@ -33,6 +45,26 @@ export function SearchBar({
     return () => {
       abortRef.current?.abort();
     };
+  }, []);
+
+  useEffect(() => {
+    const handleGlobalKey = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      inputRef.current?.focus();
+      setIsOpen(true);
+    };
+    window.addEventListener("keydown", handleGlobalKey);
+    return () => window.removeEventListener("keydown", handleGlobalKey);
   }, []);
 
   useEffect(() => {
@@ -109,6 +141,20 @@ export function SearchBar({
     setHighlightedIndex(-1);
     inputRef.current?.blur();
     onSelectLocation(item);
+  };
+
+  const handlePresetClick = (preset: TerrainPreset) => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    suppressNextFetchRef.current = true;
+    setQuery(preset.name);
+    setResults([]);
+    setError(null);
+    setIsOpen(false);
+    setIsLoading(false);
+    setHighlightedIndex(-1);
+    inputRef.current?.blur();
+    onSelectPreset?.(preset);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -188,16 +234,24 @@ export function SearchBar({
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
-              if (e.target.value.trim().length >= 2) setIsOpen(true);
+              setIsOpen(true);
             }}
             onFocus={() => {
-              if (results.length > 0 || error) setIsOpen(true);
+              setIsOpen(true);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Find city, barangay, peak, island…"
+            placeholder="Search city, barangay, mountain…"
             aria-label="Search Philippine locations"
             className="w-full bg-transparent text-base text-[#ede7db] placeholder:text-[#7c776d] focus:outline-none sm:text-[13px] [&::-webkit-search-cancel-button]:hidden"
           />
+          {!query && (
+            <kbd
+              title="Press / anywhere to search"
+              className="hidden shrink-0 rounded-[2px] border border-[#ede7db]/15 bg-[#0c0c0b]/70 px-1.5 py-0.5 font-mono text-[9.5px] text-[#7c776d] sm:inline-block"
+            >
+              /
+            </kbd>
+          )}
           {query && (
             <button
               type="button"
@@ -208,7 +262,7 @@ export function SearchBar({
                 setResults([]);
                 setError(null);
                 setIsLoading(false);
-                setIsOpen(false);
+                setIsOpen(true);
                 setHighlightedIndex(-1);
                 inputRef.current?.focus();
               }}
@@ -244,6 +298,56 @@ export function SearchBar({
           </button>
         )}
       </div>
+
+      {/* Quick-jump destinations when input is focused and empty */}
+      {isOpen && query.trim().length < 2 && !error && onSelectPreset && (
+        <div className="atlas-panel mt-1.5 overflow-hidden rounded-[3px]">
+          <div className="flex items-center justify-between border-b border-[#ede7db]/10 px-3 py-1.5">
+            <span className="flex items-center gap-1.5 font-mono text-[9.5px] tracking-[0.08em] text-[#9b9589] uppercase">
+              <Mountain className="h-3 w-3 text-[#d4955a]" />
+              Quick Jump · Iconic Terrain
+            </span>
+            {onResetOverview && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  setQuery("");
+                  inputRef.current?.blur();
+                  onResetOverview();
+                }}
+                className="flex items-center gap-1 font-mono text-[9.5px] text-[#d4955a] transition-colors hover:text-[#f3ede1]"
+              >
+                <Compass className="h-2.5 w-2.5" />
+                Full PH
+              </button>
+            )}
+          </div>
+          <div className="grid max-h-[42dvh] grid-cols-2 gap-px overflow-y-auto bg-[#ede7db]/8 sm:max-h-64">
+            {PH_TERRAIN_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => handlePresetClick(preset)}
+                className="flex flex-col items-start justify-between bg-[#141413]/95 px-2.5 py-2 text-left transition-colors hover:bg-[#1e1d1b] active:bg-[#262522]"
+              >
+                <span className="w-full truncate text-[12px] font-medium text-[#f3ede1]">
+                  {preset.shortName}
+                </span>
+                <span className="mt-0.5 flex w-full items-center justify-between gap-1 font-mono text-[9.5px] text-[#8c877c]">
+                  <span className="truncate">{preset.region.split("/")[0]?.trim()}</span>
+                  <span className="shrink-0 tabular-nums text-[#d4955a]">
+                    {formatElevation(preset.elevationMeters, unit)}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="border-t border-[#ede7db]/8 bg-[#0c0c0b]/70 px-3 py-1.5 font-mono text-[9.5px] text-[#7c776d]">
+            Type any city, province, barangay, or island to search
+          </div>
+        </div>
+      )}
 
       {/* Results list */}
       {isOpen && (query.trim().length >= 2 || error) && (
