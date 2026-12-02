@@ -77,7 +77,7 @@ export function ControlsPanel({
         mobileOpen ? "block" : "hidden sm:block"
       }`}
     >
-      <div className="atlas-panel max-h-[68dvh] overflow-y-auto rounded-[3px] sm:max-h-[calc(100dvh-2rem)] sm:overflow-y-auto">
+      <div className="atlas-panel max-h-[62dvh] overflow-y-auto rounded-[3px] sm:max-h-[calc(100dvh-20rem)] sm:overflow-y-auto">
         {/* Header: desktop collapses inline + tips button; mobile shows tips + close */}
         <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
           <button

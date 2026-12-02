@@ -2133,8 +2133,8 @@ export function PhilippinesElevationExplorer() {
           </div>
         </div>
 
-        {/* Bottom-Right Map Action Stack: Reset View, 3D/2D Tilt, Live GPS (above MapLibre zoom controls) */}
-        <div className="pointer-events-auto fixed right-3 bottom-[calc(154px+env(safe-area-inset-bottom))] flex flex-col gap-1.5 sm:right-4 sm:bottom-[142px]">
+        {/* Bottom-Right Map Action Stack: Reset View, 3D/2D Tilt, Live GPS (above MapLibre zoom + attribution controls) */}
+        <div className="pointer-events-auto fixed right-3 bottom-[calc(190px+env(safe-area-inset-bottom))] flex flex-col gap-1.5 sm:right-4 sm:bottom-[178px]">
           <button
             type="button"
             onClick={handleResetOverview}

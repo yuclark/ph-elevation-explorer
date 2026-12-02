@@ -134,13 +134,13 @@ export function ElevationHud({
     <div className="pointer-events-auto">
       <div className="atlas-panel rounded-[3px] px-2.5 py-2 sm:px-3.5 sm:py-2.5">
         {/* Elevation + Coast Distance + Zoom row */}
-        <div className="flex items-baseline justify-between gap-3 sm:gap-5">
-          <div className="flex items-baseline gap-2.5 sm:gap-3.5">
-            <div className="flex items-baseline gap-1.5 sm:gap-2">
+        <div className="flex items-baseline justify-between gap-2 sm:gap-3">
+          <div className="flex min-w-0 items-baseline gap-2 sm:gap-2.5">
+            <div className="flex shrink-0 items-baseline gap-1.5">
               <span className="font-mono text-[9.5px] tracking-[0.1em] text-[#8c877c] uppercase sm:text-[10px]">
                 {sourceTag}
               </span>
-              <span className="font-mono text-[18px] leading-none font-medium tabular-nums text-[#f3ede1] sm:text-[22px]">
+              <span className="font-mono text-[18px] leading-none font-medium tabular-nums text-[#f3ede1] sm:text-[20px]">
                 {formattedElevation}
               </span>
               {isSea && !showCoastDistance && (
@@ -157,7 +157,7 @@ export function ElevationHud({
                   aria-hidden="true"
                 />
                 <div
-                  className="flex items-baseline gap-1 sm:gap-1.5"
+                  className="flex shrink-0 items-baseline gap-1"
                   title={
                     coastInfo
                       ? coastInfo.onLand
@@ -169,12 +169,12 @@ export function ElevationHud({
                   <span className="font-mono text-[9.5px] tracking-[0.1em] text-[#8c877c] uppercase sm:text-[10px]">
                     {coastDisplay.label}
                   </span>
-                  <span className="font-mono text-[15px] leading-none font-medium tabular-nums text-[#e4eef3] sm:text-[18px]">
+                  <span className="font-mono text-[15px] leading-none font-medium tabular-nums text-[#e4eef3] sm:text-[16px]">
                     {coastDisplay.value}
                   </span>
                   {coastDisplay.suffix && (
                     <span
-                      className={`font-mono text-[9px] tracking-[0.04em] sm:text-[10px] ${
+                      className={`font-mono text-[9px] tracking-[0.04em] sm:text-[9.5px] ${
                         coastDisplay.isOffshore ? "text-[#7fa7bb]" : "text-[#d4955a]"
                       }`}
                     >
@@ -186,9 +186,10 @@ export function ElevationHud({
             )}
           </div>
 
-          <div className="flex items-baseline gap-2 font-mono text-[10px] tabular-nums text-[#9c968b] sm:gap-2.5 sm:text-[11px]">
+          <div className="flex shrink-0 items-baseline gap-1.5 font-mono text-[10px] whitespace-nowrap tabular-nums text-[#9c968b] sm:gap-2 sm:text-[10.5px]">
             <span>
-              <span className="text-[#706b62]">Z</span> {zoom.toFixed(1)}
+              <span className="text-[#706b62]">Z</span>
+              {zoom.toFixed(1)}
             </span>
             <span>{Math.round(pitch)}°</span>
             <span className="hidden sm:inline">{Math.round(bearing)}°</span>
@@ -196,12 +197,15 @@ export function ElevationHud({
         </div>
 
         {/* Hairline telemetry strip + Street View trigger */}
-        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#ede7db]/10 pt-1.5 font-mono text-[10px] tabular-nums text-[#938d82] sm:mt-2 sm:gap-3 sm:text-[10.5px]">
-          <span className="truncate sm:hidden">{formattedCoords}</span>
-          <span className="hidden sm:inline">{formattedCoordsFull}</span>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#ede7db]/10 pt-1.5 font-mono text-[10px] tabular-nums text-[#938d82] sm:mt-2">
+          <span className="min-w-0 truncate" title={formattedCoordsFull}>
+            {formattedCoords}
+          </span>
+          <div className="flex shrink-0 items-center gap-1.5">
             {contourInterval && (
-              <span className="hidden text-[#d4955a] sm:inline">{contourInterval}</span>
+              <span className="hidden text-[9.5px] whitespace-nowrap text-[#d4955a] sm:inline">
+                {contourInterval}
+              </span>
             )}
             <button
               type="button"
