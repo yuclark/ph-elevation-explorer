@@ -17,6 +17,10 @@ import {
   EMPTY_OFFICIAL_BARANGAY_BORDERS,
   EMPTY_OFFICIAL_BARANGAY_LABELS,
 } from "./psgc-boundaries";
+import {
+  EMPTY_USER_ACCURACY_CIRCLE,
+  EMPTY_USER_LOCATION_POINT,
+} from "./location-tracker";
 
 export const LAYER_IDS = {
   darkTopo: "basemap-dark-topo",
@@ -31,6 +35,10 @@ export const LAYER_IDS = {
   selectedPlaceOutlineCasing: "selected-place-outline-casing",
   selectedPlaceOutline: "selected-place-outline",
   buildings3d: "buildings-3d",
+  userLocationAccuracyFill: "user-location-accuracy-fill",
+  userLocationAccuracyStroke: "user-location-accuracy-stroke",
+  userLocationHalo: "user-location-halo",
+  userLocationDot: "user-location-dot",
   waterLabels: "context-water-labels",
   roadLabels: "context-road-labels",
   contourLabels: "contour-labels",
@@ -85,6 +93,8 @@ export const SOURCE_IDS = {
   officialBarangayBorders: "official-barangay-borders",
   officialBarangayLabels: "official-barangay-labels",
   selectedPlaceBoundary: "selected-place-boundary",
+  userLocationAccuracy: "user-location-accuracy",
+  userLocation: "user-location",
   spotElevations: "spot-elevations",
 } as const;
 
@@ -293,6 +303,14 @@ export function buildPhilippinesMapStyle({
       [SOURCE_IDS.selectedPlaceBoundary]: {
         type: "geojson",
         data: EMPTY_BOUNDARY_COLLECTION,
+      },
+      [SOURCE_IDS.userLocationAccuracy]: {
+        type: "geojson",
+        data: EMPTY_USER_ACCURACY_CIRCLE,
+      },
+      [SOURCE_IDS.userLocation]: {
+        type: "geojson",
+        data: EMPTY_USER_LOCATION_POINT,
       },
       [SOURCE_IDS.spotElevations]: {
         type: "geojson",
@@ -527,6 +545,49 @@ export function buildPhilippinesMapStyle({
           ],
           "fill-extrusion-opacity": isSatellite ? 0.8 : 0.88,
           "fill-extrusion-vertical-gradient": true,
+        },
+      },
+      // Live GPS accuracy circle & user location beacon
+      {
+        id: LAYER_IDS.userLocationAccuracyFill,
+        type: "fill",
+        source: SOURCE_IDS.userLocationAccuracy,
+        paint: {
+          "fill-color": "#3ba7d9",
+          "fill-opacity": 0.14,
+        },
+      },
+      {
+        id: LAYER_IDS.userLocationAccuracyStroke,
+        type: "line",
+        source: SOURCE_IDS.userLocationAccuracy,
+        paint: {
+          "line-color": "rgba(59, 167, 217, 0.55)",
+          "line-width": 1.2,
+        },
+      },
+      {
+        id: LAYER_IDS.userLocationHalo,
+        type: "circle",
+        source: SOURCE_IDS.userLocation,
+        paint: {
+          "circle-radius": 16,
+          "circle-color": "#3ba7d9",
+          "circle-opacity": 0.28,
+          "circle-blur": 0.55,
+          "circle-pitch-alignment": "map",
+        },
+      },
+      {
+        id: LAYER_IDS.userLocationDot,
+        type: "circle",
+        source: SOURCE_IDS.userLocation,
+        paint: {
+          "circle-radius": 6.5,
+          "circle-color": "#3ba7d9",
+          "circle-stroke-width": 2.5,
+          "circle-stroke-color": "#f7f2e8",
+          "circle-pitch-alignment": "viewport",
         },
       },
       // Major contour elevation labels

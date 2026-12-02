@@ -18,7 +18,7 @@ export interface CursorTelemetry {
   lat: number;
   elevationMeters: number | null;
   coast?: CoastDistanceResult | null;
-  source?: "cursor" | "tap" | "center";
+  source?: "cursor" | "tap" | "center" | "gps";
 }
 
 interface ElevationHudProps {
@@ -110,7 +110,13 @@ export function ElevationHud({
   })();
 
   const sourceTag =
-    cursor?.source === "tap" ? "TAP" : cursor?.source === "center" ? "CTR" : "ELEV";
+    cursor?.source === "gps"
+      ? "GPS"
+      : cursor?.source === "tap"
+      ? "TAP"
+      : cursor?.source === "center"
+      ? "CTR"
+      : "ELEV";
 
   const formattedCoords = cursor
     ? `${Math.abs(cursor.lat).toFixed(3)}°${cursor.lat >= 0 ? "N" : "S"} ${Math.abs(

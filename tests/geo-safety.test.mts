@@ -48,6 +48,12 @@ const {
 } = await import("../src/lib/psgc-boundaries.ts");
 const { buildPhilippinesMapStyle, LAYER_IDS } = await import("../src/lib/map-style.ts");
 const {
+  buildAccuracyCircleGeoJSON,
+  formatAccuracy,
+  formatGeolocationError,
+  isWithinPhilippinesBounds,
+} = await import("../src/lib/location-tracker.ts");
+const {
   distancePointToBboxKm,
   haversineDistanceKm,
   isCandidateWithinProximity,
@@ -579,4 +585,29 @@ test("Barangays Only hides OSM neighbourhood/subdivision layer and loads only of
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("location tracker validates Philippine bounds, formats accuracy/errors, and builds geodesic accuracy ring", () => {
+  // Inside Philippines (Panabo City & Manila)
+  assert.equal(isWithinPhilippinesBounds(125.684, 7.308), true);
+  assert.equal(isWithinPhilippinesBounds(120.984, 14.599), true);
+  // Outside Philippines (Tokyo & San Francisco)
+  assert.equal(isWithinPhilippinesBounds(139.69, 35.69), false);
+  assert.equal(isWithinPhilippinesBounds(-122.41, 37.77), false);
+
+  assert.equal(formatAccuracy(18.4, "m"), "±18m");
+  assert.equal(formatAccuracy(1500, "m"), "±1.5km");
+  assert.equal(formatAccuracy(10, "ft"), "±33ft");
+  assert.ok(/denied/i.test(formatGeolocationError(1)));
+  assert.ok(/timed out/i.test(formatGeolocationError(3)));
+
+  const ring = buildAccuracyCircleGeoJSON(125.684, 7.308, 120, 32);
+  assert.equal(ring.features.length, 1);
+  const coords = ring.features[0].geometry.coordinates[0];
+  assert.equal(coords.length, 33);
+  // Closed ring
+  assert.deepEqual(coords[0], coords[coords.length - 1]);
+  // Radius roughly 120m from center
+  const sampleDistKm = haversineDistanceKm(125.684, 7.308, coords[0][0], coords[0][1]);
+  assert.ok(sampleDistKm > 0.1 && sampleDistKm < 0.14, `got ${sampleDistKm}km`);
 });
