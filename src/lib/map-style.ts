@@ -8,6 +8,7 @@ import {
   PH_CONTOUR_THRESHOLDS,
   type BasemapId,
   type ElevationUnit,
+  type PlaceLabelsMode,
 } from "./ph-presets";
 import { SMOOTH_TERRARIUM_URL } from "./smooth-terrarium";
 import { EMPTY_SPOT_COLLECTION } from "./spot-elevation";
@@ -16,6 +17,7 @@ import { EMPTY_BOUNDARY_COLLECTION } from "./place-boundaries";
 import {
   EMPTY_OFFICIAL_BARANGAY_BORDERS,
   EMPTY_OFFICIAL_BARANGAY_LABELS,
+  EMPTY_OFFICIAL_CITY_LABELS,
 } from "./psgc-boundaries";
 import {
   EMPTY_USER_ACCURACY_CIRCLE,
@@ -44,8 +46,10 @@ export const LAYER_IDS = {
   contourLabels: "contour-labels",
   placeLabelsIsland: "place-labels-island",
   placeLabelsProvince: "place-labels-province",
+  provincesOnlyLabels: "provinces-only-labels",
   placeLabelsTown: "place-labels-town",
   placeLabelsCity: "place-labels-city",
+  officialCityLabels: "official-city-labels",
   placeLabelsBarangay: "place-labels-barangay",
   officialBarangayLabels: "official-barangay-labels",
   spotElevationBadges: "spot-elevation-badges",
@@ -53,6 +57,8 @@ export const LAYER_IDS = {
 
 export const CLICKABLE_PLACE_LAYER_IDS = [
   LAYER_IDS.officialBarangayLabels,
+  LAYER_IDS.officialCityLabels,
+  LAYER_IDS.provincesOnlyLabels,
   LAYER_IDS.placeLabelsBarangay,
   LAYER_IDS.placeLabelsTown,
   LAYER_IDS.placeLabelsCity,
@@ -78,8 +84,30 @@ export const OFFICIAL_BARANGAY_ONLY_LAYER_IDS = [
 export const PLACE_MODE_LAYER_IDS = [
   LAYER_IDS.adminBoundariesSubtle,
   ...NON_BARANGAY_PLACE_LAYER_IDS,
+  LAYER_IDS.provincesOnlyLabels,
+  LAYER_IDS.officialCityLabels,
   ...OFFICIAL_BARANGAY_ONLY_LAYER_IDS,
 ] as const;
+
+export interface PlaceLayerVisibilityMap {
+  referenceLabels: "visible" | "none";
+  adminBoundaries: "visible" | "none";
+  allModeLayers: "visible" | "none";
+  provincesOnly: "visible" | "none";
+  citiesOnly: "visible" | "none";
+  barangaysOnly: "visible" | "none";
+}
+
+export function getPlaceLayerVisibility(mode: PlaceLabelsMode): PlaceLayerVisibilityMap {
+  return {
+    referenceLabels: mode === "off" ? "visible" : "none",
+    adminBoundaries: mode === "off" ? "none" : "visible",
+    allModeLayers: mode === "all" ? "visible" : "none",
+    provincesOnly: mode === "provinces" ? "visible" : "none",
+    citiesOnly: mode === "cities" ? "visible" : "none",
+    barangaysOnly: mode === "barangays" ? "visible" : "none",
+  };
+}
 
 export const SOURCE_IDS = {
   darkTopo: "dark-topo",
@@ -90,6 +118,7 @@ export const SOURCE_IDS = {
   contours: "contours",
   buildings: "openfreemap-buildings",
   phProvinces: "ph-provinces",
+  officialCityLabels: "official-city-labels",
   officialBarangayBorders: "official-barangay-borders",
   officialBarangayLabels: "official-barangay-labels",
   selectedPlaceBoundary: "selected-place-boundary",
@@ -202,6 +231,7 @@ interface BuildStyleParams {
   showBuildings: boolean;
   clickablePlaces: boolean;
   barangaysOnly?: boolean;
+  placeLabelsMode?: PlaceLabelsMode;
 }
 
 export function buildPhilippinesMapStyle({
@@ -215,15 +245,19 @@ export function buildPhilippinesMapStyle({
   showBuildings,
   clickablePlaces,
   barangaysOnly = false,
+  placeLabelsMode,
 }: BuildStyleParams): StyleSpecification {
   const isSatellite = basemap === "satellite";
   const contourVisibility = showContours ? "visible" : "none";
   const spotVisibility = showSpotBadges ? "visible" : "none";
   const buildingsVisibility = showBuildings ? "visible" : "none";
-  const placesVisibility = clickablePlaces ? "visible" : "none";
-  const nonBarangayVisibility = clickablePlaces && !barangaysOnly ? "visible" : "none";
-  const officialBarangayVisibility = clickablePlaces && barangaysOnly ? "visible" : "none";
-  const referenceLabelsVisibility = clickablePlaces ? "none" : "visible";
+  const resolvedMode: PlaceLabelsMode =
+    placeLabelsMode ?? (clickablePlaces ? (barangaysOnly ? "barangays" : "all") : "off");
+  const placeVis = getPlaceLayerVisibility(resolvedMode);
+  const placesVisibility = placeVis.adminBoundaries;
+  const nonBarangayVisibility = placeVis.allModeLayers;
+  const officialBarangayVisibility = placeVis.barangaysOnly;
+  const referenceLabelsVisibility = placeVis.referenceLabels;
 
   return {
     version: 8,
@@ -291,6 +325,10 @@ export function buildPhilippinesMapStyle({
       [SOURCE_IDS.phProvinces]: {
         type: "geojson",
         data: PH_PROVINCE_LABELS_GEOJSON,
+      },
+      [SOURCE_IDS.officialCityLabels]: {
+        type: "geojson",
+        data: EMPTY_OFFICIAL_CITY_LABELS,
       },
       [SOURCE_IDS.officialBarangayBorders]: {
         type: "geojson",
@@ -788,6 +826,53 @@ export function buildPhilippinesMapStyle({
           "text-halo-color": "rgba(13, 13, 11, 0.94)",
           "text-halo-width": 1.7,
           "text-halo-blur": 0.25,
+        },
+      },
+      // Provinces Only mode: renders ALL 83 Philippine provinces simultaneously at max zoom out
+      {
+        id: LAYER_IDS.provincesOnlyLabels,
+        type: "symbol",
+        source: SOURCE_IDS.phProvinces,
+        minzoom: 4,
+        layout: {
+          visibility: placeVis.provincesOnly,
+          "symbol-sort-key": ["get", "rank"],
+          "text-field": ["upcase", ["get", "name"]],
+          "text-font": ["Noto Sans Bold"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 4.5, 7.6, 5.5, 8.8, 7.5, 11, 10.5, 13],
+          "text-letter-spacing": 0.05,
+          "text-max-width": 7.5,
+          "text-padding": 1,
+          "text-allow-overlap": true,
+          "text-ignore-placement": true,
+          "text-optional": false,
+        },
+        paint: {
+          "text-color": "#efd0a8",
+          "text-halo-color": "rgba(11, 11, 10, 0.96)",
+          "text-halo-width": 1.6,
+          "text-halo-blur": 0.25,
+        },
+      },
+      // Official 2026 PSA PSGC Cities Only (all 149 Philippine cities)
+      {
+        id: LAYER_IDS.officialCityLabels,
+        type: "symbol",
+        source: SOURCE_IDS.officialCityLabels,
+        minzoom: 4,
+        layout: {
+          visibility: placeVis.citiesOnly,
+          "text-field": ["get", "name"],
+          "text-font": ["Noto Sans Bold"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 4.5, 9, 7, 11, 10, 13, 13, 14.5],
+          "text-max-width": 8.5,
+          "text-padding": 4,
+        },
+        paint: {
+          "text-color": "#f7f2e8",
+          "text-halo-color": "rgba(12, 12, 10, 0.96)",
+          "text-halo-width": 1.85,
+          "text-halo-blur": 0.3,
         },
       },
       // Official 2026 PSA PSGC Barangays Only (excludes OSM subdivisions, puroks, and sitios)

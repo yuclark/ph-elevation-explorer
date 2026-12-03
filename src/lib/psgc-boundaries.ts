@@ -1466,3 +1466,95 @@ export async function findOfficialBarangayAtPoint(
 
   return null;
 }
+
+export interface OfficialCityLabelProperties {
+  code: string;
+  name: string;
+  officialName: string;
+  provName: string;
+  regionName: string;
+  tier: "city";
+  class: "city";
+}
+
+export type OfficialCityLabelCollection = FeatureCollection<
+  Point,
+  OfficialCityLabelProperties
+>;
+
+export const EMPTY_OFFICIAL_CITY_LABELS: OfficialCityLabelCollection = {
+  type: "FeatureCollection",
+  features: [],
+};
+
+/**
+ * Formats official PSGC city names into crisp map labels
+ * (e.g. "City of Panabo" -> "Panabo City", "City of Manila" -> "Manila").
+ */
+export function formatOfficialCityLabel(rawName: string): string {
+  const trimmed = rawName.trim();
+  if (/^City of Manila$/i.test(trimmed)) return "Manila";
+  if (/^City of /i.test(trimmed)) {
+    const rest = trimmed.slice(8).trim();
+    return /\bCity$/i.test(rest) ? rest : `${rest} City`;
+  }
+  return trimmed;
+}
+
+/**
+ * Builds a GeoJSON Point collection of all official PSA PSGC cities (`level === "City"`)
+ * directly from the local PSGC index.
+ */
+export function buildOfficialCityLabelsFromIndex(
+  index: PsgcIndex
+): OfficialCityLabelCollection {
+  const provByCode = new Map(index.provdists.map((p) => [p.code, p]));
+  const regByCode = new Map(index.regions.map((r) => [r.code, r]));
+
+  const features: Feature<Point, OfficialCityLabelProperties>[] = [];
+  for (const m of index.municities) {
+    if (m.level !== "City") continue;
+    const [w, s, e, n] = m.bbox;
+    if (!Number.isFinite(w) || !Number.isFinite(s) || !Number.isFinite(e) || !Number.isFinite(n)) {
+      continue;
+    }
+    const prov = provByCode.get(m.provCode);
+    const reg = regByCode.get(m.regCode);
+    const provName = prov && !isNcrDistrict(prov) ? prov.name : "Metro Manila";
+    const regionName = reg ? formatCleanRegionName(reg.name) : "";
+
+    features.push({
+      type: "Feature",
+      properties: {
+        code: m.code,
+        name: formatOfficialCityLabel(m.name),
+        officialName: m.name,
+        provName,
+        regionName,
+        tier: "city",
+        class: "city",
+      },
+      geometry: {
+        type: "Point",
+        coordinates: [(w + e) / 2, (s + n) / 2],
+      },
+    });
+  }
+
+  return {
+    type: "FeatureCollection",
+    features,
+  };
+}
+
+let cachedOfficialCityLabels: OfficialCityLabelCollection | null = null;
+
+export async function loadOfficialCityLabels(
+  signal?: AbortSignal
+): Promise<OfficialCityLabelCollection> {
+  if (cachedOfficialCityLabels) return cachedOfficialCityLabels;
+  const index = await loadPsgcIndex(signal);
+  cachedOfficialCityLabels = buildOfficialCityLabelsFromIndex(index);
+  return cachedOfficialCityLabels;
+}
+

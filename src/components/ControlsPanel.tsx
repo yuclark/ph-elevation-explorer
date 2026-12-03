@@ -6,9 +6,10 @@ import {
   getActiveContourInterval,
   type BasemapId,
   type ElevationUnit,
+  type PlaceLabelsMode,
 } from "@/lib/ph-presets";
 
-export type PlaceLabelsMode = "all" | "barangays" | "off";
+export type { PlaceLabelsMode };
 
 interface ControlsPanelProps {
   basemap: BasemapId;
@@ -27,12 +28,15 @@ interface ControlsPanelProps {
   onToggleBuildings: () => void;
   placeLabelsMode: PlaceLabelsMode;
   onChangePlaceLabelsMode: (mode: PlaceLabelsMode) => void;
+  onFitAllProvinces: () => void;
   onZoomToBarangays: () => void;
   showCoastDistance: boolean;
   coastIndexReady: boolean;
   onToggleCoastDistance: () => void;
   zoom: number;
   spotBadgeCount: number;
+  officialCityCount: number;
+  officialCitiesLoading: boolean;
   officialBarangayCount: number;
   officialBarangaysLoading: boolean;
   mobileOpen: boolean;
@@ -56,12 +60,15 @@ export function ControlsPanel({
   onToggleBuildings,
   placeLabelsMode,
   onChangePlaceLabelsMode,
+  onFitAllProvinces,
   onZoomToBarangays,
   showCoastDistance,
   coastIndexReady,
   onToggleCoastDistance,
   zoom,
   spotBadgeCount,
+  officialCityCount,
+  officialCitiesLoading,
   officialBarangayCount,
   officialBarangaysLoading,
   mobileOpen,
@@ -232,12 +239,16 @@ export function ControlsPanel({
             </div>
           </div>
 
-          {/* Place Labels 3-way selector (clearer than two overlapping switches) */}
+          {/* Place Labels 5-mode selector: All | Provinces | Cities / Barangays | Off */}
           <div className="px-3.5 py-3">
             <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] tracking-[0.06em] text-[#8c877c] uppercase">
               <span>Place Labels</span>
               <span className="text-[#d4955a]">
-                {placeLabelsMode === "barangays"
+                {placeLabelsMode === "provinces"
+                  ? "All 83 Prov"
+                  : placeLabelsMode === "cities"
+                  ? "PSA Cities"
+                  : placeLabelsMode === "barangays"
                   ? "PSA Official"
                   : placeLabelsMode === "all"
                   ? "Clickable"
@@ -247,33 +258,75 @@ export function ControlsPanel({
             <div
               role="radiogroup"
               aria-label="Place labels mode"
-              className="grid grid-cols-3 rounded-[2px] border border-[#ede7db]/15 bg-[#0c0c0b]/70 p-0.5"
+              className="space-y-1 rounded-[2px] border border-[#ede7db]/15 bg-[#0c0c0b]/70 p-0.5"
             >
-              {(
-                [
-                  { id: "all", label: "All" },
-                  { id: "barangays", label: "Barangays" },
-                  { id: "off", label: "Off" },
-                ] as const
-              ).map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={placeLabelsMode === option.id}
-                  onClick={() => onChangePlaceLabelsMode(option.id)}
-                  className={`min-h-[34px] rounded-[1px] py-1 text-[11.5px] font-medium transition-colors sm:min-h-0 sm:py-1 sm:text-[11px] ${
-                    placeLabelsMode === option.id
-                      ? "bg-[#ede7db] text-[#111110]"
-                      : "text-[#9c968b] hover:text-[#ede7db]"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
+              <div className="grid grid-cols-3 gap-0.5">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "provinces", label: "Provinces" },
+                    { id: "cities", label: "Cities" },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={placeLabelsMode === option.id}
+                    onClick={() => onChangePlaceLabelsMode(option.id)}
+                    className={`min-h-[34px] rounded-[1px] py-1 text-[11.5px] font-medium transition-colors sm:min-h-0 sm:py-1 sm:text-[11px] ${
+                      placeLabelsMode === option.id
+                        ? "bg-[#ede7db] text-[#111110]"
+                        : "text-[#9c968b] hover:text-[#ede7db]"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-0.5">
+                {(
+                  [
+                    { id: "barangays", label: "Barangays" },
+                    { id: "off", label: "Off" },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={placeLabelsMode === option.id}
+                    onClick={() => onChangePlaceLabelsMode(option.id)}
+                    className={`min-h-[34px] rounded-[1px] py-1 text-[11.5px] font-medium transition-colors sm:min-h-0 sm:py-1 sm:text-[11px] ${
+                      placeLabelsMode === option.id
+                        ? "bg-[#ede7db] text-[#111110]"
+                        : "text-[#9c968b] hover:text-[#ede7db]"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2 text-[10.5px] leading-snug text-[#8c877c]">
-              {placeLabelsMode === "barangays" ? (
+              {placeLabelsMode === "provinces" ? (
+                <>
+                  <span>All provinces visible at max zoom out</span>
+                  <button
+                    type="button"
+                    onClick={onFitAllProvinces}
+                    className="shrink-0 font-mono text-[10px] text-[#d4955a] underline-offset-2 hover:underline"
+                  >
+                    Fit all
+                  </button>
+                </>
+              ) : placeLabelsMode === "cities" ? (
+                officialCitiesLoading ? (
+                  <span>Loading official PSA cities…</span>
+                ) : (
+                  <span>{officialCityCount || 149} official Philippine cities</span>
+                )
+              ) : placeLabelsMode === "barangays" ? (
                 zoom < 10.5 ? (
                   <>
                     <span>Zoom in to view official barangays</span>

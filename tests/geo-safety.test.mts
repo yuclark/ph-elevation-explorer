@@ -36,9 +36,11 @@ const {
   queryNearestCoastDistance,
 } = await import("../src/lib/coast-distance.ts");
 const {
+  buildOfficialCityLabelsFromIndex,
   compareSubdivisionNames,
   computePolygonLabelPoint,
   findMunisIntersectingBounds,
+  formatOfficialCityLabel,
   isPointInGeometry,
   loadOfficialBarangaysInBounds,
   loadSubdivisionsForBoundary,
@@ -46,7 +48,9 @@ const {
   resolvePsgcBoundary,
   setPsgcIndexForTesting,
 } = await import("../src/lib/psgc-boundaries.ts");
-const { buildPhilippinesMapStyle, LAYER_IDS } = await import("../src/lib/map-style.ts");
+const { buildPhilippinesMapStyle, getPlaceLayerVisibility, LAYER_IDS } = await import(
+  "../src/lib/map-style.ts"
+);
 const {
   buildAccuracyCircleGeoJSON,
   formatAccuracy,
@@ -610,4 +614,53 @@ test("location tracker validates Philippine bounds, formats accuracy/errors, and
   // Radius roughly 120m from center
   const sampleDistKm = haversineDistanceKm(125.684, 7.308, coords[0][0], coords[0][1]);
   assert.ok(sampleDistKm > 0.1 && sampleDistKm < 0.14, `got ${sampleDistKm}km`);
+});
+
+test("Provinces Only and Cities Only modes isolate layers and render all provinces at max zoom out", () => {
+  // Visibility matrix across all 5 place label modes
+  assert.equal(getPlaceLayerVisibility("provinces").provincesOnly, "visible");
+  assert.equal(getPlaceLayerVisibility("provinces").citiesOnly, "none");
+  assert.equal(getPlaceLayerVisibility("provinces").allModeLayers, "none");
+  assert.equal(getPlaceLayerVisibility("provinces").barangaysOnly, "none");
+
+  assert.equal(getPlaceLayerVisibility("cities").citiesOnly, "visible");
+  assert.equal(getPlaceLayerVisibility("cities").provincesOnly, "none");
+  assert.equal(getPlaceLayerVisibility("cities").allModeLayers, "none");
+  assert.equal(getPlaceLayerVisibility("cities").barangaysOnly, "none");
+
+  // Provinces Only layer allows full overlap & ignores placement so all 83 provinces appear at max zoom out
+  const provStyle = buildPhilippinesMapStyle({
+    contourTileUrl: "https://example.com/{z}/{x}/{y}",
+    basemap: "dark-topo",
+    unit: "m",
+    exaggeration: 1.5,
+    showTerrain: true,
+    showContours: true,
+    showSpotBadges: true,
+    showBuildings: true,
+    clickablePlaces: true,
+    placeLabelsMode: "provinces",
+  });
+  const provOnlyLayer = provStyle.layers.find((l) => l.id === LAYER_IDS.provincesOnlyLabels) as
+    | { layout?: Record<string, unknown>; minzoom?: number }
+    | undefined;
+  assert.ok(provOnlyLayer);
+  assert.equal(provOnlyLayer.layout?.visibility, "visible");
+  assert.equal(provOnlyLayer.layout?.["text-allow-overlap"], true);
+  assert.equal(provOnlyLayer.layout?.["text-ignore-placement"], true);
+  assert.ok((provOnlyLayer.minzoom ?? 0) <= 4.5);
+
+  // Official PSGC cities dataset contains all 149 Philippine cities with crisp formatted names
+  const raw = readFileSync(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/data/ph-psgc-index.json"),
+    "utf8"
+  );
+  const cityCollection = buildOfficialCityLabelsFromIndex(JSON.parse(raw));
+  assert.equal(cityCollection.features.length, 149);
+  assert.equal(formatOfficialCityLabel("City of Panabo"), "Panabo City");
+  assert.equal(formatOfficialCityLabel("City of Manila"), "Manila");
+  assert.equal(formatOfficialCityLabel("Quezon City"), "Quezon City");
+  assert.ok(cityCollection.features.some((f) => f.properties.name === "Panabo City"));
+  assert.ok(cityCollection.features.some((f) => f.properties.name === "Manila"));
+  assert.ok(cityCollection.features.some((f) => f.properties.name === "Davao City"));
 });

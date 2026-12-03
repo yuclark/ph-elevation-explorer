@@ -1,5 +1,6 @@
 export type ElevationUnit = "m" | "ft";
 export type BasemapId = "dark-topo" | "satellite";
+export type PlaceLabelsMode = "all" | "provinces" | "cities" | "barangays" | "off";
 
 export interface TerrainPreset {
   id: string;
@@ -26,8 +27,14 @@ export const PH_MAX_BOUNDS: [[number, number], [number, number]] = [
   [127.5, 21.5],
 ];
 
-export const PH_MIN_ZOOM = 5;
+export const PH_MIN_ZOOM = 4.5;
 export const PH_MAX_ZOOM = 17.5;
+
+/** Full archipelago bounding box covering Batanes (north) to Tawi-Tawi (south). */
+export const PH_ALL_PROVINCES_BOUNDS: [[number, number], [number, number]] = [
+  [116.8, 4.55],
+  [126.7, 20.95],
+];
 
 export const OPENFREEMAP_TILEJSON_URL = "https://tiles.openfreemap.org/planet";
 
