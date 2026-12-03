@@ -8,9 +8,9 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import mlcontour from "maplibre-contour";
 import {
   PH_ALL_PROVINCES_BOUNDS,
+  PH_CAMERA_MAX_BOUNDS,
   PH_CONTOUR_THRESHOLDS,
   PH_INITIAL_VIEW,
-  PH_MAX_BOUNDS,
   PH_MAX_ZOOM,
   PH_MIN_ZOOM,
   PH_TERRAIN_PRESETS,
@@ -1067,7 +1067,7 @@ export function PhilippinesElevationExplorer() {
       bearing: initialBearing,
       minZoom: PH_MIN_ZOOM,
       maxZoom: PH_MAX_ZOOM,
-      maxBounds: PH_MAX_BOUNDS,
+      maxBounds: PH_CAMERA_MAX_BOUNDS,
       maxPitch: 78,
       doubleClickZoom: false,
       touchPitch: true,
@@ -1311,6 +1311,8 @@ export function PhilippinesElevationExplorer() {
         ? extractPlaceAtPoint(map, e.point, e.lngLat, 3)
         : null;
 
+      searchMarkerRef.current?.remove();
+      searchMarkerRef.current = null;
       lockedMarkerRef.current?.remove();
       const lockEl = document.createElement("div");
       lockEl.className = "ph-lock-marker";

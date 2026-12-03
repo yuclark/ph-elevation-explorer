@@ -22,9 +22,20 @@ export const PH_INITIAL_VIEW = {
   bearing: 0,
 };
 
+/** Strict geographic bounds of the Philippine archipelago (for GPS & URL validation). */
 export const PH_MAX_BOUNDS: [[number, number], [number, number]] = [
   [115.5, 4.2],
   [127.5, 21.5],
+];
+
+/**
+ * MapLibre camera panning bounds with horizontal sea margin so widescreen desktop
+ * viewports (16:9 / 16:10) can zoom out to show the entire archipelago from
+ * Batanes (20.9°N) to Tawi-Tawi (4.6°N) simultaneously.
+ */
+export const PH_CAMERA_MAX_BOUNDS: [[number, number], [number, number]] = [
+  [104.0, 2.5],
+  [139.0, 23.0],
 ];
 
 export const PH_MIN_ZOOM = 4.5;
