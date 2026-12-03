@@ -1,8 +1,8 @@
-# Lupain — Philippine 3D Relief & Boundary Atlas
+# Mga Lupain — Philippine 3D Relief & Boundary Atlas
 
 Interactive 3D elevation, coastline, and official PSA administrative boundary atlas of the Philippine archipelago, built with Next.js (App Router), TypeScript, Tailwind CSS, MapLibre GL JS, and `maplibre-contour`.
 
-**Live Deployment:** https://ph-elevation-explorer.yuclark-kino.workers.dev
+**Live Deployment:** https://mgalupain.pages.dev
 
 ## Features
 
@@ -25,12 +25,12 @@ npm install
 npm run dev
 ```
 
-## Build & Cloudflare Deployment
+## Build & Cloudflare Pages Deployment
 
-The app exports as a static Next.js site (`out/`) and deploys to Cloudflare Workers Static Assets:
+The app exports as a static Next.js site (`out/`) and deploys to Cloudflare Pages (`https://mgalupain.pages.dev`):
 
 ```bash
 npm run build
 ```
 
-Configured via `wrangler.jsonc` / Cloudflare Workers Static Assets pointing to `./out`.
+Configured via `wrangler.jsonc` pointing to `./out`.
