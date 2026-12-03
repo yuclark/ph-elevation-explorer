@@ -162,6 +162,10 @@ export function ControlsPanel({
                 drag, or two-finger drag on mobile.
               </li>
               <li>
+                <span className="text-[#ede7db]">Double-click anywhere</span> to lock that
+                spot&apos;s elevation and sea-level readout.
+              </li>
+              <li>
                 <span className="text-[#ede7db]">Live GPS</span> tracks your position and detects
                 your current barangay automatically.
               </li>
