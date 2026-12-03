@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Eye, Link2, Lock, Unlock } from "lucide-react";
+import { Check, Eye, Link2, X } from "lucide-react";
 import {
   formatElevation,
   getActiveContourInterval,
@@ -115,9 +115,7 @@ export function ElevationHud({
   })();
 
   const sourceTag =
-    isLocked || cursor?.source === "locked"
-      ? "LOCK"
-      : cursor?.source === "gps"
+    cursor?.source === "gps"
       ? "GPS"
       : cursor?.source === "tap"
       ? "TAP"
@@ -129,46 +127,27 @@ export function ElevationHud({
     ? `${Math.abs(cursor.lat).toFixed(3)}°${cursor.lat >= 0 ? "N" : "S"} ${Math.abs(
         cursor.lng
       ).toFixed(3)}°${cursor.lng >= 0 ? "E" : "W"}`
-    : "Tap or double-click to lock";
+    : "Hover or tap terrain";
 
   const formattedCoordsFull = cursor
     ? `${Math.abs(cursor.lat).toFixed(4)}°${cursor.lat >= 0 ? "N" : "S"}  ${Math.abs(
         cursor.lng
       ).toFixed(4)}°${cursor.lng >= 0 ? "E" : "W"}`
-    : "Hover for elevation · Double-click to lock";
+    : "Hover for elevation · Double-click to hold";
 
   return (
     <div className="pointer-events-auto">
-      <div
-        className={`atlas-panel rounded-[3px] px-2.5 py-2 transition-colors sm:px-3.5 sm:py-2.5 ${
-          isLocked ? "border-[#d4955a]/75" : ""
-        }`}
-      >
-        {isLocked && (
-          <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-[#d4955a]/25 pb-1.5 font-mono text-[9.5px] uppercase">
-            <span className="flex min-w-0 items-center gap-1.5 text-[#d4955a]">
-              <Lock className="h-2.5 w-2.5 shrink-0" />
-              <span className="truncate tracking-[0.08em]">
-                {cursor?.label ? `Locked · ${cursor.label}` : "Locked · Elev & Sea Level"}
-              </span>
-            </span>
-            {onUnlock && (
-              <button
-                type="button"
-                onClick={onUnlock}
-                title="Unlock elevation and sea-level readout (Esc)"
-                className="flex shrink-0 items-center gap-1 rounded-[2px] border border-[#d4955a]/50 bg-[#d4955a]/15 px-1.5 py-0.5 text-[9px] tracking-[0.05em] text-[#f3ede1] transition-colors hover:bg-[#d4955a]/25"
-              >
-                <Unlock className="h-2.5 w-2.5" />
-                <span>Unlock</span>
-              </button>
-            )}
-          </div>
-        )}
-        {/* Elevation + Coast Distance + Zoom row */}
-        <div className="flex items-baseline justify-between gap-2 sm:gap-3">
-          <div className="flex min-w-0 items-baseline gap-2 sm:gap-2.5">
+      <div className="atlas-panel rounded-[3px] px-2.5 py-2 sm:px-3.5 sm:py-2.5">
+        {/* Row 1: Elevation + Coast / Sea-level distance (full width, never collides with zoom) */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
             <div className="flex shrink-0 items-baseline gap-1.5">
+              {isLocked && (
+                <span
+                  className="h-1.5 w-1.5 shrink-0 self-center rounded-full bg-[#d4955a]"
+                  aria-hidden="true"
+                />
+              )}
               <span className="font-mono text-[9.5px] tracking-[0.1em] text-[#8c877c] uppercase sm:text-[10px]">
                 {sourceTag}
               </span>
@@ -206,7 +185,7 @@ export function ElevationHud({
                   </span>
                   {coastDisplay.suffix && (
                     <span
-                      className={`font-mono text-[9px] tracking-[0.04em] sm:text-[9.5px] ${
+                      className={`font-mono text-[9px] tracking-[0.04em] whitespace-nowrap sm:text-[9.5px] ${
                         coastDisplay.isOffshore ? "text-[#7fa7bb]" : "text-[#d4955a]"
                       }`}
                     >
@@ -218,7 +197,25 @@ export function ElevationHud({
             )}
           </div>
 
-          <div className="flex shrink-0 items-baseline gap-1.5 font-mono text-[10px] whitespace-nowrap tabular-nums text-[#9c968b] sm:gap-2 sm:text-[10.5px]">
+          {isLocked && onUnlock && (
+            <button
+              type="button"
+              onClick={onUnlock}
+              aria-label="Release pinned elevation"
+              title="Release pinned point (Esc)"
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] text-[#8c877c] transition-colors hover:bg-[#ede7db]/10 hover:text-[#f3ede1]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Row 2: Coordinates on left, Zoom / Pitch / Bearing on right */}
+        <div className="mt-1.5 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/10 pt-1.5 font-mono text-[10px] tabular-nums text-[#938d82]">
+          <span className="min-w-0 truncate" title={formattedCoordsFull}>
+            {formattedCoords}
+          </span>
+          <div className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap text-[#9c968b] sm:gap-2">
             <span>
               <span className="text-[#706b62]">Z</span>
               {zoom.toFixed(1)}
@@ -228,17 +225,12 @@ export function ElevationHud({
           </div>
         </div>
 
-        {/* Hairline telemetry strip + Street View trigger */}
-        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#ede7db]/10 pt-1.5 font-mono text-[10px] tabular-nums text-[#938d82] sm:mt-2">
-          <span className="min-w-0 truncate" title={formattedCoordsFull}>
-            {formattedCoords}
+        {/* Row 3: Contour interval + Share / Street View actions */}
+        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#ede7db]/8 pt-1.5 font-mono text-[9.5px] tabular-nums">
+          <span className="truncate text-[#d4955a]">
+            {contourInterval ?? (cursor?.label ? cursor.label : "")}
           </span>
           <div className="flex shrink-0 items-center gap-1.5">
-            {contourInterval && (
-              <span className="hidden text-[9.5px] whitespace-nowrap text-[#d4955a] sm:inline">
-                {contourInterval}
-              </span>
-            )}
             <button
               type="button"
               onClick={() => void handleCopyShareLink()}
