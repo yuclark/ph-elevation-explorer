@@ -25,13 +25,13 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: "Pilipinas — Topographic Relief Explorer",
+  title: "Lupain — Philippine 3D Relief & Boundary Atlas",
   description:
-    "Interactive 3D topographic elevation atlas of the Philippine archipelago with Terrarium DEM relief, zoom-adaptive contour lines, and survey spot heights.",
+    "Interactive 3D topographic elevation and official PSA administrative boundary atlas of the Philippines, featuring Terrarium DEM relief, zoom-adaptive contours, nearest-coast distance, 3D buildings, and live GPS tracking.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Pilipinas 3D",
+    title: "Lupain",
   },
 };
 
