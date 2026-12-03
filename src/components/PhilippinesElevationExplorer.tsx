@@ -122,6 +122,7 @@ export function PhilippinesElevationExplorer() {
   const isLoadedRef = useRef(false);
   const searchMarkerRef = useRef<maplibregl.Marker | null>(null);
   const streetViewMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const lockedMarkerRef = useRef<maplibregl.Marker | null>(null);
   const spotTimerRef = useRef<number | null>(null);
   const officialBarangayTimerRef = useRef<number | null>(null);
   const officialBarangayAbortRef = useRef<AbortController | null>(null);
@@ -176,6 +177,7 @@ export function PhilippinesElevationExplorer() {
     bearing: PH_INITIAL_VIEW.bearing,
   });
   const [cursor, setCursor] = useState<CursorTelemetry | null>(null);
+  const [lockedTelemetry, setLockedTelemetry] = useState<CursorTelemetry | null>(null);
 
   const showTerrainRef = useRef(showTerrain);
   const showSpotBadgesRef = useRef(showSpotBadges);
@@ -215,6 +217,14 @@ export function PhilippinesElevationExplorer() {
             }
           : prev
       );
+      setLockedTelemetry((prev) =>
+        prev
+          ? {
+              ...prev,
+              coast: queryNearestCoastDistance(existing, prev.lng, prev.lat),
+            }
+          : prev
+      );
       return;
     }
 
@@ -223,6 +233,14 @@ export function PhilippinesElevationExplorer() {
         if (cancelled) return;
         setCoastIndexReady(true);
         setCursor((prev) =>
+          prev
+            ? {
+                ...prev,
+                coast: queryNearestCoastDistance(index, prev.lng, prev.lat),
+              }
+            : prev
+        );
+        setLockedTelemetry((prev) =>
           prev
             ? {
                 ...prev,
@@ -245,6 +263,12 @@ export function PhilippinesElevationExplorer() {
     const index = getLoadedCoastlineIndex();
     if (!index) return null;
     return queryNearestCoastDistance(index, lng, lat);
+  }, []);
+
+  const clearLockedTelemetry = useCallback(() => {
+    lockedMarkerRef.current?.remove();
+    lockedMarkerRef.current = null;
+    setLockedTelemetry(null);
   }, []);
   const setMapCursor = useCallback((map: MapLibreMap | null, cursorValue: string) => {
     if (!map) return;
@@ -1045,6 +1069,7 @@ export function PhilippinesElevationExplorer() {
       maxZoom: PH_MAX_ZOOM,
       maxBounds: PH_MAX_BOUNDS,
       maxPitch: 78,
+      doubleClickZoom: false,
       touchPitch: true,
       touchZoomRotate: true,
       attributionControl: false,
@@ -1276,6 +1301,41 @@ export function PhilippinesElevationExplorer() {
       });
     };
 
+    // Double-click anywhere to lock its elevation & sea-level / coast distance telemetry
+    const handleDoubleClick = (e: MapMouseEvent) => {
+      e.preventDefault();
+      const { lng, lat } = e.lngLat;
+      const elevationMeters = queryTrueElevationMeters(map, { lng, lat });
+      const coast = computeCoastTelemetry(lng, lat);
+      const hit = clickablePlacesRef.current
+        ? extractPlaceAtPoint(map, e.point, e.lngLat, 3)
+        : null;
+
+      lockedMarkerRef.current?.remove();
+      const lockEl = document.createElement("div");
+      lockEl.className = "ph-lock-marker";
+      lockEl.title = "Locked elevation & sea-level point · Click to unlock";
+      lockEl.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        clearLockedTelemetry();
+      });
+      lockedMarkerRef.current = new maplibregl.Marker({
+        element: lockEl,
+        anchor: "center",
+      })
+        .setLngLat([lng, lat])
+        .addTo(map);
+
+      setLockedTelemetry({
+        lng,
+        lat,
+        elevationMeters,
+        coast,
+        source: "locked",
+        label: hit?.name,
+      });
+    };
+
     const handleMouseOut = () => {
       setHoveredPlace(null);
       if (!streetViewModeRef.current) {
@@ -1299,6 +1359,7 @@ export function PhilippinesElevationExplorer() {
     map.on("dragstart", handleDragStart);
     map.on("mousemove", handleMouseMove);
     map.on("click", handleClick);
+    map.on("dblclick", handleDoubleClick);
     map.on("mouseout", handleMouseOut);
 
     return () => {
@@ -1327,6 +1388,8 @@ export function PhilippinesElevationExplorer() {
       searchMarkerRef.current = null;
       streetViewMarkerRef.current?.remove();
       streetViewMarkerRef.current = null;
+      lockedMarkerRef.current?.remove();
+      lockedMarkerRef.current = null;
       boundaryAbortRef.current?.abort();
       boundaryAbortRef.current = null;
       subdivisionAbortRef.current?.abort();
@@ -1610,6 +1673,8 @@ export function PhilippinesElevationExplorer() {
         setStreetViewMode(false);
       } else if (mobileControlsOpen) {
         setMobileControlsOpen(false);
+      } else if (lockedTelemetry) {
+        clearLockedTelemetry();
       } else if (selectedPlace) {
         clearSelectedPlace();
         setActiveLabel(null);
@@ -1623,7 +1688,7 @@ export function PhilippinesElevationExplorer() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [clearSelectedPlace, mobileControlsOpen, selectedPlace, streetViewPoint]);
+  }, [clearLockedTelemetry, clearSelectedPlace, lockedTelemetry, mobileControlsOpen, selectedPlace, streetViewPoint]);
 
   // Sync map when navigating back/forward through shared URLs
   useEffect(() => {
@@ -2179,7 +2244,7 @@ export function PhilippinesElevationExplorer() {
               />
             )}
             <ElevationHud
-              cursor={cursor}
+              cursor={lockedTelemetry ?? cursor}
               zoom={camera.zoom}
               pitch={camera.pitch}
               bearing={camera.bearing}
@@ -2188,6 +2253,8 @@ export function PhilippinesElevationExplorer() {
               showCoastDistance={showCoastDistance}
               coastIndexReady={coastIndexReady}
               streetViewMode={streetViewMode}
+              isLocked={Boolean(lockedTelemetry)}
+              onUnlock={clearLockedTelemetry}
               onToggleStreetViewMode={() => {
                 setStreetViewMode((prev) => {
                   const next = !prev;

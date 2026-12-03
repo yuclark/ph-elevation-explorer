@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Eye, Link2 } from "lucide-react";
+import { Check, Eye, Link2, Lock, Unlock } from "lucide-react";
 import {
   formatElevation,
   getActiveContourInterval,
@@ -18,7 +18,8 @@ export interface CursorTelemetry {
   lat: number;
   elevationMeters: number | null;
   coast?: CoastDistanceResult | null;
-  source?: "cursor" | "tap" | "center" | "gps";
+  source?: "cursor" | "tap" | "center" | "gps" | "locked";
+  label?: string;
 }
 
 interface ElevationHudProps {
@@ -32,6 +33,8 @@ interface ElevationHudProps {
   coastIndexReady: boolean;
   streetViewMode: boolean;
   onToggleStreetViewMode: () => void;
+  isLocked?: boolean;
+  onUnlock?: () => void;
 }
 
 export function ElevationHud({
@@ -45,6 +48,8 @@ export function ElevationHud({
   coastIndexReady,
   streetViewMode,
   onToggleStreetViewMode,
+  isLocked = false,
+  onUnlock,
 }: ElevationHudProps) {
   const [copiedLink, setCopiedLink] = useState(false);
   const copiedTimerRef = useRef<number | null>(null);
@@ -110,7 +115,9 @@ export function ElevationHud({
   })();
 
   const sourceTag =
-    cursor?.source === "gps"
+    isLocked || cursor?.source === "locked"
+      ? "LOCK"
+      : cursor?.source === "gps"
       ? "GPS"
       : cursor?.source === "tap"
       ? "TAP"
@@ -122,17 +129,42 @@ export function ElevationHud({
     ? `${Math.abs(cursor.lat).toFixed(3)}°${cursor.lat >= 0 ? "N" : "S"} ${Math.abs(
         cursor.lng
       ).toFixed(3)}°${cursor.lng >= 0 ? "E" : "W"}`
-    : "Tap or hover terrain";
+    : "Tap or double-click to lock";
 
   const formattedCoordsFull = cursor
     ? `${Math.abs(cursor.lat).toFixed(4)}°${cursor.lat >= 0 ? "N" : "S"}  ${Math.abs(
         cursor.lng
       ).toFixed(4)}°${cursor.lng >= 0 ? "E" : "W"}`
-    : "Hover or tap terrain for elevation";
+    : "Hover for elevation · Double-click to lock";
 
   return (
     <div className="pointer-events-auto">
-      <div className="atlas-panel rounded-[3px] px-2.5 py-2 sm:px-3.5 sm:py-2.5">
+      <div
+        className={`atlas-panel rounded-[3px] px-2.5 py-2 transition-colors sm:px-3.5 sm:py-2.5 ${
+          isLocked ? "border-[#d4955a]/75" : ""
+        }`}
+      >
+        {isLocked && (
+          <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-[#d4955a]/25 pb-1.5 font-mono text-[9.5px] uppercase">
+            <span className="flex min-w-0 items-center gap-1.5 text-[#d4955a]">
+              <Lock className="h-2.5 w-2.5 shrink-0" />
+              <span className="truncate tracking-[0.08em]">
+                {cursor?.label ? `Locked · ${cursor.label}` : "Locked · Elev & Sea Level"}
+              </span>
+            </span>
+            {onUnlock && (
+              <button
+                type="button"
+                onClick={onUnlock}
+                title="Unlock elevation and sea-level readout (Esc)"
+                className="flex shrink-0 items-center gap-1 rounded-[2px] border border-[#d4955a]/50 bg-[#d4955a]/15 px-1.5 py-0.5 text-[9px] tracking-[0.05em] text-[#f3ede1] transition-colors hover:bg-[#d4955a]/25"
+              >
+                <Unlock className="h-2.5 w-2.5" />
+                <span>Unlock</span>
+              </button>
+            )}
+          </div>
+        )}
         {/* Elevation + Coast Distance + Zoom row */}
         <div className="flex items-baseline justify-between gap-2 sm:gap-3">
           <div className="flex min-w-0 items-baseline gap-2 sm:gap-2.5">
