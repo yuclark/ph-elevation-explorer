@@ -138,16 +138,15 @@ export function SubdivisionSidebar({
                 <button
                   type="button"
                   onClick={() => onSelectParent(backChip)}
-                  title={`Back to ${backChip.name}`}
+                  title={`Back to ${backChip.name} (${formatPlaceTierLabel(backChip.tier)})`}
                   className="flex min-w-0 items-center gap-1 rounded-[2px] border border-[#ede7db]/14 bg-[#ede7db]/[0.04] px-1.5 py-0.5 font-mono text-[9.5px] text-[#cfc8ba] transition-colors hover:border-[#f26b55]/60 hover:text-[#f3ede1]"
                 >
                   <ArrowLeft className="h-2.5 w-2.5 shrink-0 text-[#f26b55]" />
                   <span className="truncate">{backChip.name}</span>
                 </button>
               ) : (
-                <span className="flex items-center gap-1.5 font-mono text-[9.5px] tracking-[0.1em] text-[#f26b55] uppercase">
-                  <span className="h-2 w-2 rounded-full bg-[#f26b55]" aria-hidden="true" />
-                  {formatPlaceTierLabel(parentTier)}
+                <span className="font-mono text-[9.5px] tracking-[0.08em] text-[#7c776d] uppercase">
+                  Philippines
                 </span>
               )}
             </div>
@@ -203,29 +202,38 @@ export function SubdivisionSidebar({
             </div>
           </div>
 
-          {/* Parent name + count */}
-          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+          {/* Parent name + explicit place type label + subdivision count */}
+          <div className="mt-1.5">
             <button
               type="button"
               onClick={() => onFocusParent(parentBoundary)}
-              className="min-w-0 truncate text-left text-[14.5px] font-medium text-[#f3ede1] transition-colors hover:text-[#f26b55]"
-              title={`Highlight entire ${parentTitle}`}
+              className="block w-full truncate text-left text-[15px] leading-snug font-medium text-[#f3ede1] transition-colors hover:text-[#f26b55]"
+              title={`Highlight entire ${parentTitle} (${formatPlaceTierLabel(parentTier)})`}
             >
               {parentTitle}
             </button>
-            {status === "ready" && list && (
-              <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#9c968b]">
-                {list.items.length} {childLabel}
+            <div className="mt-0.5 flex items-baseline justify-between gap-2 font-mono text-[10px]">
+              <span className="flex items-center gap-1.5 tracking-[0.08em] text-[#d4955a] uppercase">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#f26b55]" aria-hidden="true" />
+                {formatPlaceTierLabel(parentTier)}
               </span>
-            )}
+              {status === "ready" && list && (
+                <span className="shrink-0 tabular-nums text-[#9c968b]">
+                  {list.items.length} {childLabel}
+                </span>
+              )}
+            </div>
           </div>
 
-          {/* Active child barangay indicator pill */}
+          {/* Active child indicator with explicit place type (e.g. Barangay / City / Municipality) */}
           {activeChildName && (
-            <div className="mt-1.5 flex items-center justify-between gap-2 rounded-[2px] border border-[#f26b55]/35 bg-[#f26b55]/10 px-2 py-1">
-              <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-[#f3ede1]">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#f26b55]" />
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-[2px] border border-[#f26b55]/35 bg-[#f26b55]/10 px-2 py-1">
+              <span className="flex min-w-0 items-baseline gap-1.5 text-[11.5px] text-[#f3ede1]">
+                <span className="h-1.5 w-1.5 shrink-0 self-center rounded-full bg-[#f26b55]" />
                 <span className="truncate font-medium">{activeChildName}</span>
+                <span className="shrink-0 font-mono text-[9px] tracking-[0.06em] text-[#d4955a] uppercase">
+                  {formatPlaceTierLabel(activeBoundary?.tier ?? "barangay")}
+                </span>
               </span>
               <div className="flex shrink-0 items-center gap-2">
                 {activeBoundary && (
@@ -331,11 +339,11 @@ export function SubdivisionSidebar({
                           </span>
                           <span className="flex shrink-0 items-center gap-1.5">
                             <span
-                              className={`font-mono text-[9px] tracking-[0.05em] ${
+                              className={`font-mono text-[9.5px] tracking-[0.04em] ${
                                 isActive ? "text-[#f26b55]" : "text-[#7c776d]"
                               }`}
                             >
-                              {item.levelTag}
+                              {formatPlaceTierLabel(item.tier)}
                             </span>
                             {isDrillable ? (
                               <ChevronRight className="h-3 w-3 text-[#7c776d]" />

@@ -62,22 +62,19 @@ export function PlaceRegionCard({
   };
 
   return (
-    <div className="pointer-events-auto w-full max-w-[300px]">
+    <div className="pointer-events-auto w-full sm:w-[320px]">
       <div className="atlas-panel rounded-[3px] p-3">
-        {/* Header row: tier badge + close button */}
+        {/* Header row: place type label + close button */}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.1em] uppercase">
               <span
-                className={`h-2 w-2 shrink-0 rounded-full ${
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                   status === "loading" ? "animate-pulse bg-[#d4955a]" : "bg-[#f26b55]"
                 }`}
                 aria-hidden="true"
               />
-              <span className="text-[#f26b55]">{formatPlaceTierLabel(activeTier)}</span>
-              {status === "ready" && (
-                <span className="text-[#7c776d]">· Boundary</span>
-              )}
+              <span className="text-[#d4955a]">{formatPlaceTierLabel(activeTier)}</span>
             </div>
 
             <div className="mt-1 truncate text-[14px] leading-snug font-medium text-[#f3ede1]">
