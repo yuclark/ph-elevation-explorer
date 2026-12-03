@@ -106,6 +106,7 @@ body {
   border: 1.5px solid #d4955a;
   border-radius: 9999px;
   background: rgba(17, 17, 16, 0.55);
+  pointer-events: none;
 }
 
 .ph-survey-marker::after {
