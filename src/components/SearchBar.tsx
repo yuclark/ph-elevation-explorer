@@ -199,7 +199,7 @@ export function SearchBar({
       {/* Editorial atlas masthead */}
       <div className="mb-1.5 flex items-baseline gap-2 px-0.5 sm:mb-2 sm:gap-2.5">
         <h1 className="font-serif text-[20px] leading-none font-normal tracking-[-0.01em] text-[#f3ede1] sm:text-[22px]">
-          Lupain
+          Mga Lupain
         </h1>
         <span className="h-3 w-px shrink-0 bg-[#ede7db]/20" aria-hidden="true" />
         <p className="truncate font-mono text-[9.5px] tracking-[0.06em] text-[#9b9589] uppercase sm:text-[10px]">
