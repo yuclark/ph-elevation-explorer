@@ -24,9 +24,44 @@ body {
   padding: 0;
   background-color: var(--ink-bg);
   color: var(--bone);
+  color-scheme: dark;
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Sleek dark minimal scrollbars across panels (replaces white Windows native bar) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(237, 231, 219, 0.2) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(237, 231, 219, 0.2);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 149, 90, 0.55);
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 /* Matte architectural survey instrument panel — crisp hairlines, zero neon glow */
