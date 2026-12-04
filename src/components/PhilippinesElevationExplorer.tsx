@@ -168,7 +168,7 @@ export function PhilippinesElevationExplorer() {
   const [officialBarangaysLoading, setOfficialBarangaysLoading] = useState<boolean>(false);
   const [mapReady, setMapReady] = useState<boolean>(false);
 
-  const clickablePlaces = placeLabelsMode !== "off";
+  const clickablePlaces = true;
   const barangaysOnly = placeLabelsMode === "barangays";
 
   const [camera, setCamera] = useState({
@@ -195,7 +195,7 @@ export function PhilippinesElevationExplorer() {
   }, [showSpotBadges]);
   useEffect(() => {
     placeLabelsModeRef.current = placeLabelsMode;
-    clickablePlacesRef.current = placeLabelsMode !== "off";
+    clickablePlacesRef.current = true;
     barangaysOnlyRef.current = placeLabelsMode === "barangays";
   }, [placeLabelsMode]);
   useEffect(() => {
@@ -1609,16 +1609,7 @@ export function PhilippinesElevationExplorer() {
       }
     }
 
-    if (placeLabelsMode === "off") {
-      setHoveredPlace(null);
-      if (!streetViewModeRef.current) {
-        setMapCursor(map, "");
-      }
-      clearSelectedPlace();
-      setActiveLabel(null);
-      replaceUrlLocationState(null);
-      scheduleOfficialBarangaysRefresh(0);
-    } else if (placeLabelsMode === "provinces") {
+    if (placeLabelsMode === "provinces") {
       setHoveredPlace((prev) =>
         prev && prev.tier !== "province" && prev.tier !== "region" ? null : prev
       );

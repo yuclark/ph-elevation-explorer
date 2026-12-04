@@ -100,8 +100,8 @@ export interface PlaceLayerVisibilityMap {
 
 export function getPlaceLayerVisibility(mode: PlaceLabelsMode): PlaceLayerVisibilityMap {
   return {
-    referenceLabels: mode === "off" ? "visible" : "none",
-    adminBoundaries: mode === "off" ? "none" : "visible",
+    referenceLabels: "none",
+    adminBoundaries: "visible",
     allModeLayers: mode === "all" ? "visible" : "none",
     provincesOnly: mode === "provinces" ? "visible" : "none",
     citiesOnly: mode === "cities" ? "visible" : "none",
@@ -252,12 +252,12 @@ export function buildPhilippinesMapStyle({
   const spotVisibility = showSpotBadges ? "visible" : "none";
   const buildingsVisibility = showBuildings ? "visible" : "none";
   const resolvedMode: PlaceLabelsMode =
-    placeLabelsMode ?? (clickablePlaces ? (barangaysOnly ? "barangays" : "all") : "off");
+    placeLabelsMode ?? (barangaysOnly ? "barangays" : "all");
   const placeVis = getPlaceLayerVisibility(resolvedMode);
-  const placesVisibility = placeVis.adminBoundaries;
-  const nonBarangayVisibility = placeVis.allModeLayers;
-  const officialBarangayVisibility = placeVis.barangaysOnly;
-  const referenceLabelsVisibility = placeVis.referenceLabels;
+  const placesVisibility = clickablePlaces ? placeVis.adminBoundaries : "none";
+  const nonBarangayVisibility = clickablePlaces ? placeVis.allModeLayers : "none";
+  const officialBarangayVisibility = clickablePlaces ? placeVis.barangaysOnly : "none";
+  const referenceLabelsVisibility = clickablePlaces ? placeVis.referenceLabels : "visible";
 
   return {
     version: 8,

@@ -1,6 +1,6 @@
 export type ElevationUnit = "m" | "ft";
 export type BasemapId = "dark-topo" | "satellite";
-export type PlaceLabelsMode = "all" | "provinces" | "cities" | "barangays" | "off";
+export type PlaceLabelsMode = "all" | "provinces" | "cities" | "barangays";
 
 export interface TerrainPreset {
   id: string;

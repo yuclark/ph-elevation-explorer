@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, ChevronUp, HelpCircle, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, HelpCircle, SlidersHorizontal, X } from "lucide-react";
 import {
   getActiveContourInterval,
   type BasemapId,
@@ -10,6 +10,8 @@ import {
 } from "@/lib/ph-presets";
 
 export type { PlaceLabelsMode };
+
+const AUTO_MINIMIZE_MS = 10_000;
 
 interface ControlsPanelProps {
   basemap: BasemapId;
@@ -76,24 +78,77 @@ export function ControlsPanel({
 }: ControlsPanelProps) {
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const [showTips, setShowTips] = useState(false);
+  const isHoveredRef = useRef(false);
+  const idleTimerRef = useRef<number | null>(null);
   const contourInterval = getActiveContourInterval(zoom, unit);
+
+  const clearIdleTimer = useCallback(() => {
+    if (idleTimerRef.current !== null) {
+      window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleAutoMinimize = useCallback(() => {
+    clearIdleTimer();
+    if (isHoveredRef.current || showTips) return;
+    idleTimerRef.current = window.setTimeout(() => {
+      idleTimerRef.current = null;
+      if (isHoveredRef.current) return;
+      if (window.innerWidth >= 640) {
+        setDesktopCollapsed(true);
+      } else {
+        onCloseMobile();
+      }
+    }, AUTO_MINIMIZE_MS);
+  }, [clearIdleTimer, onCloseMobile, showTips]);
+
+  // Auto-minimize after 10s of inactivity when open (pauses while hovering or viewing tips)
+  useEffect(() => {
+    const isDesktop = typeof window !== "undefined" && window.innerWidth >= 640;
+    const isExpanded = isDesktop ? !desktopCollapsed : mobileOpen;
+    if (!isExpanded || showTips) {
+      clearIdleTimer();
+      return;
+    }
+    scheduleAutoMinimize();
+    return clearIdleTimer;
+  }, [desktopCollapsed, mobileOpen, showTips, clearIdleTimer, scheduleAutoMinimize]);
+
+  const handleUserInteraction = useCallback(() => {
+    scheduleAutoMinimize();
+  }, [scheduleAutoMinimize]);
 
   return (
     <aside
+      onMouseEnter={() => {
+        isHoveredRef.current = true;
+        clearIdleTimer();
+      }}
+      onMouseLeave={() => {
+        isHoveredRef.current = false;
+        if (!desktopCollapsed && !showTips) {
+          scheduleAutoMinimize();
+        }
+      }}
+      onPointerDown={handleUserInteraction}
+      onClick={handleUserInteraction}
+      onKeyDown={handleUserInteraction}
       className={`pointer-events-auto w-full sm:w-[258px] ${
         mobileOpen ? "block" : "hidden sm:block"
       }`}
     >
-      <div className="atlas-panel max-h-[62dvh] overflow-y-auto rounded-[3px] sm:max-h-[calc(100dvh-20rem)] sm:overflow-y-auto">
-        {/* Header: desktop collapses inline + tips button; mobile shows tips + close */}
+      <div className="atlas-panel max-h-[62dvh] overflow-y-auto rounded-[6px] sm:max-h-[calc(100dvh-20rem)] sm:overflow-y-auto">
+        {/* Header: clean sentence-case, collapses cleanly to compact bar */}
         <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
           <button
             type="button"
             onClick={() => setDesktopCollapsed((prev) => !prev)}
             className="hidden flex-1 items-center justify-between text-left transition-colors sm:flex"
           >
-            <span className="font-mono text-[10.5px] font-medium tracking-[0.12em] text-[#cfc8ba] uppercase">
-              Map Controls
+            <span className="flex items-center gap-2 text-[12.5px] font-semibold text-[#ede7db]">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#d4955a]" />
+              <span>Map controls</span>
             </span>
             {desktopCollapsed ? (
               <ChevronDown className="h-3.5 w-3.5 text-[#8c877c]" />
@@ -102,8 +157,9 @@ export function ControlsPanel({
             )}
           </button>
 
-          <span className="font-mono text-[10.5px] font-medium tracking-[0.12em] text-[#cfc8ba] uppercase sm:hidden">
-            Map Controls
+          <span className="flex items-center gap-2 text-[12.5px] font-semibold text-[#ede7db] sm:hidden">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#d4955a]" />
+            <span>Map controls</span>
           </span>
 
           <div className="flex items-center gap-1">
@@ -116,7 +172,7 @@ export function ControlsPanel({
               aria-label="Toggle map tips"
               aria-expanded={showTips}
               title="Quick map guide"
-              className={`flex h-7 w-7 items-center justify-center rounded-[2px] transition-colors sm:h-6 sm:w-6 ${
+              className={`flex h-7 w-7 items-center justify-center rounded-[4px] transition-colors sm:h-6 sm:w-6 ${
                 showTips
                   ? "bg-[#d4955a]/20 text-[#d4955a]"
                   : "text-[#8c877c] hover:text-[#ede7db]"
@@ -138,36 +194,32 @@ export function ControlsPanel({
         {/* Optional Quick Guide box */}
         {showTips && (
           <div className="border-t border-[#ede7db]/10 bg-[#0d0d0c]/85 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[#cfc8ba]">
-            <div className="mb-1.5 flex items-center justify-between font-mono text-[9.5px] tracking-[0.08em] text-[#d4955a] uppercase">
-              <span>Quick Guide</span>
+            <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-[#d4955a]">
+              <span>Quick guide</span>
               <button
                 type="button"
                 onClick={() => setShowTips(false)}
-                className="text-[#8c877c] hover:text-[#ede7db]"
+                className="font-normal text-[#8c877c] hover:text-[#ede7db]"
               >
                 Hide
               </button>
             </div>
-            <ul className="space-y-1 text-[11px] text-[#b4aea2]">
+            <ul className="space-y-1.5 text-[11.5px] text-[#b4aea2]">
               <li>
-                <span className="text-[#ede7db]">Click any place name</span> to highlight its exact
-                boundary and list towns or barangays.
+                <span className="font-medium text-[#ede7db]">Click any place name</span> to
+                highlight its boundary and browse its towns or barangays.
               </li>
               <li>
-                <span className="text-[#ede7db]">Barangays mode</span> shows only official PSA
-                barangays (hides subdivisions &amp; puroks).
+                <span className="font-medium text-[#ede7db]">Barangays mode</span> shows only
+                official PSA barangays (no subdivisions or puroks).
               </li>
               <li>
-                <span className="text-[#ede7db]">Tilt in 3D</span> via the 3D/2D button, right-click
-                drag, or two-finger drag on mobile.
+                <span className="font-medium text-[#ede7db]">Double-click anywhere</span> to hold
+                its elevation &amp; sea distance, then click Street to open Street View directly.
               </li>
               <li>
-                <span className="text-[#ede7db]">Double-click anywhere</span> to lock that
-                spot&apos;s elevation and sea-level readout.
-              </li>
-              <li>
-                <span className="text-[#ede7db]">Live GPS</span> tracks your position and detects
-                your current barangay automatically.
+                <span className="font-medium text-[#ede7db]">Live GPS</span> tracks your position
+                and detects your current barangay.
               </li>
             </ul>
           </div>
@@ -175,22 +227,21 @@ export function ControlsPanel({
 
         {/* Body: always shown when mobile drawer is open; respects desktop collapse */}
         <div
-          className={`divide-y divide-[#ede7db]/10 border-t border-[#ede7db]/10 ${
+          className={`divide-y divide-[#ede7db]/8 border-t border-[#ede7db]/10 ${
             desktopCollapsed ? "sm:hidden" : ""
           }`}
         >
-          {/* Basemap & Units */}
+          {/* Map style & Units */}
           <div className="grid grid-cols-1 gap-3 px-3.5 py-3">
             <div>
-              <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] tracking-[0.06em] text-[#8c877c] uppercase">
-                <span>Map Style</span>
-                <span>{basemap === "dark-topo" ? "Topo" : "Satellite"}</span>
+              <div className="mb-1.5 flex items-center justify-between text-[11.5px] font-medium text-[#9c968b]">
+                <span>Map style</span>
               </div>
-              <div className="grid grid-cols-2 rounded-[2px] border border-[#ede7db]/15 bg-[#0c0c0b]/70 p-0.5">
+              <div className="grid grid-cols-2 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5">
                 <button
                   type="button"
                   onClick={() => onChangeBasemap("dark-topo")}
-                  className={`min-h-[36px] rounded-[1px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 sm:text-[11.5px] ${
+                  className={`min-h-[34px] rounded-[4px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
                     basemap === "dark-topo"
                       ? "bg-[#ede7db] text-[#111110]"
                       : "text-[#9c968b] hover:text-[#ede7db]"
@@ -201,7 +252,7 @@ export function ControlsPanel({
                 <button
                   type="button"
                   onClick={() => onChangeBasemap("satellite")}
-                  className={`min-h-[36px] rounded-[1px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 sm:text-[11.5px] ${
+                  className={`min-h-[34px] rounded-[4px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
                     basemap === "satellite"
                       ? "bg-[#ede7db] text-[#111110]"
                       : "text-[#9c968b] hover:text-[#ede7db]"
@@ -213,14 +264,12 @@ export function ControlsPanel({
             </div>
 
             <div>
-              <div className="mb-1.5 font-mono text-[10px] tracking-[0.06em] text-[#8c877c] uppercase">
-                Elevation Units
-              </div>
-              <div className="grid grid-cols-2 rounded-[2px] border border-[#ede7db]/15 bg-[#0c0c0b]/70 p-0.5">
+              <div className="mb-1.5 text-[11.5px] font-medium text-[#9c968b]">Units</div>
+              <div className="grid grid-cols-2 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5">
                 <button
                   type="button"
                   onClick={() => onChangeUnit("m")}
-                  className={`min-h-[36px] rounded-[1px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 sm:text-[11.5px] ${
+                  className={`min-h-[34px] rounded-[4px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
                     unit === "m"
                       ? "bg-[#ede7db] text-[#111110]"
                       : "text-[#9c968b] hover:text-[#ede7db]"
@@ -231,7 +280,7 @@ export function ControlsPanel({
                 <button
                   type="button"
                   onClick={() => onChangeUnit("ft")}
-                  className={`min-h-[36px] rounded-[1px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 sm:text-[11.5px] ${
+                  className={`min-h-[34px] rounded-[4px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
                     unit === "ft"
                       ? "bg-[#ede7db] text-[#111110]"
                       : "text-[#9c968b] hover:text-[#ede7db]"
@@ -243,83 +292,57 @@ export function ControlsPanel({
             </div>
           </div>
 
-          {/* Place Labels 5-mode selector: All | Provinces | Cities / Barangays | Off */}
+          {/* Place Labels balanced 2x2 selector (All / Provinces / Cities / Barangays) */}
           <div className="px-3.5 py-3">
-            <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] tracking-[0.06em] text-[#8c877c] uppercase">
-              <span>Place Labels</span>
-              <span className="text-[#d4955a]">
+            <div className="mb-1.5 flex items-center justify-between text-[11.5px]">
+              <span className="font-medium text-[#9c968b]">Place labels</span>
+              <span className="text-[11px] font-medium text-[#d4955a]">
                 {placeLabelsMode === "provinces"
-                  ? "All 83 Prov"
+                  ? "83 provinces"
                   : placeLabelsMode === "cities"
-                  ? "PSA Cities"
+                  ? `${officialCityCount || 149} cities`
                   : placeLabelsMode === "barangays"
-                  ? "PSA Official"
-                  : placeLabelsMode === "all"
-                  ? "Clickable"
-                  : "Hidden"}
+                  ? "PSA official"
+                  : "All places"}
               </span>
             </div>
             <div
               role="radiogroup"
               aria-label="Place labels mode"
-              className="space-y-1 rounded-[2px] border border-[#ede7db]/15 bg-[#0c0c0b]/70 p-0.5"
+              className="grid grid-cols-2 gap-0.5 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5"
             >
-              <div className="grid grid-cols-3 gap-0.5">
-                {(
-                  [
-                    { id: "all", label: "All" },
-                    { id: "provinces", label: "Provinces" },
-                    { id: "cities", label: "Cities" },
-                  ] as const
-                ).map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={placeLabelsMode === option.id}
-                    onClick={() => onChangePlaceLabelsMode(option.id)}
-                    className={`min-h-[34px] rounded-[1px] py-1 text-[11.5px] font-medium transition-colors sm:min-h-0 sm:py-1 sm:text-[11px] ${
-                      placeLabelsMode === option.id
-                        ? "bg-[#ede7db] text-[#111110]"
-                        : "text-[#9c968b] hover:text-[#ede7db]"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-              <div className="grid grid-cols-2 gap-0.5">
-                {(
-                  [
-                    { id: "barangays", label: "Barangays" },
-                    { id: "off", label: "Off" },
-                  ] as const
-                ).map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={placeLabelsMode === option.id}
-                    onClick={() => onChangePlaceLabelsMode(option.id)}
-                    className={`min-h-[34px] rounded-[1px] py-1 text-[11.5px] font-medium transition-colors sm:min-h-0 sm:py-1 sm:text-[11px] ${
-                      placeLabelsMode === option.id
-                        ? "bg-[#ede7db] text-[#111110]"
-                        : "text-[#9c968b] hover:text-[#ede7db]"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
+              {(
+                [
+                  { id: "all", label: "All" },
+                  { id: "provinces", label: "Provinces" },
+                  { id: "cities", label: "Cities" },
+                  { id: "barangays", label: "Barangays" },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={placeLabelsMode === option.id}
+                  onClick={() => onChangePlaceLabelsMode(option.id)}
+                  className={`min-h-[34px] rounded-[4px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
+                    placeLabelsMode === option.id
+                      ? "bg-[#ede7db] text-[#111110]"
+                      : "text-[#9c968b] hover:text-[#ede7db]"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
             </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2 text-[10.5px] leading-snug text-[#8c877c]">
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] leading-snug text-[#8c877c]">
               {placeLabelsMode === "provinces" ? (
                 <>
-                  <span>All provinces visible at max zoom out</span>
+                  <span>All provinces shown at full zoom out</span>
                   <button
                     type="button"
                     onClick={onFitAllProvinces}
-                    className="shrink-0 font-mono text-[10px] text-[#d4955a] underline-offset-2 hover:underline"
+                    className="shrink-0 font-medium text-[#d4955a] underline-offset-2 hover:underline"
                   >
                     Fit all
                   </button>
@@ -328,7 +351,7 @@ export function ControlsPanel({
                 officialCitiesLoading ? (
                   <span>Loading official PSA cities…</span>
                 ) : (
-                  <span>{officialCityCount || 149} official Philippine cities</span>
+                  <span>Official Philippine cities only</span>
                 )
               ) : placeLabelsMode === "barangays" ? (
                 zoom < 10.5 ? (
@@ -337,7 +360,7 @@ export function ControlsPanel({
                     <button
                       type="button"
                       onClick={onZoomToBarangays}
-                      className="shrink-0 font-mono text-[10px] text-[#d4955a] underline-offset-2 hover:underline"
+                      className="shrink-0 font-medium text-[#d4955a] underline-offset-2 hover:underline"
                     >
                       Zoom in
                     </button>
@@ -347,21 +370,17 @@ export function ControlsPanel({
                 ) : (
                   <span>{officialBarangayCount} official barangays in view</span>
                 )
-              ) : placeLabelsMode === "all" ? (
-                <span>Click any name to highlight its boundary</span>
               ) : (
-                <span>Place labels hidden for a clean terrain view</span>
+                <span>Click any name to highlight its boundary</span>
               )}
             </div>
           </div>
 
           {/* Vertical Exaggeration */}
           <div className="px-3.5 py-3">
-            <div className="mb-2.5 flex items-baseline justify-between sm:mb-2">
-              <span className="font-mono text-[10px] tracking-[0.06em] text-[#8c877c] uppercase">
-                3D Height Scale
-              </span>
-              <span className="font-mono text-xs font-medium tabular-nums text-[#d4955a]">
+            <div className="mb-2 flex items-baseline justify-between">
+              <span className="text-[11.5px] font-medium text-[#9c968b]">Terrain height</span>
+              <span className="text-[12px] font-semibold tabular-nums text-[#d4955a]">
                 {exaggeration.toFixed(1)}×
               </span>
             </div>
@@ -378,7 +397,7 @@ export function ControlsPanel({
                 className="relief-slider w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
               />
             </div>
-            <div className="mt-1.5 flex justify-between font-mono text-[9.5px] tabular-nums text-[#706b62]">
+            <div className="mt-1.5 flex justify-between text-[10.5px] tabular-nums text-[#706b62]">
               <span>1.0× True</span>
               <span>1.5×</span>
               <span>2.0×</span>
@@ -388,13 +407,11 @@ export function ControlsPanel({
 
           {/* Layer checklist */}
           <div className="px-3.5 py-2.5">
-            <div className="mb-1.5 font-mono text-[10px] tracking-[0.06em] text-[#8c877c] uppercase">
-              Map Layers
-            </div>
+            <div className="mb-1.5 text-[11.5px] font-medium text-[#9c968b]">Layers</div>
             <div className="space-y-0.5">
               <LayerRow
                 label="3D Terrain"
-                meta={showTerrain ? "Active" : "Flat 2D"}
+                meta={showTerrain ? "On" : "Flat 2D"}
                 title="Toggle 3D elevation relief"
                 checked={showTerrain}
                 onToggle={onToggleTerrain}
@@ -421,7 +438,7 @@ export function ControlsPanel({
               />
               <LayerRow
                 label="3D Buildings"
-                meta={zoom >= 13.5 ? "Active" : "Zoom in"}
+                meta={zoom >= 13.5 ? "On" : "Zoom in"}
                 title="3D extruded building footprints (visible from zoom 13.5+)"
                 checked={showBuildings}
                 onToggle={onToggleBuildings}
@@ -463,27 +480,27 @@ function LayerRow({ label, meta, title, checked, onToggle }: LayerRowProps) {
       aria-checked={checked}
       title={title}
       onClick={onToggle}
-      className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[2px] px-1 py-2 text-left transition-colors hover:bg-[#ede7db]/[0.05] active:bg-[#ede7db]/[0.09] sm:min-h-0 sm:py-1.5"
+      className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-[4px] px-1.5 py-1.5 text-left transition-colors hover:bg-[#ede7db]/[0.05] active:bg-[#ede7db]/[0.09] sm:min-h-0"
     >
       <span className="flex items-center gap-2.5">
         <span
-          className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center border transition-colors sm:h-3 sm:w-3 ${
+          className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] border transition-colors ${
             checked
               ? "border-[#d4955a] bg-[#d4955a]"
               : "border-[#ede7db]/30 bg-transparent"
           }`}
         >
-          {checked && <span className="h-1.5 w-1.5 bg-[#111110]" />}
+          {checked && <span className="h-1.5 w-1.5 rounded-[1px] bg-[#111110]" />}
         </span>
         <span
-          className={`text-[13px] transition-colors sm:text-[12.5px] ${
+          className={`text-[12.5px] font-medium transition-colors ${
             checked ? "text-[#ede7db]" : "text-[#7d786e]"
           }`}
         >
           {label}
         </span>
       </span>
-      <span className="font-mono text-[10px] tabular-nums text-[#8c877c]">{meta}</span>
+      <span className="text-[11px] tabular-nums text-[#8c877c]">{meta}</span>
     </button>
   );
 }
