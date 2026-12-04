@@ -198,12 +198,12 @@ export function SearchBar({
     <div ref={containerRef} className="pointer-events-auto relative w-full sm:max-w-[320px]">
       {/* Editorial atlas masthead */}
       <div className="mb-1.5 flex items-baseline gap-2 px-0.5 sm:mb-2 sm:gap-2.5">
-        <h1 className="font-serif text-[20px] leading-none font-normal tracking-[-0.01em] text-[#f3ede1] sm:text-[22px]">
+        <h1 className="font-serif text-[20px] leading-none font-medium tracking-[-0.015em] text-[#f3ede1] sm:text-[22px]">
           Mga Lupain
         </h1>
         <span className="h-3 w-px shrink-0 bg-[#ede7db]/20" aria-hidden="true" />
-        <p className="truncate font-mono text-[9.5px] tracking-[0.06em] text-[#9b9589] uppercase sm:text-[10px]">
-          {activeLabel ? activeLabel : "PH Relief & Boundary Atlas"}
+        <p className="truncate text-[11px] font-medium text-[#9b9589] sm:text-[11.5px]">
+          {activeLabel ? activeLabel : "Philippine Relief & Boundary Atlas"}
         </p>
       </div>
 
@@ -303,9 +303,9 @@ export function SearchBar({
       {isOpen && query.trim().length < 2 && !error && onSelectPreset && (
         <div className="atlas-panel mt-1.5 overflow-hidden rounded-[3px]">
           <div className="flex items-center justify-between border-b border-[#ede7db]/10 px-3 py-1.5">
-            <span className="flex items-center gap-1.5 font-mono text-[9.5px] tracking-[0.08em] text-[#9b9589] uppercase">
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#9b9589]">
               <Mountain className="h-3 w-3 text-[#d4955a]" />
-              Quick Jump · Iconic Terrain
+              Quick jump
             </span>
             {onResetOverview && (
               <button
@@ -316,10 +316,10 @@ export function SearchBar({
                   inputRef.current?.blur();
                   onResetOverview();
                 }}
-                className="flex items-center gap-1 font-mono text-[9.5px] text-[#d4955a] transition-colors hover:text-[#f3ede1]"
+                className="flex items-center gap-1 text-[11px] font-medium text-[#d4955a] transition-colors hover:text-[#f3ede1]"
               >
-                <Compass className="h-2.5 w-2.5" />
-                Full PH
+                <Compass className="h-3 w-3" />
+                Full Philippines
               </button>
             )}
           </div>
@@ -334,17 +334,17 @@ export function SearchBar({
                 <span className="w-full truncate text-[12px] font-medium text-[#f3ede1]">
                   {preset.shortName}
                 </span>
-                <span className="mt-0.5 flex w-full items-center justify-between gap-1 font-mono text-[9.5px] text-[#8c877c]">
+                <span className="mt-0.5 flex w-full items-center justify-between gap-1 text-[10.5px] text-[#8c877c]">
                   <span className="truncate">{preset.region.split("/")[0]?.trim()}</span>
-                  <span className="shrink-0 tabular-nums text-[#d4955a]">
+                  <span className="shrink-0 font-medium tabular-nums text-[#d4955a]">
                     {formatElevation(preset.elevationMeters, unit)}
                   </span>
                 </span>
               </button>
             ))}
           </div>
-          <div className="border-t border-[#ede7db]/8 bg-[#0c0c0b]/70 px-3 py-1.5 font-mono text-[9.5px] text-[#7c776d]">
-            Type any city, province, barangay, or island to search
+          <div className="border-t border-[#ede7db]/8 bg-[#0c0c0b]/70 px-3 py-1.5 text-[10.5px] text-[#7c776d]">
+            Type any city, province, barangay, or island
           </div>
         </div>
       )}
@@ -390,7 +390,7 @@ export function SearchBar({
                           {item.secondaryName}
                         </span>
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] text-[#d4955a]/90">
+                      <span className="shrink-0 text-[11px] font-medium capitalize text-[#d4955a]/90">
                         {formatType(item)}
                       </span>
                     </button>
@@ -399,9 +399,9 @@ export function SearchBar({
               })}
             </ul>
           )}
-          <div className="flex items-center justify-between border-t border-[#ede7db]/8 bg-[#0c0c0b]/70 px-3 py-1.5 font-mono text-[9.5px] text-[#7c776d]">
-            <span>PH BOUNDS ONLY</span>
-            <span>OSM NOMINATIM</span>
+          <div className="flex items-center justify-between border-t border-[#ede7db]/8 bg-[#0c0c0b]/70 px-3 py-1.5 text-[10.5px] text-[#7c776d]">
+            <span>Philippines only</span>
+            <span>OpenStreetMap</span>
           </div>
         </div>
       )}

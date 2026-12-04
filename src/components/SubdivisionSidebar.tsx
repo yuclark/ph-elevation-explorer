@@ -139,13 +139,13 @@ export function SubdivisionSidebar({
                   type="button"
                   onClick={() => onSelectParent(backChip)}
                   title={`Back to ${backChip.name} (${formatPlaceTierLabel(backChip.tier)})`}
-                  className="flex min-w-0 items-center gap-1 rounded-[2px] border border-[#ede7db]/14 bg-[#ede7db]/[0.04] px-1.5 py-0.5 font-mono text-[9.5px] text-[#cfc8ba] transition-colors hover:border-[#f26b55]/60 hover:text-[#f3ede1]"
+                  className="flex min-w-0 items-center gap-1 rounded-[4px] border border-[#ede7db]/12 bg-[#ede7db]/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#cfc8ba] transition-colors hover:border-[#f26b55]/60 hover:text-[#f3ede1]"
                 >
-                  <ArrowLeft className="h-2.5 w-2.5 shrink-0 text-[#f26b55]" />
+                  <ArrowLeft className="h-3 w-3 shrink-0 text-[#f26b55]" />
                   <span className="truncate">{backChip.name}</span>
                 </button>
               ) : (
-                <span className="font-mono text-[9.5px] tracking-[0.08em] text-[#7c776d] uppercase">
+                <span className="text-[11px] font-medium text-[#7c776d]">
                   Philippines
                 </span>
               )}
@@ -212,8 +212,8 @@ export function SubdivisionSidebar({
             >
               {parentTitle}
             </button>
-            <div className="mt-0.5 flex items-baseline justify-between gap-2 font-mono text-[10px]">
-              <span className="flex items-center gap-1.5 tracking-[0.08em] text-[#d4955a] uppercase">
+            <div className="mt-0.5 flex items-baseline justify-between gap-2 text-[11.5px]">
+              <span className="flex items-center gap-1.5 font-medium text-[#d4955a]">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#f26b55]" aria-hidden="true" />
                 {formatPlaceTierLabel(parentTier)}
               </span>
@@ -227,20 +227,20 @@ export function SubdivisionSidebar({
 
           {/* Active child indicator with explicit place type (e.g. Barangay / City / Municipality) */}
           {activeChildName && (
-            <div className="mt-2 flex items-center justify-between gap-2 rounded-[2px] border border-[#f26b55]/35 bg-[#f26b55]/10 px-2 py-1">
-              <span className="flex min-w-0 items-baseline gap-1.5 text-[11.5px] text-[#f3ede1]">
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-[4px] border border-[#f26b55]/30 bg-[#f26b55]/10 px-2.5 py-1.5">
+              <span className="flex min-w-0 items-baseline gap-1.5 text-[12px] text-[#f3ede1]">
                 <span className="h-1.5 w-1.5 shrink-0 self-center rounded-full bg-[#f26b55]" />
                 <span className="truncate font-medium">{activeChildName}</span>
-                <span className="shrink-0 font-mono text-[9px] tracking-[0.06em] text-[#d4955a] uppercase">
+                <span className="shrink-0 text-[10.5px] font-medium text-[#d4955a]">
                   {formatPlaceTierLabel(activeBoundary?.tier ?? "barangay")}
                 </span>
               </span>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2 text-[11px] font-medium">
                 {activeBoundary && (
                   <button
                     type="button"
                     onClick={() => onFitBoundary(activeBoundary)}
-                    className="font-mono text-[9.5px] text-[#cfc8ba] hover:text-[#f3ede1] hover:underline"
+                    className="text-[#cfc8ba] hover:text-[#f3ede1] hover:underline"
                   >
                     Zoom
                   </button>
@@ -248,7 +248,7 @@ export function SubdivisionSidebar({
                 <button
                   type="button"
                   onClick={() => onFocusParent(parentBoundary)}
-                  className="font-mono text-[9.5px] text-[#d4955a] hover:underline"
+                  className="text-[#d4955a] hover:underline"
                 >
                   Show all
                 </button>
@@ -339,7 +339,7 @@ export function SubdivisionSidebar({
                           </span>
                           <span className="flex shrink-0 items-center gap-1.5">
                             <span
-                              className={`font-mono text-[9.5px] tracking-[0.04em] ${
+                              className={`text-[11px] font-medium ${
                                 isActive ? "text-[#f26b55]" : "text-[#7c776d]"
                               }`}
                             >

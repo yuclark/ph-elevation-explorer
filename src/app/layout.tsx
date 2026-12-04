@@ -1,24 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
+import { DM_Mono, Lora, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const plexSans = IBM_Plex_Sans({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
 
-const plexMono = IBM_Plex_Mono({
+const dmMono = DM_Mono({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500"],
   variable: "--font-mono",
   display: "swap",
 });
 
-const newsreader = Newsreader({
+const lora = Lora({
   subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: ["500", "600"],
   style: ["normal", "italic"],
   variable: "--font-serif",
   display: "swap",
@@ -52,7 +52,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plexSans.variable} ${plexMono.variable} ${newsreader.variable} dark`}
+      className={`${plusJakarta.variable} ${dmMono.variable} ${lora.variable} dark`}
     >
       <body className="bg-[#111110] font-sans text-[#ede7db] antialiased selection:bg-[#d4955a]/30 selection:text-[#f7f2e8]">
         {children}

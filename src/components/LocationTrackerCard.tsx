@@ -42,16 +42,16 @@ export function LocationTrackerCard({
       <div className="atlas-panel rounded-[3px] px-3 py-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.08em] uppercase">
+            <div className="flex items-center gap-1.5 text-[11.5px] font-medium">
               {mode === "acquiring" ? (
                 <>
                   <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#d4955a]" />
-                  <span className="text-[#d4955a]">Acquiring GPS…</span>
+                  <span className="text-[#d4955a]">Finding your location…</span>
                 </>
               ) : mode === "error" ? (
                 <>
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[#e08a7a]" />
-                  <span className="text-[#e08a7a]">Location Error</span>
+                  <span className="text-[#e08a7a]">Location unavailable</span>
                 </>
               ) : (
                 <>
@@ -61,7 +61,7 @@ export function LocationTrackerCard({
                     }`}
                   />
                   <span className="text-[#7fd0f5]">
-                    {mode === "following" ? "Live Tracking · Following" : "Live Tracking"}
+                    {mode === "following" ? "Live location · Following" : "Live location"}
                   </span>
                 </>
               )}
@@ -71,7 +71,7 @@ export function LocationTrackerCard({
               <p className="mt-1 text-[11.5px] leading-snug text-[#e08a7a]">{errorMessage}</p>
             ) : fix ? (
               <>
-                <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-[10.5px] tabular-nums text-[#ede7db]">
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[11.5px] tabular-nums text-[#ede7db]">
                   <span>
                     {Math.abs(fix.lat).toFixed(5)}°{fix.lat >= 0 ? "N" : "S"}{" "}
                     {Math.abs(fix.lng).toFixed(5)}°{fix.lng >= 0 ? "E" : "W"}
@@ -123,7 +123,7 @@ export function LocationTrackerCard({
               <button
                 type="button"
                 onClick={onRecenter}
-                className={`flex min-h-[30px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border px-2 py-1 font-mono text-[10px] uppercase transition-colors ${
+                className={`flex min-h-[30px] flex-1 items-center justify-center gap-1.5 rounded-[4px] border px-2 py-1 text-[11.5px] font-medium transition-colors ${
                   mode === "following"
                     ? "border-[#3ba7d9]/50 bg-[#3ba7d9]/18 text-[#bce7fa]"
                     : "border-[#ede7db]/18 bg-[#ede7db]/[0.06] text-[#ede7db] hover:border-[#3ba7d9]/60 hover:text-[#bce7fa]"
@@ -137,7 +137,7 @@ export function LocationTrackerCard({
                 ) : (
                   <>
                     <Crosshair className="h-3 w-3 shrink-0" />
-                    <span>Re-center &amp; Follow</span>
+                    <span>Re-center &amp; follow</span>
                   </>
                 )}
               </button>
@@ -145,7 +145,7 @@ export function LocationTrackerCard({
               <button
                 type="button"
                 onClick={onRecenter}
-                className="flex min-h-[30px] flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#ede7db]/18 bg-[#ede7db]/[0.06] px-2 py-1 font-mono text-[10px] text-[#ede7db] uppercase transition-colors hover:bg-[#ede7db]/12"
+                className="flex min-h-[30px] flex-1 items-center justify-center gap-1.5 rounded-[4px] border border-[#ede7db]/18 bg-[#ede7db]/[0.06] px-2 py-1 text-[11.5px] font-medium text-[#ede7db] transition-colors hover:bg-[#ede7db]/12"
               >
                 <Crosshair className="h-3 w-3 shrink-0 text-[#d4955a]" />
                 <span>Retry GPS</span>
@@ -154,7 +154,7 @@ export function LocationTrackerCard({
             <button
               type="button"
               onClick={onStop}
-              className="flex min-h-[30px] items-center justify-center rounded-[2px] border border-[#ede7db]/14 px-2.5 py-1 font-mono text-[10px] text-[#9c968b] uppercase transition-colors hover:border-[#ede7db]/30 hover:text-[#ede7db]"
+              className="flex min-h-[30px] items-center justify-center rounded-[4px] border border-[#ede7db]/14 px-2.5 py-1 text-[11.5px] font-medium text-[#9c968b] transition-colors hover:border-[#ede7db]/30 hover:text-[#ede7db]"
             >
               Stop
             </button>
