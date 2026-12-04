@@ -134,6 +134,7 @@ export function PhilippinesElevationExplorer() {
   const mouseRafRef = useRef<number | null>(null);
   const lastSpotCountRef = useRef<number>(0);
   const boundaryAbortRef = useRef<AbortController | null>(null);
+  const parentBoundaryAbortRef = useRef<AbortController | null>(null);
   const subdivisionAbortRef = useRef<AbortController | null>(null);
   const geoWatchIdRef = useRef<number | null>(null);
   const geoBarangayAbortRef = useRef<AbortController | null>(null);
@@ -195,6 +196,10 @@ export function PhilippinesElevationExplorer() {
   const locationModeRef = useRef<LocationTrackerMode>(locationMode);
   const locationFixRef = useRef<TrackedLocationFix | null>(locationFix);
   const calibratingLocationRef = useRef<boolean>(calibratingLocation);
+  const subdivisionPanelRef = useRef<SubdivisionPanelState | null>(subdivisionPanel);
+  useEffect(() => {
+    subdivisionPanelRef.current = subdivisionPanel;
+  }, [subdivisionPanel]);
   useEffect(() => {
     showTerrainRef.current = showTerrain;
   }, [showTerrain]);
@@ -315,6 +320,87 @@ export function PhilippinesElevationExplorer() {
       boundary ? buildBoundaryFeatureCollection(boundary) : EMPTY_BOUNDARY_COLLECTION
     );
   }, []);
+
+  const setMapParentBoundaryData = useCallback((boundary: ResolvedPlaceBoundary | null) => {
+    const map = mapRef.current;
+    if (!map || !isLoadedRef.current) return;
+    const source = map.getSource(SOURCE_IDS.selectedParentBoundary) as
+      | GeoJSONSource
+      | undefined;
+    source?.setData(
+      boundary ? buildBoundaryFeatureCollection(boundary) : EMPTY_BOUNDARY_COLLECTION
+    );
+  }, []);
+
+  /**
+   * Keeps the enclosing city/municipality (for barangays) or province/region
+   * (for cities & municipalities) outlined in green so the user retains spatial
+   * perspective on where the selected place sits inside its parent boundary.
+   */
+  const syncParentContextForBoundary = useCallback(
+    (boundary: ResolvedPlaceBoundary | null, knownParent?: ResolvedPlaceBoundary | null) => {
+      parentBoundaryAbortRef.current?.abort();
+      parentBoundaryAbortRef.current = null;
+
+      if (
+        !boundary ||
+        (boundary.tier !== "barangay" &&
+          boundary.tier !== "city" &&
+          boundary.tier !== "municipality")
+      ) {
+        setMapParentBoundaryData(null);
+        return;
+      }
+
+      const validKnownParent =
+        knownParent &&
+        knownParent.id !== boundary.id &&
+        ((boundary.tier === "barangay" &&
+          (knownParent.tier === "city" || knownParent.tier === "municipality")) ||
+          ((boundary.tier === "city" || boundary.tier === "municipality") &&
+            (knownParent.tier === "province" || knownParent.tier === "region")));
+
+      if (validKnownParent) {
+        setMapParentBoundaryData(knownParent);
+        return;
+      }
+
+      const parentChip =
+        boundary.tier === "barangay"
+          ? boundary.parents.find((p) => p.tier === "city" || p.tier === "municipality") ??
+            boundary.parents[0]
+          : boundary.parents.find((p) => p.tier === "province" || p.tier === "region") ??
+            boundary.parents[0];
+
+      if (!parentChip) {
+        setMapParentBoundaryData(null);
+        return;
+      }
+
+      const controller = new AbortController();
+      parentBoundaryAbortRef.current = controller;
+      void resolvePlaceBoundary(
+        {
+          name: parentChip.name,
+          tier: parentChip.tier,
+          osmClass: parentChip.tier,
+          lng: parentChip.lng,
+          lat: parentChip.lat,
+        },
+        controller.signal
+      )
+        .then((parentResolved) => {
+          if (controller.signal.aborted) return;
+          setMapParentBoundaryData(parentResolved);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setMapParentBoundaryData(null);
+          }
+        });
+    },
+    [setMapParentBoundaryData]
+  );
 
   const setMapUserLocationData = useCallback((fix: TrackedLocationFix | null) => {
     const map = mapRef.current;
@@ -677,10 +763,13 @@ export function PhilippinesElevationExplorer() {
   const clearSelectedPlace = useCallback(() => {
     boundaryAbortRef.current?.abort();
     boundaryAbortRef.current = null;
+    parentBoundaryAbortRef.current?.abort();
+    parentBoundaryAbortRef.current = null;
     clearSubdivisionPanel();
     setSelectedPlace(null);
     setMapBoundaryData(null);
-  }, [clearSubdivisionPanel, setMapBoundaryData]);
+    setMapParentBoundaryData(null);
+  }, [clearSubdivisionPanel, setMapBoundaryData, setMapParentBoundaryData]);
 
   const placePinMarker = useCallback((map: MapLibreMap, lng: number, lat: number) => {
     searchMarkerRef.current?.remove();
@@ -705,8 +794,12 @@ export function PhilippinesElevationExplorer() {
   }, []);
 
   const selectPlaceTarget = useCallback(
-    async (target: ClickedPlaceTarget, options?: { autoFit?: boolean }) => {
+    async (
+      target: ClickedPlaceTarget,
+      options?: { autoFit?: boolean; knownParent?: ResolvedPlaceBoundary | null }
+    ) => {
       const autoFit = options?.autoFit ?? true;
+      const knownParent = options?.knownParent ?? null;
       boundaryAbortRef.current?.abort();
       const controller = new AbortController();
       boundaryAbortRef.current = controller;
@@ -724,6 +817,11 @@ export function PhilippinesElevationExplorer() {
         boundary: null,
       });
       setMapBoundaryData(null);
+      if (knownParent) {
+        setMapParentBoundaryData(knownParent);
+      } else {
+        setMapParentBoundaryData(null);
+      }
       replaceUrlLocationState({
         kind: "place",
         name: target.name,
@@ -745,6 +843,7 @@ export function PhilippinesElevationExplorer() {
           clearSubdivisionPanel();
           setSelectedPlace(null);
           setMapBoundaryData(null);
+          setMapParentBoundaryData(null);
           const map = mapRef.current;
           if (map) {
             placePinMarker(map, target.lng, target.lat);
@@ -763,6 +862,7 @@ export function PhilippinesElevationExplorer() {
         }
 
         setMapBoundaryData(resolved);
+        syncParentContextForBoundary(resolved, knownParent);
         setSelectedPlace({
           target,
           status: "ready",
@@ -807,6 +907,8 @@ export function PhilippinesElevationExplorer() {
       placePinMarker,
       revealBoundaryWithoutZoom,
       setMapBoundaryData,
+      setMapParentBoundaryData,
+      syncParentContextForBoundary,
     ]
   );
 
@@ -1485,6 +1587,8 @@ export function PhilippinesElevationExplorer() {
       lockedMarkerRef.current = null;
       boundaryAbortRef.current?.abort();
       boundaryAbortRef.current = null;
+      parentBoundaryAbortRef.current?.abort();
+      parentBoundaryAbortRef.current = null;
       subdivisionAbortRef.current?.abort();
       subdivisionAbortRef.current = null;
 
@@ -1863,7 +1967,9 @@ export function PhilippinesElevationExplorer() {
 
   const handleSelectSubdivisionItem = useCallback(
     (item: SubdivisionItem, list: SubdivisionListResult) => {
-      // Barangay with pre-loaded official polygon: highlight instantaneously & keep sidebar open
+      const currentParentBoundary = subdivisionPanelRef.current?.parentBoundary ?? null;
+
+      // Barangay with pre-loaded official polygon: highlight instantaneously & keep enclosing city/muni green border
       if (item.tier === "barangay" && item.geometry) {
         const bgyBoundary = buildBoundaryFromSubdivisionItem(item, list);
         if (bgyBoundary) {
@@ -1871,6 +1977,7 @@ export function PhilippinesElevationExplorer() {
           boundaryAbortRef.current = null;
           clearSearchMarker();
           setMapBoundaryData(bgyBoundary);
+          syncParentContextForBoundary(bgyBoundary, currentParentBoundary);
           setSelectedPlace({
             target: {
               name: bgyBoundary.name,
@@ -1904,7 +2011,7 @@ export function PhilippinesElevationExplorer() {
         }
       }
 
-      // Province / City / Municipality: highlight it on map & drill sidebar without zooming in
+      // Province / City / Municipality: highlight it on map & keep enclosing province green border
       void selectPlaceTarget(
         {
           name: item.name,
@@ -1913,16 +2020,29 @@ export function PhilippinesElevationExplorer() {
           lng: item.center[0],
           lat: item.center[1],
         },
-        { autoFit: false }
+        {
+          autoFit: false,
+          knownParent:
+            item.tier === "city" || item.tier === "municipality"
+              ? currentParentBoundary
+              : null,
+        }
       );
     },
-    [clearSearchMarker, revealBoundaryWithoutZoom, selectPlaceTarget, setMapBoundaryData]
+    [
+      clearSearchMarker,
+      revealBoundaryWithoutZoom,
+      selectPlaceTarget,
+      setMapBoundaryData,
+      syncParentContextForBoundary,
+    ]
   );
 
   const handleFocusSubdivisionParent = useCallback(
     (boundary: ResolvedPlaceBoundary) => {
       clearSearchMarker();
       setMapBoundaryData(boundary);
+      syncParentContextForBoundary(boundary);
       setSelectedPlace({
         target: {
           name: boundary.name,
@@ -1954,7 +2074,7 @@ export function PhilippinesElevationExplorer() {
         osmId: boundary.osmId,
       });
     },
-    [clearSearchMarker, fitBoundaryOnMap, setMapBoundaryData]
+    [clearSearchMarker, fitBoundaryOnMap, setMapBoundaryData, syncParentContextForBoundary]
   );
 
   const handleSelectParentChip = useCallback(
@@ -1993,6 +2113,7 @@ export function PhilippinesElevationExplorer() {
           osmId: result.osmId,
         };
         setMapBoundaryData(immediateBoundary);
+        syncParentContextForBoundary(immediateBoundary);
         setSelectedPlace({
           target: searchTarget,
           status: "ready",
@@ -2068,6 +2189,7 @@ export function PhilippinesElevationExplorer() {
               return;
             }
             setMapBoundaryData(resolved);
+            syncParentContextForBoundary(resolved);
             setSelectedPlace({
               target: searchTarget,
               status: "ready",
@@ -2132,6 +2254,7 @@ export function PhilippinesElevationExplorer() {
       openSubdivisionsForBoundary,
       placePinMarker,
       setMapBoundaryData,
+      syncParentContextForBoundary,
     ]
   );
 
@@ -2297,6 +2420,7 @@ export function PhilippinesElevationExplorer() {
                 onHighlightBarangay={(bgy) => {
                   clearSearchMarker();
                   setMapBoundaryData(bgy);
+                  syncParentContextForBoundary(bgy);
                   setSelectedPlace({
                     target: {
                       name: bgy.name,

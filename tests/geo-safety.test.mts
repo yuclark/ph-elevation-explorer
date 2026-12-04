@@ -698,3 +698,28 @@ test("Provinces Only and Cities Only modes isolate layers and render all provinc
   assert.ok(cityCollection.features.some((f) => f.properties.name === "Manila"));
   assert.ok(cityCollection.features.some((f) => f.properties.name === "Davao City"));
 });
+
+test("green parent-context boundary layers sit directly beneath selected place layers", () => {
+  const style = buildPhilippinesMapStyle({
+    contourTileUrl: "https://example.com/{z}/{x}/{y}",
+    basemap: "dark-topo",
+    unit: "m",
+    exaggeration: 1.5,
+    showTerrain: true,
+    showContours: true,
+    showSpotBadges: true,
+    showBuildings: true,
+    clickablePlaces: true,
+    placeLabelsMode: "all",
+  });
+
+  const parentOutlineIdx = style.layers.findIndex((l) => l.id === LAYER_IDS.selectedParentOutline);
+  const placeFillIdx = style.layers.findIndex((l) => l.id === LAYER_IDS.selectedPlaceFill);
+  const parentOutline = style.layers[parentOutlineIdx] as
+    | { paint?: Record<string, unknown> }
+    | undefined;
+
+  assert.ok(parentOutlineIdx >= 0, "selectedParentOutline layer must exist");
+  assert.ok(placeFillIdx > parentOutlineIdx, "parent context outline must render beneath selected place");
+  assert.equal(parentOutline?.paint?.["line-color"], "#42c987");
+});
