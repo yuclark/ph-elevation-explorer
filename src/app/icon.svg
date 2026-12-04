@@ -1,18 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="10" fill="#111110"/>
-  <rect x="2.5" y="2.5" width="59" height="59" rx="8" fill="none" stroke="#ede7db" stroke-opacity="0.18" stroke-width="1.5"/>
-
-  <!-- Outer topographic contour rings -->
-  <path d="M11 49 C15 39, 22 33, 32 33 C42 33, 49 39, 53 49" fill="none" stroke="#ede7db" stroke-opacity="0.22" stroke-width="2" stroke-linecap="round"/>
-  <path d="M16 49 C19 37, 25 27, 32 27 C39 27, 45 37, 48 49" fill="none" stroke="#d4955a" stroke-opacity="0.58" stroke-width="2.2" stroke-linecap="round"/>
-
-  <!-- Primary Mayon-inspired relief cone contour -->
-  <path d="M14 49 L29 19 L32 15 L35 19 L50 49" fill="none" stroke="#d4955a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-
-  <!-- Inner elevation contour bands -->
-  <path d="M23.5 34 Q32 37.5 40.5 34" fill="none" stroke="#ede7db" stroke-opacity="0.45" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M20 42 Q32 46 44 42" fill="none" stroke="#d4955a" stroke-opacity="0.72" stroke-width="1.8" stroke-linecap="round"/>
-
-  <!-- Survey summit triangle -->
-  <polygon points="32,12 28.5,18.5 35.5,18.5" fill="#f3ede1"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Mga Lupain — Kapuluan Seal</title>
+  <rect width="256" height="256" rx="52" fill="#111110"/>
+  <g transform="translate(128 128) scale(0.86) translate(-128 -128)">
+    <!-- Upper relief dome -->
+    <path fill="#ede7db" d="M 27.77 168.23 A 108 108 0 1 1 232.24 156.24 L 176 100 L 146 130 L 106 90 Z"/>
+    <!-- Mid-elevation ochre topographic ridge band -->
+    <path fill="#d4955a" d="M 38.12 187.88 L 106 120 L 146 160 L 176 130 L 223.82 177.82 A 108 108 0 0 1 206.34 202.34 L 176 172 L 146 202 L 106 162 L 57.87 210.13 A 108 108 0 0 1 38.12 187.88 Z"/>
+    <!-- Lower coastal peak -->
+    <path fill="#ede7db" d="M 75.58 222.42 L 106 192 L 148.11 234.11 A 108 108 0 0 1 75.58 222.42 Z"/>
+  </g>
 </svg>

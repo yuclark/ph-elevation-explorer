@@ -197,12 +197,33 @@ export function SearchBar({
   return (
     <div ref={containerRef} className="pointer-events-auto relative w-full sm:max-w-[320px]">
       {/* Editorial atlas masthead */}
-      <div className="mb-1.5 flex items-baseline gap-2 px-0.5 sm:mb-2 sm:gap-2.5">
-        <h1 className="font-serif text-[20px] leading-none font-medium tracking-[-0.015em] text-[#f3ede1] sm:text-[22px]">
-          Mga Lupain
-        </h1>
+      <div className="mb-1.5 flex items-center gap-2 px-0.5 sm:mb-2 sm:gap-2.5">
+        <span className="flex shrink-0 items-center gap-2">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 256 256"
+            className="h-5 w-5 shrink-0 sm:h-[22px] sm:w-[22px]"
+            aria-hidden="true"
+          >
+            <path
+              fill="#ede7db"
+              d="M 27.77 168.23 A 108 108 0 1 1 232.24 156.24 L 176 100 L 146 130 L 106 90 Z"
+            />
+            <path
+              fill="#d4955a"
+              d="M 38.12 187.88 L 106 120 L 146 160 L 176 130 L 223.82 177.82 A 108 108 0 0 1 206.34 202.34 L 176 172 L 146 202 L 106 162 L 57.87 210.13 A 108 108 0 0 1 38.12 187.88 Z"
+            />
+            <path
+              fill="#ede7db"
+              d="M 75.58 222.42 L 106 192 L 148.11 234.11 A 108 108 0 0 1 75.58 222.42 Z"
+            />
+          </svg>
+          <h1 className="whitespace-nowrap font-serif text-[20px] leading-none font-medium tracking-[-0.015em] text-[#f3ede1] sm:text-[22px]">
+            Mga Lupain
+          </h1>
+        </span>
         <span className="h-3 w-px shrink-0 bg-[#ede7db]/20" aria-hidden="true" />
-        <p className="truncate text-[11px] font-medium text-[#9b9589] sm:text-[11.5px]">
+        <p className="min-w-0 truncate text-[11px] font-medium text-[#9b9589] sm:text-[11.5px]">
           {activeLabel ? activeLabel : "Philippine Relief & Boundary Atlas"}
         </p>
       </div>
