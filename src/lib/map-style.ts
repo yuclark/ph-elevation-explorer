@@ -33,6 +33,9 @@ export const LAYER_IDS = {
   officialBarangayBorders: "official-barangay-borders",
   contoursMinor: "contours-minor",
   contoursMajor: "contours-major",
+  selectedParentFill: "selected-parent-fill",
+  selectedParentOutlineCasing: "selected-parent-outline-casing",
+  selectedParentOutline: "selected-parent-outline",
   selectedPlaceFill: "selected-place-fill",
   selectedPlaceOutlineCasing: "selected-place-outline-casing",
   selectedPlaceOutline: "selected-place-outline",
@@ -121,6 +124,7 @@ export const SOURCE_IDS = {
   officialCityLabels: "official-city-labels",
   officialBarangayBorders: "official-barangay-borders",
   officialBarangayLabels: "official-barangay-labels",
+  selectedParentBoundary: "selected-parent-boundary",
   selectedPlaceBoundary: "selected-place-boundary",
   userLocationAccuracy: "user-location-accuracy",
   userLocation: "user-location",
@@ -338,6 +342,10 @@ export function buildPhilippinesMapStyle({
         type: "geojson",
         data: EMPTY_OFFICIAL_BARANGAY_LABELS,
       },
+      [SOURCE_IDS.selectedParentBoundary]: {
+        type: "geojson",
+        data: EMPTY_BOUNDARY_COLLECTION,
+      },
       [SOURCE_IDS.selectedPlaceBoundary]: {
         type: "geojson",
         data: EMPTY_BOUNDARY_COLLECTION,
@@ -509,6 +517,43 @@ export function buildPhilippinesMapStyle({
             ? "rgba(242, 198, 118, 0.88)"
             : "rgba(216, 154, 94, 0.76)",
           "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.0, 13, 1.45, 15, 1.75],
+        },
+      },
+      // Enclosing parent city/province context boundary (green outline for spatial perspective)
+      {
+        id: LAYER_IDS.selectedParentFill,
+        type: "fill",
+        source: SOURCE_IDS.selectedParentBoundary,
+        paint: {
+          "fill-color": "#38b87c",
+          "fill-opacity": isSatellite ? 0.07 : 0.055,
+        },
+      },
+      {
+        id: LAYER_IDS.selectedParentOutlineCasing,
+        type: "line",
+        source: SOURCE_IDS.selectedParentBoundary,
+        layout: {
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": "rgba(12, 12, 10, 0.85)",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 5, 3.6, 11, 4.6, 16, 5.4],
+          "line-blur": 1.0,
+        },
+      },
+      {
+        id: LAYER_IDS.selectedParentOutline,
+        type: "line",
+        source: SOURCE_IDS.selectedParentBoundary,
+        layout: {
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": "#42c987",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1.8, 11, 2.3, 16, 2.8],
         },
       },
       // Google Maps-style highlighted region polygon fill (draped over 3D terrain)
