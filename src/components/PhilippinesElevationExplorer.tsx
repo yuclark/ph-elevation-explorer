@@ -70,10 +70,15 @@ import {
 import {
   buildAccuracyCircleGeoJSON,
   buildUserLocationGeoJSON,
+  clearSavedCalibratedPin,
   EMPTY_USER_ACCURACY_CIRCLE,
   EMPTY_USER_LOCATION_POINT,
+  filterAndSmoothLocationFix,
   formatGeolocationError,
+  getZoomForLocationAccuracy,
   isWithinPhilippinesBounds,
+  loadSavedCalibratedPin,
+  saveCalibratedPin,
   type LocationTrackerMode,
   type TrackedLocationFix,
 } from "@/lib/location-tracker";
@@ -159,6 +164,7 @@ export function PhilippinesElevationExplorer() {
     null
   );
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [calibratingLocation, setCalibratingLocation] = useState<boolean>(false);
 
   const [activeLabel, setActiveLabel] = useState<string | null>(null);
   const [spotBadgeCount, setSpotBadgeCount] = useState<number>(0);
@@ -187,6 +193,8 @@ export function PhilippinesElevationExplorer() {
   const barangaysOnlyRef = useRef(barangaysOnly);
   const showCoastDistanceRef = useRef(showCoastDistance);
   const locationModeRef = useRef<LocationTrackerMode>(locationMode);
+  const locationFixRef = useRef<TrackedLocationFix | null>(locationFix);
+  const calibratingLocationRef = useRef<boolean>(calibratingLocation);
   useEffect(() => {
     showTerrainRef.current = showTerrain;
   }, [showTerrain]);
@@ -201,6 +209,19 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     locationModeRef.current = locationMode;
   }, [locationMode]);
+  useEffect(() => {
+    locationFixRef.current = locationFix;
+  }, [locationFix]);
+  useEffect(() => {
+    calibratingLocationRef.current = calibratingLocation;
+    const map = mapRef.current;
+    if (!map) return;
+    map.getCanvas().style.cursor = calibratingLocation
+      ? "crosshair"
+      : streetViewModeRef.current
+      ? "crosshair"
+      : "";
+  }, [calibratingLocation]);
   useEffect(() => {
     showCoastDistanceRef.current = showCoastDistance;
     if (!showCoastDistance) return;
@@ -325,6 +346,7 @@ export function PhilippinesElevationExplorer() {
     geoBarangayAbortRef.current?.abort();
     geoBarangayAbortRef.current = null;
     lastGeoBarangayLookupRef.current = null;
+    setCalibratingLocation(false);
     setLocationMode("off");
     setLocationFix(null);
     setLocationBarangay(null);
@@ -332,136 +354,197 @@ export function PhilippinesElevationExplorer() {
     setMapUserLocationData(null);
   }, [setMapUserLocationData]);
 
-  const startLocationTracking = useCallback(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setLocationMode("error");
-      setLocationError("Geolocation is not supported in this browser.");
-      return;
-    }
+  const applyLocationFix = useCallback(
+    (nextFix: TrackedLocationFix, isInitialFly: boolean) => {
+      const { lng, lat } = nextFix;
+      locationFixRef.current = nextFix;
+      setLocationFix(nextFix);
+      setLocationError(null);
+      setMapUserLocationData(nextFix);
 
-    if (geoWatchIdRef.current !== null) {
-      navigator.geolocation.clearWatch(geoWatchIdRef.current);
-      geoWatchIdRef.current = null;
-    }
-
-    setLocationError(null);
-    setLocationMode("acquiring");
-    let hasInitialFly = false;
-
-    const watchId = navigator.geolocation.watchPosition(
-      (position) => {
-        const { longitude: lng, latitude: lat, accuracy, heading, speed } = position.coords;
-
-        if (!isWithinPhilippinesBounds(lng, lat)) {
-          navigator.geolocation.clearWatch(watchId);
-          if (geoWatchIdRef.current === watchId) {
-            geoWatchIdRef.current = null;
-          }
-          setLocationFix(null);
-          setLocationBarangay(null);
-          setMapUserLocationData(null);
-          setLocationMode("error");
-          setLocationError("Your GPS location is outside the Philippine archipelago bounds.");
-          return;
-        }
-
-        const nextFix: TrackedLocationFix = {
+      const map = mapRef.current;
+      const targetZoom = getZoomForLocationAccuracy(nextFix.accuracyMeters, nextFix.source);
+      if (map) {
+        const elevationMeters = queryTrueElevationMeters(map, [lng, lat]);
+        setCursor({
           lng,
           lat,
-          accuracyMeters: Number.isFinite(accuracy) ? accuracy : 25,
-          heading: heading !== null && Number.isFinite(heading) ? heading : null,
-          speedMps: speed !== null && Number.isFinite(speed) ? speed : null,
-          timestamp: position.timestamp,
-        };
+          elevationMeters,
+          coast: computeCoastTelemetry(lng, lat),
+          source: "gps",
+        });
 
-        setLocationFix(nextFix);
-        setLocationError(null);
-        setMapUserLocationData(nextFix);
+        if (isInitialFly) {
+          setLocationMode("following");
+          map.flyTo({
+            center: [lng, lat],
+            zoom: Math.max(map.getZoom(), targetZoom),
+            pitch: Math.max(map.getPitch(), nextFix.accuracyMeters <= 350 ? 45 : 25),
+            duration: 1300,
+            essential: true,
+          });
+        } else if (locationModeRef.current === "following") {
+          map.easeTo({
+            center: [lng, lat],
+            duration: 500,
+            essential: true,
+          });
+        }
+      } else if (isInitialFly) {
+        setLocationMode("following");
+      }
 
-        const map = mapRef.current;
-        if (map) {
-          const elevationMeters = queryTrueElevationMeters(map, [lng, lat]);
-          setCursor({
+      // Only resolve official PSGC barangay when fix is reasonably local (<= 1.5 km) or manually calibrated
+      if (nextFix.source !== "manual" && nextFix.accuracyMeters > 1500) {
+        setLocationBarangay(null);
+        return;
+      }
+
+      const prevLookup = lastGeoBarangayLookupRef.current;
+      const movedEnough =
+        nextFix.source === "manual" ||
+        !prevLookup ||
+        Math.abs(prevLookup.lng - lng) > 0.0005 ||
+        Math.abs(prevLookup.lat - lat) > 0.0005;
+
+      if (movedEnough) {
+        lastGeoBarangayLookupRef.current = { lng, lat };
+        geoBarangayAbortRef.current?.abort();
+        const controller = new AbortController();
+        geoBarangayAbortRef.current = controller;
+        void findOfficialBarangayAtPoint(lng, lat, controller.signal)
+          .then((bgy) => {
+            if (!controller.signal.aborted) {
+              setLocationBarangay(bgy);
+            }
+          })
+          .catch(() => {
+            // Non-fatal: tracking continues even if barangay lookup fails
+          });
+      }
+    },
+    [computeCoastTelemetry, setMapUserLocationData]
+  );
+
+  const startLocationTracking = useCallback(
+    (ignoreSavedPin = false) => {
+      if (geoWatchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+        navigator.geolocation.clearWatch(geoWatchIdRef.current);
+        geoWatchIdRef.current = null;
+      }
+
+      setCalibratingLocation(false);
+      setLocationError(null);
+
+      // On PC / desktop, reuse the user's saved calibrated pin unless they explicitly asked for fresh GPS
+      if (!ignoreSavedPin) {
+        const savedPin = loadSavedCalibratedPin();
+        if (savedPin) {
+          applyLocationFix(savedPin, true);
+          return;
+        }
+      } else {
+        clearSavedCalibratedPin();
+        locationFixRef.current = null;
+      }
+
+      if (typeof navigator === "undefined" || !navigator.geolocation) {
+        setLocationMode("error");
+        setLocationError("Geolocation is not supported in this browser.");
+        return;
+      }
+
+      setLocationMode("acquiring");
+      let hasInitialFly = false;
+
+      const watchId = navigator.geolocation.watchPosition(
+        (position) => {
+          const { longitude: lng, latitude: lat, accuracy, heading, speed } = position.coords;
+
+          if (!isWithinPhilippinesBounds(lng, lat)) {
+            navigator.geolocation.clearWatch(watchId);
+            if (geoWatchIdRef.current === watchId) {
+              geoWatchIdRef.current = null;
+            }
+            setLocationFix(null);
+            setLocationBarangay(null);
+            setMapUserLocationData(null);
+            setLocationMode("error");
+            setLocationError("Your GPS location is outside the Philippine archipelago bounds.");
+            return;
+          }
+
+          const rawFix: TrackedLocationFix = {
             lng,
             lat,
-            elevationMeters,
-            coast: computeCoastTelemetry(lng, lat),
+            accuracyMeters: Number.isFinite(accuracy) ? accuracy : 25,
+            heading: heading !== null && Number.isFinite(heading) ? heading : null,
+            speedMps: speed !== null && Number.isFinite(speed) ? speed : null,
+            timestamp: position.timestamp,
             source: "gps",
-          });
+          };
 
-          if (!hasInitialFly) {
-            hasInitialFly = true;
-            setLocationMode("following");
-            map.flyTo({
-              center: [lng, lat],
-              zoom: Math.max(map.getZoom(), 15.2),
-              pitch: Math.max(map.getPitch(), 45),
-              duration: 1400,
-              essential: true,
-            });
-          } else if (locationModeRef.current === "following") {
-            map.easeTo({
-              center: [lng, lat],
-              duration: 500,
-              essential: true,
-            });
-          }
-        } else if (!hasInitialFly) {
+          const smoothedFix = filterAndSmoothLocationFix(locationFixRef.current, rawFix);
+          const shouldFly = !hasInitialFly;
           hasInitialFly = true;
-          setLocationMode("following");
+          applyLocationFix(smoothedFix, shouldFly);
+        },
+        (err) => {
+          if (geoWatchIdRef.current === watchId) {
+            navigator.geolocation.clearWatch(watchId);
+            geoWatchIdRef.current = null;
+          }
+          setLocationMode("error");
+          setLocationError(formatGeolocationError(err.code));
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: 20000,
         }
+      );
 
-        // Resolve enclosing official PSGC barangay if moved > ~75m since last lookup
-        const prevLookup = lastGeoBarangayLookupRef.current;
-        const movedEnough =
-          !prevLookup ||
-          Math.abs(prevLookup.lng - lng) > 0.0007 ||
-          Math.abs(prevLookup.lat - lat) > 0.0007;
+      geoWatchIdRef.current = watchId;
+    },
+    [applyLocationFix, setMapUserLocationData]
+  );
 
-        if (movedEnough) {
-          lastGeoBarangayLookupRef.current = { lng, lat };
-          geoBarangayAbortRef.current?.abort();
-          const controller = new AbortController();
-          geoBarangayAbortRef.current = controller;
-          void findOfficialBarangayAtPoint(lng, lat, controller.signal)
-            .then((bgy) => {
-              if (!controller.signal.aborted) {
-                setLocationBarangay(bgy);
-              }
-            })
-            .catch(() => {
-              // Non-fatal: GPS tracking continues even if barangay lookup fails
-            });
-        }
-      },
-      (err) => {
-        if (geoWatchIdRef.current === watchId) {
-          navigator.geolocation.clearWatch(watchId);
-          geoWatchIdRef.current = null;
-        }
-        setLocationMode("error");
-        setLocationError(formatGeolocationError(err.code));
-      },
-      {
-        enableHighAccuracy: true,
-        maximumAge: 4000,
-        timeout: 15000,
+  const setCalibratedLocationAt = useCallback(
+    (lng: number, lat: number) => {
+      if (!isWithinPhilippinesBounds(lng, lat)) return;
+      if (geoWatchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+        navigator.geolocation.clearWatch(geoWatchIdRef.current);
+        geoWatchIdRef.current = null;
       }
-    );
-
-    geoWatchIdRef.current = watchId;
-  }, [computeCoastTelemetry, setMapUserLocationData]);
+      saveCalibratedPin(lng, lat);
+      setCalibratingLocation(false);
+      const calibratedFix: TrackedLocationFix = {
+        lng,
+        lat,
+        accuracyMeters: 8,
+        heading: null,
+        speedMps: null,
+        timestamp: Date.now(),
+        source: "manual",
+      };
+      applyLocationFix(calibratedFix, true);
+    },
+    [applyLocationFix]
+  );
 
   const handleToggleLocationTracker = useCallback(() => {
     if (locationMode === "off" || locationMode === "error") {
-      startLocationTracking();
+      startLocationTracking(false);
       return;
     }
     if (locationMode === "locating" && locationFix) {
       setLocationMode("following");
       mapRef.current?.flyTo({
         center: [locationFix.lng, locationFix.lat],
-        zoom: Math.max(mapRef.current.getZoom(), 15.2),
+        zoom: Math.max(
+          mapRef.current.getZoom(),
+          getZoomForLocationAccuracy(locationFix.accuracyMeters, locationFix.source)
+        ),
         duration: 900,
         essential: true,
       });
@@ -472,13 +555,16 @@ export function PhilippinesElevationExplorer() {
 
   const handleRecenterLocation = useCallback(() => {
     if (locationMode === "error" || !locationFix) {
-      startLocationTracking();
+      startLocationTracking(false);
       return;
     }
     setLocationMode("following");
     mapRef.current?.flyTo({
       center: [locationFix.lng, locationFix.lat],
-      zoom: Math.max(mapRef.current.getZoom(), 15.2),
+      zoom: Math.max(
+        mapRef.current.getZoom(),
+        getZoomForLocationAccuracy(locationFix.accuracyMeters, locationFix.source)
+      ),
       duration: 900,
       essential: true,
     });
@@ -1245,6 +1331,11 @@ export function PhilippinesElevationExplorer() {
         source: "tap",
       });
 
+      if (calibratingLocationRef.current) {
+        setCalibratedLocationAt(lng, lat);
+        return;
+      }
+
       if (streetViewModeRef.current) {
         clearSelectedPlace();
         searchMarkerRef.current?.remove();
@@ -1662,7 +1753,9 @@ export function PhilippinesElevationExplorer() {
       const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
       if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
 
-      if (streetViewModeRef.current) {
+      if (calibratingLocationRef.current) {
+        setCalibratingLocation(false);
+      } else if (streetViewModeRef.current) {
         setStreetViewMode(false);
       } else if (mobileControlsOpen) {
         setMobileControlsOpen(false);
@@ -2193,6 +2286,13 @@ export function PhilippinesElevationExplorer() {
                 unit={unit}
                 currentBarangay={locationBarangay}
                 errorMessage={locationError}
+                calibrating={calibratingLocation}
+                onToggleCalibrate={() => {
+                  setStreetViewMode(false);
+                  setMobileControlsOpen(false);
+                  setCalibratingLocation((prev) => !prev);
+                }}
+                onRefreshGps={() => startLocationTracking(true)}
                 onRecenter={handleRecenterLocation}
                 onHighlightBarangay={(bgy) => {
                   clearSearchMarker();
@@ -2385,8 +2485,21 @@ export function PhilippinesElevationExplorer() {
           />
         </div>
 
-        {/* Street View drop-mode prompt banner OR Barangays zoom-in hint OR hover place hint */}
-        {streetViewMode ? (
+        {/* Calibration / Street View drop-mode prompt banner OR Barangays zoom-in hint OR hover place hint */}
+        {calibratingLocation ? (
+          <div className="pointer-events-auto absolute top-[calc(5.25rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 sm:top-4">
+            <div className="atlas-panel flex items-center gap-3 rounded-[6px] border-[#d4955a]/60 px-3.5 py-1.5 text-[12px] text-[#f3ede1]">
+              <span>Click your exact building or street to calibrate your location</span>
+              <button
+                type="button"
+                onClick={() => setCalibratingLocation(false)}
+                className="font-medium text-[#d4955a] underline-offset-2 hover:underline"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : streetViewMode ? (
           <div className="pointer-events-auto absolute top-[calc(5.25rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 sm:top-4">
             <div className="atlas-panel flex items-center gap-3 rounded-[3px] border-[#d4955a]/60 px-3 py-1.5 font-mono text-[11px] text-[#f3ede1]">
               <span>Tap any road or place for Street View</span>

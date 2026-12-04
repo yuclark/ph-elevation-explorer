@@ -53,8 +53,11 @@ const { buildPhilippinesMapStyle, getPlaceLayerVisibility, LAYER_IDS } = await i
 );
 const {
   buildAccuracyCircleGeoJSON,
+  filterAndSmoothLocationFix,
   formatAccuracy,
   formatGeolocationError,
+  getLocationQuality,
+  getZoomForLocationAccuracy,
   isWithinPhilippinesBounds,
 } = await import("../src/lib/location-tracker.ts");
 const {
@@ -599,11 +602,42 @@ test("location tracker validates Philippine bounds, formats accuracy/errors, and
   assert.equal(isWithinPhilippinesBounds(139.69, 35.69), false);
   assert.equal(isWithinPhilippinesBounds(-122.41, 37.77), false);
 
-  assert.equal(formatAccuracy(18.4, "m"), "±18m");
-  assert.equal(formatAccuracy(1500, "m"), "±1.5km");
-  assert.equal(formatAccuracy(10, "ft"), "±33ft");
+  assert.equal(formatAccuracy(18.4, "m"), "±18 m");
+  assert.equal(formatAccuracy(1500, "m"), "±1.5 km");
+  assert.equal(formatAccuracy(10, "ft"), "±33 ft");
   assert.ok(/denied/i.test(formatGeolocationError(1)));
   assert.ok(/timed out/i.test(formatGeolocationError(3)));
+
+  // Quality tiers and accuracy-proportional zoom prevent zooming to wrong street on coarse PC IP fixes
+  assert.equal(getLocationQuality(12, "gps").tier, "precise");
+  assert.equal(getLocationQuality(120, "gps").tier, "moderate");
+  assert.equal(getLocationQuality(5000, "gps").isCoarse, true);
+  assert.equal(getLocationQuality(8, "manual").tier, "manual");
+  assert.ok(getZoomForLocationAccuracy(12) > getZoomForLocationAccuracy(5000));
+
+  // Best-fix filtering rejects degraded coarse spikes and never overwrites a manual PC calibration pin
+  const preciseFix = {
+    lng: 125.684,
+    lat: 7.308,
+    accuracyMeters: 15,
+    heading: null,
+    speedMps: 0,
+    timestamp: 1_000_000,
+    source: "gps" as const,
+  };
+  const coarseSpike = {
+    lng: 125.72,
+    lat: 7.35,
+    accuracyMeters: 4500,
+    heading: null,
+    speedMps: null,
+    timestamp: 1_005_000,
+    source: "gps" as const,
+  };
+  assert.deepEqual(filterAndSmoothLocationFix(preciseFix, coarseSpike), preciseFix);
+
+  const manualPin = { ...preciseFix, source: "manual" as const, accuracyMeters: 8 };
+  assert.deepEqual(filterAndSmoothLocationFix(manualPin, coarseSpike), manualPin);
 
   const ring = buildAccuracyCircleGeoJSON(125.684, 7.308, 120, 32);
   assert.equal(ring.features.length, 1);
