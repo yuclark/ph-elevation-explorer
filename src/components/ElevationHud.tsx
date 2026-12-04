@@ -85,8 +85,9 @@ export function ElevationHud({
   const formattedElevation = (() => {
     if (!showTerrain) return "2D";
     if (!cursor || clampedMeters === null) return "—";
-    if (clampedMeters < 1) return unit === "ft" ? "0ft" : "0m";
-    return formatElevation(clampedMeters, unit);
+    if (clampedMeters < 1) return unit === "ft" ? "0 ft" : "0 m";
+    const raw = formatElevation(clampedMeters, unit);
+    return raw.replace(/(m|ft)$/, " $1");
   })();
 
   const isSea = showTerrain && cursor !== null && clampedMeters !== null && clampedMeters < 1;
@@ -94,53 +95,55 @@ export function ElevationHud({
   const coastInfo = showCoastDistance ? cursor?.coast ?? null : null;
   const coastDisplay = (() => {
     if (!showCoastDistance) return null;
-    if (!coastIndexReady) return { label: "COAST", value: "…", suffix: null, isOffshore: false };
+    if (!coastIndexReady) return { value: "…", caption: "to coast", isOffshore: false };
     if (!cursor || !coastInfo) {
-      return { label: "COAST", value: "—", suffix: null, isOffshore: false };
+      return { value: "—", caption: "to coast", isOffshore: false };
     }
+    const formattedDist = formatCoastDistance(coastInfo.distanceMeters, unit).replace(
+      /(km|mi|m|ft)$/,
+      " $1"
+    );
     if (!coastInfo.onLand) {
       return {
-        label: "SEA",
-        value: formatCoastDistance(coastInfo.distanceMeters, unit),
-        suffix: "OFFSHORE",
+        value: formattedDist,
+        caption: "offshore",
         isOffshore: true,
       };
     }
     return {
-      label: "COAST",
-      value: formatCoastDistance(coastInfo.distanceMeters, unit),
-      suffix: coastInfo.cardinal,
+      value: formattedDist,
+      caption: `${coastInfo.cardinal} coast`,
       isOffshore: false,
     };
   })();
 
-  const sourceTag =
+  const elevationCaption =
     cursor?.source === "gps"
-      ? "GPS"
-      : cursor?.source === "tap"
-      ? "TAP"
-      : cursor?.source === "center"
-      ? "CTR"
-      : "ELEV";
+      ? "GPS elevation"
+      : isSea
+      ? "Sea level"
+      : "Elevation";
 
   const formattedCoords = cursor
-    ? `${Math.abs(cursor.lat).toFixed(3)}°${cursor.lat >= 0 ? "N" : "S"} ${Math.abs(
+    ? `${Math.abs(cursor.lat).toFixed(3)}°${cursor.lat >= 0 ? "N" : "S"}, ${Math.abs(
         cursor.lng
       ).toFixed(3)}°${cursor.lng >= 0 ? "E" : "W"}`
-    : "Hover or tap terrain";
+    : "Hover terrain · Double-click to hold";
 
   const formattedCoordsFull = cursor
-    ? `${Math.abs(cursor.lat).toFixed(4)}°${cursor.lat >= 0 ? "N" : "S"}  ${Math.abs(
+    ? `${Math.abs(cursor.lat).toFixed(4)}°${cursor.lat >= 0 ? "N" : "S"}, ${Math.abs(
         cursor.lng
-      ).toFixed(4)}°${cursor.lng >= 0 ? "E" : "W"}`
-    : "Hover for elevation · Double-click to hold";
+      ).toFixed(4)}°${cursor.lng >= 0 ? "E" : "W"} · Zoom ${zoom.toFixed(1)} · Tilt ${Math.round(
+        pitch
+      )}° · Bearing ${Math.round(bearing)}°`
+    : "Hover for live elevation · Double-click anywhere to hold";
 
   return (
     <div className="pointer-events-auto">
-      <div className="atlas-panel rounded-[3px] px-2.5 py-2 sm:px-3.5 sm:py-2.5">
-        {/* Row 1: Elevation + Coast / Sea-level distance (full width, never collides with zoom) */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+      <div className="atlas-panel rounded-[6px] px-3.5 py-2.5">
+        {/* Primary metrics: Elevation & Nearest Coast / Sea */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
             <div className="flex shrink-0 items-baseline gap-1.5">
               {isLocked && (
                 <span
@@ -148,52 +151,34 @@ export function ElevationHud({
                   aria-hidden="true"
                 />
               )}
-              <span className="font-mono text-[9.5px] tracking-[0.1em] text-[#8c877c] uppercase sm:text-[10px]">
-                {sourceTag}
-              </span>
-              <span className="font-mono text-[18px] leading-none font-medium tabular-nums text-[#f3ede1] sm:text-[20px]">
+              <span className="text-[19px] leading-none font-semibold tracking-[-0.02em] tabular-nums text-[#f5f0e6]">
                 {formattedElevation}
               </span>
-              {isSea && !showCoastDistance && (
-                <span className="font-mono text-[9.5px] text-[#7c776d] sm:text-[10px]">
-                  SEA
-                </span>
-              )}
+              <span className="text-[11px] font-normal text-[#8e887d]">{elevationCaption}</span>
             </div>
 
             {coastDisplay && (
-              <>
+              <div
+                className="flex shrink-0 items-baseline gap-1.5"
+                title={
+                  coastInfo
+                    ? coastInfo.onLand
+                      ? `Nearest shoreline is ${coastDisplay.value} ${coastInfo.cardinal}`
+                      : `Over sea · ${coastDisplay.value} from nearest shoreline`
+                    : "Distance to nearest shoreline"
+                }
+              >
+                <span className="text-[15px] leading-none font-medium tracking-[-0.015em] tabular-nums text-[#dce8ee]">
+                  {coastDisplay.value}
+                </span>
                 <span
-                  className="h-3.5 w-px shrink-0 self-center bg-[#ede7db]/15"
-                  aria-hidden="true"
-                />
-                <div
-                  className="flex shrink-0 items-baseline gap-1"
-                  title={
-                    coastInfo
-                      ? coastInfo.onLand
-                        ? `Nearest sea/coast is ${coastDisplay.value} ${coastInfo.cardinal}`
-                        : `Over sea · ${coastDisplay.value} from nearest shoreline`
-                      : "Distance to nearest sea / coast"
-                  }
+                  className={`text-[11px] whitespace-nowrap ${
+                    coastDisplay.isOffshore ? "text-[#82aec4]" : "text-[#b69878]"
+                  }`}
                 >
-                  <span className="font-mono text-[9.5px] tracking-[0.1em] text-[#8c877c] uppercase sm:text-[10px]">
-                    {coastDisplay.label}
-                  </span>
-                  <span className="font-mono text-[15px] leading-none font-medium tabular-nums text-[#e4eef3] sm:text-[16px]">
-                    {coastDisplay.value}
-                  </span>
-                  {coastDisplay.suffix && (
-                    <span
-                      className={`font-mono text-[9px] tracking-[0.04em] whitespace-nowrap sm:text-[9.5px] ${
-                        coastDisplay.isOffshore ? "text-[#7fa7bb]" : "text-[#d4955a]"
-                      }`}
-                    >
-                      {coastDisplay.suffix}
-                    </span>
-                  )}
-                </div>
-              </>
+                  {coastDisplay.caption}
+                </span>
+              </div>
             )}
           </div>
 
@@ -202,53 +187,44 @@ export function ElevationHud({
               type="button"
               onClick={onUnlock}
               aria-label="Release pinned elevation"
-              title="Release pinned point (Esc)"
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] text-[#8c877c] transition-colors hover:bg-[#ede7db]/10 hover:text-[#f3ede1]"
+              title="Release held point (Esc)"
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] text-[#8c877c] transition-colors hover:bg-[#ede7db]/10 hover:text-[#f3ede1]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
 
-        {/* Row 2: Coordinates on left, Zoom / Pitch / Bearing on right */}
-        <div className="mt-1.5 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/10 pt-1.5 font-mono text-[10px] tabular-nums text-[#938d82]">
-          <span className="min-w-0 truncate" title={formattedCoordsFull}>
-            {formattedCoords}
-          </span>
-          <div className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap text-[#9c968b] sm:gap-2">
-            <span>
-              <span className="text-[#706b62]">Z</span>
-              {zoom.toFixed(1)}
-            </span>
-            <span>{Math.round(pitch)}°</span>
-            <span className="hidden sm:inline">{Math.round(bearing)}°</span>
+        {/* Quiet metadata + inline ghost actions */}
+        <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#ede7db]/8 pt-1.5 text-[11px] tabular-nums text-[#8e887d]">
+          <div className="flex min-w-0 items-center gap-1.5" title={formattedCoordsFull}>
+            <span className="truncate">{formattedCoords}</span>
+            {cursor && (
+              <span className="hidden shrink-0 text-[#6e6960] sm:inline">
+                · {contourInterval ? contourInterval : `Z${zoom.toFixed(1)}`}
+              </span>
+            )}
           </div>
-        </div>
 
-        {/* Row 3: Contour interval + Share / Street View actions */}
-        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#ede7db]/8 pt-1.5 font-mono text-[9.5px] tabular-nums">
-          <span className="truncate text-[#d4955a]">
-            {contourInterval ?? (cursor?.label ? cursor.label : "")}
-          </span>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => void handleCopyShareLink()}
-              title="Copy shareable link to current clicked location"
-              className={`flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.04em] uppercase transition-colors ${
+              title="Copy shareable link"
+              className={`flex items-center gap-1 rounded-[4px] px-2 py-1 text-[11px] font-medium transition-colors ${
                 copiedLink
-                  ? "border-[#d4955a] bg-[#d4955a]/20 text-[#f3ede1]"
-                  : "border-[#ede7db]/20 bg-[#ede7db]/[0.05] text-[#ede7db] hover:border-[#d4955a]/70 hover:text-[#d4955a]"
+                  ? "bg-[#d4955a]/18 text-[#f3ede1]"
+                  : "text-[#cfc8ba] hover:bg-[#ede7db]/10 hover:text-[#f5f0e6]"
               }`}
             >
               {copiedLink ? (
                 <>
-                  <Check className="h-2.5 w-2.5 shrink-0 text-[#d4955a]" />
+                  <Check className="h-3 w-3 shrink-0 text-[#d4955a]" />
                   <span>Copied</span>
                 </>
               ) : (
                 <>
-                  <Link2 className="h-2.5 w-2.5 shrink-0" />
+                  <Link2 className="h-3 w-3 shrink-0 text-[#9c968b]" />
                   <span>Share</span>
                 </>
               )}
@@ -256,14 +232,18 @@ export function ElevationHud({
             <button
               type="button"
               onClick={onToggleStreetViewMode}
-              title="Drop a pin anywhere for 3D Street Level & 360° Google Street View"
-              className={`flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.04em] uppercase transition-colors ${
+              title={
+                isLocked
+                  ? "Open Street View at this held point"
+                  : "Open 3D Street Level & 360° Google Street View"
+              }
+              className={`flex items-center gap-1 rounded-[4px] px-2 py-1 text-[11px] font-medium transition-colors ${
                 streetViewMode
-                  ? "border-[#d4955a] bg-[#d4955a] text-[#111110]"
-                  : "border-[#ede7db]/20 bg-[#ede7db]/[0.05] text-[#ede7db] hover:border-[#d4955a]/70 hover:text-[#d4955a]"
+                  ? "bg-[#d4955a] text-[#111110]"
+                  : "text-[#cfc8ba] hover:bg-[#ede7db]/10 hover:text-[#f5f0e6]"
               }`}
             >
-              <Eye className="h-2.5 w-2.5 shrink-0" />
+              <Eye className="h-3 w-3 shrink-0" />
               <span>Street</span>
             </button>
           </div>

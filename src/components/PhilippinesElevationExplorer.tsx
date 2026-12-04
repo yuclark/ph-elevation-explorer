@@ -2258,6 +2258,30 @@ export function PhilippinesElevationExplorer() {
               isLocked={Boolean(lockedTelemetry)}
               onUnlock={clearLockedTelemetry}
               onToggleStreetViewMode={() => {
+                // If user already double-clicked a location, open Street View for it immediately
+                if (lockedTelemetry) {
+                  const map = mapRef.current;
+                  setMobileControlsOpen(false);
+                  setStreetViewMode(false);
+                  setStreetViewPoint({
+                    lng: lockedTelemetry.lng,
+                    lat: lockedTelemetry.lat,
+                    elevationMeters: lockedTelemetry.elevationMeters,
+                    heading: map ? map.getBearing() : camera.bearing,
+                  });
+                  if (map) {
+                    replaceUrlLocationState({
+                      kind: "coordinate",
+                      lat: lockedTelemetry.lat,
+                      lng: lockedTelemetry.lng,
+                      zoom: map.getZoom(),
+                      pitch: map.getPitch(),
+                      bearing: map.getBearing(),
+                      label: lockedTelemetry.label,
+                    });
+                  }
+                  return;
+                }
                 setStreetViewMode((prev) => {
                   const next = !prev;
                   if (next) setMobileControlsOpen(false);
