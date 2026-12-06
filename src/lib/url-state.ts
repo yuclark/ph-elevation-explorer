@@ -1,5 +1,32 @@
-import { PH_MAX_BOUNDS, PH_MAX_ZOOM, PH_MIN_ZOOM } from "./ph-presets";
+import {
+  PH_MAX_BOUNDS,
+  PH_MAX_ZOOM,
+  PH_MIN_ZOOM,
+  type AnalysisMode,
+  type FloodSubMode,
+} from "./ph-presets";
 import type { PlaceTier } from "./place-boundaries";
+import {
+  clampFloodDepth,
+  DEFAULT_FLOOD_DEPTH_M,
+} from "./flood-overlay";
+
+export interface UrlAnalysisState {
+  mode: AnalysisMode;
+  floodMode: FloodSubMode;
+  floodDepth: number;
+}
+
+const VALID_ANALYSIS_MODES: ReadonlySet<AnalysisMode> = new Set([
+  "off",
+  "flood",
+  "heat",
+  "walk",
+]);
+const VALID_FLOOD_MODES: ReadonlySet<FloodSubMode> = new Set([
+  "rise",
+  "susceptibility",
+]);
 
 export type UrlLocationState =
   | {
@@ -160,51 +187,119 @@ export function parseUrlLocationState(search: string): UrlLocationState | null {
 }
 
 /**
- * Update the browser URL in-place without triggering navigation or history spam.
+ * Parse and strictly clamp analytical overlay query parameters (`mode`, `floodMode`,
+ * `floodDepth`), safely falling back to defaults for invalid or out-of-range values.
  */
-export function replaceUrlLocationState(state: UrlLocationState | null): void {
+export function parseUrlAnalysisState(search: string): UrlAnalysisState {
+  const defaults: UrlAnalysisState = {
+    mode: "off",
+    floodMode: "rise",
+    floodDepth: DEFAULT_FLOOD_DEPTH_M,
+  };
+  if (!search || search.length <= 1) return defaults;
+
+  const params = new URLSearchParams(search);
+  const rawMode = sanitizeUrlText(params.get("mode"), 16)?.toLowerCase() as
+    | AnalysisMode
+    | undefined;
+  const mode: AnalysisMode =
+    rawMode && VALID_ANALYSIS_MODES.has(rawMode) ? rawMode : "off";
+
+  const rawFloodMode = sanitizeUrlText(params.get("floodMode"), 24)?.toLowerCase() as
+    | FloodSubMode
+    | undefined;
+  const floodMode: FloodSubMode =
+    rawFloodMode && VALID_FLOOD_MODES.has(rawFloodMode) ? rawFloodMode : "rise";
+
+  const rawDepth = params.get("floodDepth");
+  const parsedDepth =
+    rawDepth !== null && rawDepth.trim() !== ""
+      ? Number.parseFloat(rawDepth)
+      : Number.NaN;
+  const floodDepth = Number.isFinite(parsedDepth)
+    ? clampFloodDepth(parsedDepth)
+    : DEFAULT_FLOOD_DEPTH_M;
+
+  return { mode, floodMode, floodDepth };
+}
+
+/**
+ * Serialize location + analysis overlay state into a clean query string (without leading `?`).
+ */
+export function serializeUrlState(
+  state: UrlLocationState | null,
+  analysis?: UrlAnalysisState
+): string {
+  const params = new URLSearchParams();
+
+  if (state) {
+    if (state.kind === "preset") {
+      params.set("preset", state.presetId);
+      params.set("lat", state.lat.toFixed(5));
+      params.set("lng", state.lng.toFixed(5));
+      if (state.zoom !== undefined) params.set("z", state.zoom.toFixed(1));
+      if (state.pitch !== undefined) params.set("p", String(Math.round(state.pitch)));
+      if (state.bearing !== undefined) params.set("b", String(Math.round(state.bearing)));
+    } else if (state.kind === "place") {
+      params.set("place", state.name);
+      params.set("tier", state.tier);
+      params.set("lat", state.lat.toFixed(5));
+      params.set("lng", state.lng.toFixed(5));
+      if (state.zoom !== undefined) params.set("z", state.zoom.toFixed(1));
+      if (state.osmType && state.osmId) {
+        params.set("osm", `${state.osmType}:${state.osmId}`);
+      }
+    } else {
+      params.set("lat", state.lat.toFixed(5));
+      params.set("lng", state.lng.toFixed(5));
+      if (state.zoom !== undefined) params.set("z", state.zoom.toFixed(1));
+      if (state.pitch !== undefined) params.set("p", String(Math.round(state.pitch)));
+      if (state.bearing !== undefined) params.set("b", String(Math.round(state.bearing)));
+      if (state.label) params.set("label", state.label);
+    }
+  }
+
+  if (analysis && analysis.mode !== "off") {
+    params.set("mode", analysis.mode);
+    if (analysis.mode === "flood") {
+      params.set("floodMode", analysis.floodMode);
+      if (analysis.floodMode === "rise") {
+        params.set("floodDepth", clampFloodDepth(analysis.floodDepth).toFixed(1));
+      }
+    }
+  }
+
+  return params.toString();
+}
+
+/**
+ * Update the browser URL in-place without triggering navigation or history spam.
+ * When `analysis` is omitted, any existing valid analysis params in the URL are preserved.
+ */
+export function replaceUrlLocationState(
+  state: UrlLocationState | null,
+  analysis?: UrlAnalysisState
+): void {
   if (typeof window === "undefined") return;
 
   const basePath = window.location.pathname || "/";
-  if (!state) {
-    if (window.location.search) {
-      window.history.replaceState(null, "", basePath);
-    }
-    return;
-  }
-
-  const params = new URLSearchParams();
-
-  if (state.kind === "preset") {
-    params.set("preset", state.presetId);
-    params.set("lat", state.lat.toFixed(5));
-    params.set("lng", state.lng.toFixed(5));
-    if (state.zoom !== undefined) params.set("z", state.zoom.toFixed(1));
-    if (state.pitch !== undefined) params.set("p", String(Math.round(state.pitch)));
-    if (state.bearing !== undefined) params.set("b", String(Math.round(state.bearing)));
-  } else if (state.kind === "place") {
-    params.set("place", state.name);
-    params.set("tier", state.tier);
-    params.set("lat", state.lat.toFixed(5));
-    params.set("lng", state.lng.toFixed(5));
-    if (state.zoom !== undefined) params.set("z", state.zoom.toFixed(1));
-    if (state.osmType && state.osmId) {
-      params.set("osm", `${state.osmType}:${state.osmId}`);
-    }
-  } else {
-    params.set("lat", state.lat.toFixed(5));
-    params.set("lng", state.lng.toFixed(5));
-    if (state.zoom !== undefined) params.set("z", state.zoom.toFixed(1));
-    if (state.pitch !== undefined) params.set("p", String(Math.round(state.pitch)));
-    if (state.bearing !== undefined) params.set("b", String(Math.round(state.bearing)));
-    if (state.label) params.set("label", state.label);
-  }
-
-  const nextUrl = `${basePath}?${params.toString()}`;
+  const resolvedAnalysis = analysis ?? parseUrlAnalysisState(window.location.search);
+  const queryString = serializeUrlState(state, resolvedAnalysis);
+  const nextUrl = queryString ? `${basePath}?${queryString}` : basePath;
   const currentUrl = `${window.location.pathname}${window.location.search}`;
   if (nextUrl !== currentUrl) {
     window.history.replaceState(null, "", nextUrl);
   }
+}
+
+/**
+ * Update only the analytical overlay query parameters while keeping the active
+ * location/place query parameters intact.
+ */
+export function replaceUrlAnalysisState(analysis: UrlAnalysisState): void {
+  if (typeof window === "undefined") return;
+  const currentLocation = parseUrlLocationState(window.location.search);
+  replaceUrlLocationState(currentLocation, analysis);
 }
 
 /**

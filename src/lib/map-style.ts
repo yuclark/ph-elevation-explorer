@@ -6,11 +6,20 @@ import {
   METERS_TO_FEET,
   OPENFREEMAP_TILEJSON_URL,
   PH_CONTOUR_THRESHOLDS,
+  type AnalysisMode,
   type BasemapId,
   type ElevationUnit,
+  type FloodSubMode,
   type PlaceLabelsMode,
 } from "./ph-presets";
 import { SMOOTH_TERRARIUM_URL } from "./smooth-terrarium";
+import { buildFloodOverlayTileUrl, DEFAULT_FLOOD_DEPTH_M } from "./flood-overlay";
+import {
+  buildUrbanHeatTileUrl,
+  DEFAULT_BASELINE_ELEV_M,
+  DEFAULT_BASELINE_TEMP_C,
+} from "./urban-heat";
+import { WALKABILITY_TILE_URL } from "./walkability";
 import { EMPTY_SPOT_COLLECTION } from "./spot-elevation";
 import { PH_PROVINCE_LABELS_GEOJSON } from "./ph-provinces";
 import { EMPTY_BOUNDARY_COLLECTION } from "./place-boundaries";
@@ -29,6 +38,13 @@ export const LAYER_IDS = {
   esriSatellite: "basemap-esri-satellite",
   referenceLabels: "basemap-reference-labels",
   hillshade: "terrain-hillshade",
+  floodOverlay: "analysis-flood-overlay",
+  urbanHeatOverlay: "analysis-urban-heat-overlay",
+  walkabilityOverlay: "analysis-walkability-overlay",
+  walkWaterHighlight: "analysis-walk-water",
+  walkLandcoverGreen: "analysis-walk-landcover-green",
+  walkParksHighlight: "analysis-walk-parks",
+  walkRoadsHighlight: "analysis-walk-roads",
   adminBoundariesSubtle: "admin-boundaries-subtle",
   officialBarangayBorders: "official-barangay-borders",
   contoursMinor: "contours-minor",
@@ -118,6 +134,9 @@ export const SOURCE_IDS = {
   referenceLabels: "reference-labels",
   terrainDem: "terrain-dem",
   hillshadeDem: "hillshade-dem",
+  floodOverlay: "flood-aware-overlay",
+  urbanHeatOverlay: "urban-heat-overlay",
+  walkabilityOverlay: "walkability-overlay",
   contours: "contours",
   buildings: "openfreemap-buildings",
   phProvinces: "ph-provinces",
@@ -131,7 +150,42 @@ export const SOURCE_IDS = {
   spotElevations: "spot-elevations",
 } as const;
 
-export function getBuildingsColorExpression(basemap: BasemapId): ExpressionSpecification {
+export function getBuildingsColorExpression(
+  basemap: BasemapId,
+  analysisMode: AnalysisMode = "off"
+): ExpressionSpecification {
+  if (analysisMode === "heat") {
+    return [
+      "interpolate",
+      ["linear"],
+      ["coalesce", ["get", "render_height"], 8],
+      0,
+      "#c98846",
+      20,
+      "#dc6c3a",
+      60,
+      "#d9483b",
+      150,
+      "#b82c3e",
+    ];
+  }
+
+  if (analysisMode === "walk") {
+    return [
+      "interpolate",
+      ["linear"],
+      ["coalesce", ["get", "render_height"], 8],
+      0,
+      "#3d332d",
+      25,
+      "#594539",
+      80,
+      "#785341",
+      180,
+      "#96644a",
+    ];
+  }
+
   if (basemap === "satellite") {
     return [
       "interpolate",
@@ -236,6 +290,12 @@ interface BuildStyleParams {
   clickablePlaces: boolean;
   barangaysOnly?: boolean;
   placeLabelsMode?: PlaceLabelsMode;
+  analysisMode?: AnalysisMode;
+  floodSubMode?: FloodSubMode;
+  floodDepthMeters?: number;
+  overlayOpacity?: number;
+  heatBaselineTempC?: number;
+  heatBaselineElevM?: number;
 }
 
 export function buildPhilippinesMapStyle({
@@ -250,11 +310,21 @@ export function buildPhilippinesMapStyle({
   clickablePlaces,
   barangaysOnly = false,
   placeLabelsMode,
+  analysisMode = "off",
+  floodSubMode = "rise",
+  floodDepthMeters = DEFAULT_FLOOD_DEPTH_M,
+  overlayOpacity = 0.78,
+  heatBaselineTempC = DEFAULT_BASELINE_TEMP_C,
+  heatBaselineElevM = DEFAULT_BASELINE_ELEV_M,
 }: BuildStyleParams): StyleSpecification {
   const isSatellite = basemap === "satellite";
   const contourVisibility = showContours ? "visible" : "none";
   const spotVisibility = showSpotBadges ? "visible" : "none";
   const buildingsVisibility = showBuildings ? "visible" : "none";
+  const floodVisibility = analysisMode === "flood" ? "visible" : "none";
+  const heatVisibility = analysisMode === "heat" ? "visible" : "none";
+  const walkVisibility = analysisMode === "walk" ? "visible" : "none";
+  const clampedOverlayOpacity = Math.max(0.15, Math.min(1, overlayOpacity));
   const resolvedMode: PlaceLabelsMode =
     placeLabelsMode ?? (barangaysOnly ? "barangays" : "all");
   const placeVis = getPlaceLayerVisibility(resolvedMode);
@@ -313,6 +383,24 @@ export function buildPhilippinesMapStyle({
         type: "raster-dem",
         tiles: [SMOOTH_TERRARIUM_URL],
         encoding: "terrarium",
+        tileSize: 256,
+        maxzoom: 12,
+      },
+      [SOURCE_IDS.floodOverlay]: {
+        type: "raster",
+        tiles: [buildFloodOverlayTileUrl(floodSubMode, floodDepthMeters)],
+        tileSize: 256,
+        maxzoom: 12,
+      },
+      [SOURCE_IDS.urbanHeatOverlay]: {
+        type: "raster",
+        tiles: [buildUrbanHeatTileUrl(heatBaselineTempC, heatBaselineElevM)],
+        tileSize: 256,
+        maxzoom: 12,
+      },
+      [SOURCE_IDS.walkabilityOverlay]: {
+        type: "raster",
+        tiles: [WALKABILITY_TILE_URL],
         tileSize: 256,
         maxzoom: 12,
       },
@@ -413,6 +501,129 @@ export function buildPhilippinesMapStyle({
           "hillshade-shadow-color": "#090908",
           "hillshade-highlight-color": isSatellite ? "#f5ebd6" : "#dfd4be",
           "hillshade-accent-color": "#1a1916",
+        },
+      },
+      // Analytical overlays sit above basemap/hillshade and below boundaries, 3D buildings, and labels
+      {
+        id: LAYER_IDS.floodOverlay,
+        type: "raster",
+        source: SOURCE_IDS.floodOverlay,
+        layout: {
+          visibility: floodVisibility,
+        },
+        paint: {
+          "raster-opacity": clampedOverlayOpacity,
+          "raster-fade-duration": 120,
+        },
+      },
+      {
+        id: LAYER_IDS.urbanHeatOverlay,
+        type: "raster",
+        source: SOURCE_IDS.urbanHeatOverlay,
+        layout: {
+          visibility: heatVisibility,
+        },
+        paint: {
+          "raster-opacity": clampedOverlayOpacity,
+          "raster-fade-duration": 150,
+        },
+      },
+      {
+        id: LAYER_IDS.walkabilityOverlay,
+        type: "raster",
+        source: SOURCE_IDS.walkabilityOverlay,
+        layout: {
+          visibility: walkVisibility,
+        },
+        paint: {
+          "raster-opacity": clampedOverlayOpacity,
+          "raster-fade-duration": 150,
+        },
+      },
+      // Walkability vector context: cooling water, parks, tree/grass cover, and pedestrian street network
+      {
+        id: LAYER_IDS.walkWaterHighlight,
+        type: "fill",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "water",
+        minzoom: 11,
+        layout: {
+          visibility: walkVisibility,
+        },
+        paint: {
+          "fill-color": "#3c8db0",
+          "fill-opacity": 0.28,
+        },
+      },
+      {
+        id: LAYER_IDS.walkLandcoverGreen,
+        type: "fill",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "landcover",
+        minzoom: 11,
+        filter: [
+          "match",
+          ["get", "class"],
+          ["wood", "grass", "wetland"],
+          true,
+          false,
+        ],
+        layout: {
+          visibility: walkVisibility,
+        },
+        paint: {
+          "fill-color": "#4ea874",
+          "fill-opacity": 0.24,
+        },
+      },
+      {
+        id: LAYER_IDS.walkParksHighlight,
+        type: "fill",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "park",
+        minzoom: 11,
+        layout: {
+          visibility: walkVisibility,
+        },
+        paint: {
+          "fill-color": "#52c484",
+          "fill-opacity": 0.34,
+          "fill-outline-color": "rgba(116, 224, 162, 0.55)",
+        },
+      },
+      {
+        id: LAYER_IDS.walkRoadsHighlight,
+        type: "line",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "transportation",
+        minzoom: 13,
+        filter: [
+          "match",
+          ["get", "class"],
+          ["path", "footway", "pedestrian", "track", "minor", "service", "secondary", "tertiary", "primary"],
+          true,
+          false,
+        ],
+        layout: {
+          visibility: walkVisibility,
+          "line-cap": "round",
+          "line-join": "round",
+        },
+        paint: {
+          "line-color": [
+            "match",
+            ["get", "class"],
+            ["path", "footway", "pedestrian"],
+            "rgba(128, 226, 174, 0.72)",
+            "rgba(237, 231, 219, 0.26)",
+          ],
+          "line-width": [
+            "match",
+            ["get", "class"],
+            ["path", "footway", "pedestrian"],
+            1.6,
+            0.9,
+          ],
         },
       },
       {
@@ -607,7 +818,7 @@ export function buildPhilippinesMapStyle({
           visibility: buildingsVisibility,
         },
         paint: {
-          "fill-extrusion-color": getBuildingsColorExpression(basemap),
+          "fill-extrusion-color": getBuildingsColorExpression(basemap, analysisMode),
           "fill-extrusion-height": [
             "interpolate",
             ["linear"],
