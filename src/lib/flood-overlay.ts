@@ -2,6 +2,7 @@ import type * as MapLibreGL from "maplibre-gl";
 import type { CoastDistanceResult } from "./coast-distance";
 import type { FloodSubMode } from "./ph-presets";
 import {
+  computeMultiScaleValleyDepth,
   encodeRgbaPng,
   fetchDecodedDemTile,
   getPixelMetersAtTile,
@@ -13,8 +14,10 @@ export const FLOOD_MIN_DEPTH_M = 0;
 export const FLOOD_MAX_DEPTH_M = 15;
 export const DEFAULT_FLOOD_DEPTH_M = 1.5;
 
+export const UP_NOAH_URL = "https://noah.up.edu.ph/know-your-hazards";
+
 export const FLOOD_DISCLAIMER =
-  "Terrain-modeled estimate from DEM + Open-Meteo — consult PAGASA & UP NOAH for official warnings.";
+  "30m DEM topographic basin estimate + Open-Meteo — check UP NOAH & PAGASA for official LiDAR flood hazard maps.";
 
 export interface FloodWaterPreset {
   depthMeters: number;
@@ -89,8 +92,14 @@ export function computeInundationDepth(
 }
 
 /**
- * Compute per-pixel topographic flood susceptibility (0–1) from DEM elevation,
- * local slope %, and local concave depression (mean surrounding ring - center).
+ * Compute recalibrated topographic basin / pooling index (0–1) from DEM elevation,
+ * local slope %, and multi-scale valley confinement depth (`depressionMeters`).
+ *
+ * Unlike naive flat-lowland heuristics, flat raised ground (e.g., 10–30 m urban
+ * terraces with `depressionMeters <= 2 m`) scores "none" so safe subdivisions are
+ * not falsely flagged High Risk. High scores require either:
+ *  1) genuine multi-scale valley/basin confinement (water drains inward), OR
+ *  2) ultra-low coastal/tidal flat elevation (<= 3.5 m).
  */
 export function computeFloodSusceptibilityScore(
   elevationMeters: number,
@@ -105,58 +114,70 @@ export function computeFloodSusceptibilityScore(
   const slope = Number.isFinite(slopePercent)
     ? Math.max(0, Math.min(100, slopePercent))
     : 0;
-  const dep = Number.isFinite(depressionMeters)
+  const valleyDepth = Number.isFinite(depressionMeters)
     ? Math.max(-50, Math.min(50, depressionMeters))
     : 0;
 
-  // Low-elevation basin factor
-  let elevFactor: number;
-  if (elev <= 5) {
-    elevFactor = 1.0;
-  } else if (elev <= 25) {
-    elevFactor = 1.0 - ((elev - 5) / 20) * 0.22;
-  } else if (elev <= 80) {
-    elevFactor = 0.78 - ((elev - 25) / 55) * 0.43;
-  } else if (elev <= 250) {
-    elevFactor = 0.35 - ((elev - 80) / 170) * 0.27;
+  // Flatness factor: steep slopes shed water quickly and cannot pool
+  let flatness: number;
+  if (slope <= 1.8) {
+    flatness = 1.0;
+  } else if (slope <= 5.5) {
+    flatness = 1.0 - ((slope - 1.8) / 3.7) * 0.55;
+  } else if (slope <= 12) {
+    flatness = 0.45 - ((slope - 5.5) / 6.5) * 0.37;
   } else {
-    elevFactor = Math.max(0, 0.08 * (1 - (elev - 250) / 500));
+    flatness = 0;
   }
 
-  // Flat-slope pooling factor
-  let slopeFactor: number;
-  if (slope <= 1.5) {
-    slopeFactor = 1.0;
-  } else if (slope <= 6) {
-    slopeFactor = 1.0 - ((slope - 1.5) / 4.5) * 0.38;
-  } else if (slope <= 15) {
-    slopeFactor = 0.62 - ((slope - 6) / 9) * 0.47;
-  } else {
-    slopeFactor = Math.max(0, 0.15 * (1 - (slope - 15) / 25));
+  if (flatness <= 0) {
+    return { score: 0, tier: "none" };
   }
 
-  // Concave basin / topographic depression proxy (positive = lower than surrounding ring)
-  let depFactor: number;
-  if (dep <= -3) {
-    depFactor = 0;
-  } else if (dep <= 0) {
-    depFactor = ((dep + 3) / 3) * 0.35;
-  } else if (dep <= 10) {
-    depFactor = 0.35 + (dep / 10) * 0.65;
-  } else {
-    depFactor = 1.0;
+  // 1. Ultra-low coastal / tidal flat surge factor (only <= 3.5 m, not raised ridges)
+  let coastalFactor = 0;
+  if (valleyDepth >= -1.5 && elev <= 3.5) {
+    if (elev <= 1.2) {
+      coastalFactor = 1.0;
+    } else if (elev <= 2.5) {
+      coastalFactor = 1.0 - ((elev - 1.2) / 1.3) * 0.45;
+    } else {
+      coastalFactor = 0.55 * (1 - (elev - 2.5) / 1.0);
+    }
+  }
+  const coastalScore = coastalFactor * flatness;
+
+  // 2. Multi-scale valley / topographic catch-basin confinement factor
+  let basinFactor = 0;
+  if (valleyDepth > 2.0) {
+    if (valleyDepth <= 7.0) {
+      basinFactor = ((valleyDepth - 2.0) / 5.0) * 0.58;
+    } else if (valleyDepth <= 18.0) {
+      basinFactor = 0.58 + ((valleyDepth - 7.0) / 11.0) * 0.42;
+    } else {
+      basinFactor = 1.0;
+    }
   }
 
-  let rawScore = 0.45 * elevFactor + 0.35 * slopeFactor + 0.2 * depFactor;
-  if (slope > 18) {
-    rawScore *= 0.55;
+  // Lower-elevation alluvial valleys receive larger upstream watershed runoff than upland hollows
+  let lowlandBoost: number;
+  if (elev <= 25) {
+    lowlandBoost = 1.0;
+  } else if (elev <= 100) {
+    lowlandBoost = 1.0 - ((elev - 25) / 75) * 0.35;
+  } else if (elev <= 350) {
+    lowlandBoost = 0.65 - ((elev - 100) / 250) * 0.27;
+  } else {
+    lowlandBoost = 0.32;
   }
-  const score = Math.max(0, Math.min(1, rawScore));
+
+  const valleyScore = basinFactor * flatness * lowlandBoost;
+  const score = Math.max(0, Math.min(1, Math.max(coastalScore, valleyScore)));
 
   let tier: FloodSusceptibilityTier;
   if (score >= 0.68) tier = "high";
-  else if (score >= 0.46) tier = "medium";
-  else if (score >= 0.28) tier = "low";
+  else if (score >= 0.44) tier = "medium";
+  else if (score >= 0.24) tier = "low";
   else tier = "none";
 
   return { score, tier };
@@ -195,24 +216,24 @@ export function assessFloodExposure(params: {
     elev > -0.5 && waterLevelMeters > 0 && elev <= waterLevelMeters;
 
   const coastalSurgeFlag = Boolean(
-    coast && coast.onLand && coast.distanceMeters <= 2000 && elev <= 5
+    coast && coast.onLand && coast.distanceMeters <= 1500 && elev <= 3.0
   );
 
   const rainfallAdvisory = weather?.rainfallAdvisory ?? null;
   const rainBoost =
     rainfallAdvisory?.tier === "red"
-      ? 0.32
+      ? 0.48
       : rainfallAdvisory?.tier === "orange"
-      ? 0.22
+      ? 0.34
       : rainfallAdvisory?.tier === "yellow"
+      ? 0.18
+      : (weather?.rainfallPast24hMm ?? 0) >= 80
       ? 0.12
-      : (weather?.rainfallPast24hMm ?? 0) >= 60
-      ? 0.1
       : 0;
 
   const combinedScore = Math.min(
     1,
-    terrainSusceptibility.score + rainBoost + (coastalSurgeFlag ? 0.1 : 0)
+    terrainSusceptibility.score + rainBoost + (coastalSurgeFlag ? 0.12 : 0)
   );
 
   let overallTier: FloodExposureAssessment["overallTier"];
@@ -221,12 +242,12 @@ export function assessFloodExposure(params: {
     overallTier = "High";
     overallColor = "#df4f3a";
   } else if (
-    combinedScore >= 0.52 ||
+    combinedScore >= 0.48 ||
     (floodSubMode === "rise" && inundatedAtWaterLevel)
   ) {
     overallTier = "Elevated";
     overallColor = "#e5823c";
-  } else if (combinedScore >= 0.32) {
+  } else if (combinedScore >= 0.26) {
     overallTier = "Moderate";
     overallColor = "#e2b659";
   } else {
@@ -236,17 +257,19 @@ export function assessFloodExposure(params: {
 
   let summary: string;
   if (floodSubMode === "rise" && inundatedAtWaterLevel) {
-    summary = `Submerged by ~${inundationDepthMeters.toFixed(1)}m under +${clampFloodDepth(
+    summary = `Submerged by ~${inundationDepthMeters.toFixed(1)} m under +${clampFloodDepth(
       waterLevelMeters
-    ).toFixed(1)}m water rise`;
+    ).toFixed(1)} m water rise`;
+  } else if (rainfallAdvisory && (rainfallAdvisory.tier === "red" || rainfallAdvisory.tier === "orange")) {
+    summary = `Active PAGASA ${rainfallAdvisory.shortLabel} rainfall advisory — watch local drainage`;
   } else if (coastalSurgeFlag) {
-    summary = "Low coastal plain within 2 km of shoreline — surge-exposed";
+    summary = "Tidal coastal flat (≤ 3 m elevation within 1.5 km of shore)";
   } else if (terrainSusceptibility.tier === "high") {
-    summary = "Flat low-lying basin terrain — natural runoff collection zone";
+    summary = "Confined valley / low-lying basin — surrounding terrain drains inward";
   } else if (terrainSusceptibility.tier === "medium") {
-    summary = "Moderate lowland slope — localized pooling possible in heavy rain";
+    summary = "Moderate topographic depression — localized pooling possible in heavy rain";
   } else {
-    summary = "Elevated or sloping ground — natural drainage advantage";
+    summary = "No major topographic basin or tidal surge exposure in 30 m DEM";
   }
 
   return {
@@ -337,19 +360,12 @@ function renderFloodSusceptibilityTileRgba(
   const pixelMeters = getPixelMetersAtTile(z, y, w);
   const wMax = w - 1;
   const hMax = h - 1;
-  const ringR = 6;
-  const diagR = 4;
 
   for (let py = 0; py < h; py++) {
     const row = py * w;
     const ym = (py > 0 ? py - 1 : 0) * w;
     const yp = (py < hMax ? py + 1 : hMax) * w;
     const dyMeters = Math.max(1, ((py < hMax ? py + 1 : hMax) - (py > 0 ? py - 1 : 0)) * pixelMeters);
-
-    const rUp = Math.max(0, py - ringR) * w;
-    const rDn = Math.min(hMax, py + ringR) * w;
-    const dUp = Math.max(0, py - diagR) * w;
-    const dDn = Math.min(hMax, py + diagR) * w;
 
     for (let px = 0; px < w; px++) {
       const idx = row + px;
@@ -369,24 +385,8 @@ function renderFloodSusceptibilityTileRgba(
       const dzdy = (down - up) / dyMeters;
       const slopePercent = Math.min(100, Math.hypot(dzdx, dzdy) * 100);
 
-      const rL = Math.max(0, px - ringR);
-      const rR = Math.min(wMax, px + ringR);
-      const dL = Math.max(0, px - diagR);
-      const dR = Math.min(wMax, px + diagR);
-
-      const ringMean =
-        (Math.max(0, grid[row + rL]) +
-          Math.max(0, grid[row + rR]) +
-          Math.max(0, grid[rUp + px]) +
-          Math.max(0, grid[rDn + px]) +
-          Math.max(0, grid[dUp + dL]) +
-          Math.max(0, grid[dUp + dR]) +
-          Math.max(0, grid[dDn + dL]) +
-          Math.max(0, grid[dDn + dR])) *
-        0.125;
-
-      const depression = ringMean - Math.max(0, elev);
-      const { tier } = computeFloodSusceptibilityScore(elev, slopePercent, depression);
+      const valleyDepth = computeMultiScaleValleyDepth(grid, w, h, px, py);
+      const { tier } = computeFloodSusceptibilityScore(elev, slopePercent, valleyDepth);
 
       if (tier === "none") continue;
       const o = idx * 4;
@@ -395,19 +395,19 @@ function renderFloodSusceptibilityTileRgba(
         rgba[o] = 220;
         rgba[o + 1] = 48;
         rgba[o + 2] = 48;
-        rgba[o + 3] = 188;
+        rgba[o + 3] = 184;
       } else if (tier === "medium") {
         // Orange-red
         rgba[o] = 234;
         rgba[o + 1] = 104;
         rgba[o + 2] = 36;
-        rgba[o + 3] = 148;
+        rgba[o + 3] = 144;
       } else {
         // Warm amber
         rgba[o] = 217;
         rgba[o + 1] = 160;
         rgba[o + 2] = 46;
-        rgba[o + 3] = 96;
+        rgba[o + 3] = 92;
       }
     }
   }

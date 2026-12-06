@@ -548,8 +548,86 @@ export async function fetchDecodedDemTile(
   return awaitDemEntryWithSignal(entry, signal);
 }
 
+const LOCAL_RING_DIRS: readonly [number, number][] = [
+  [-6, 0],
+  [6, 0],
+  [0, -6],
+  [0, 6],
+  [-4, -4],
+  [4, -4],
+  [-4, 4],
+  [4, 4],
+];
+
+const BROAD_RING_DIRS: readonly [number, number][] = [
+  [-24, 0],
+  [24, 0],
+  [0, -24],
+  [0, 24],
+  [-17, -17],
+  [17, -17],
+  [-17, 17],
+  [17, 17],
+];
+
 /**
- * Compute local elevation, slope %, and topographic depression (mean ring - center)
+ * Multi-scale topographic valley depth (positive = confined lower than surrounding
+ * local ~200m and watershed-scale ~800m rings; negative = raised terrace or ridge).
+ * Prevents broad flat raised plains from being misclassified as flood sinks.
+ */
+export function computeMultiScaleValleyDepth(
+  grid: Float32Array,
+  w: number,
+  h: number,
+  px: number,
+  py: number
+): number {
+  const wMax = w - 1;
+  const hMax = h - 1;
+  const cx = Math.max(0, Math.min(wMax, px));
+  const cy = Math.max(0, Math.min(hMax, py));
+  const centerRaw = grid[cy * w + cx];
+  if (!Number.isFinite(centerRaw) || centerRaw <= -0.5) return 0;
+  const center = Math.max(0, centerRaw);
+
+  let localSum = 0;
+  let localCount = 0;
+  for (let i = 0; i < LOCAL_RING_DIRS.length; i++) {
+    const sx = Math.max(0, Math.min(wMax, cx + LOCAL_RING_DIRS[i][0]));
+    const sy = Math.max(0, Math.min(hMax, cy + LOCAL_RING_DIRS[i][1]));
+    const v = grid[sy * w + sx];
+    if (Number.isFinite(v) && v > -0.5) {
+      localSum += Math.max(0, v);
+      localCount++;
+    }
+  }
+
+  let broadSum = 0;
+  let broadCount = 0;
+  for (let i = 0; i < BROAD_RING_DIRS.length; i++) {
+    const sx = Math.max(0, Math.min(wMax, cx + BROAD_RING_DIRS[i][0]));
+    const sy = Math.max(0, Math.min(hMax, cy + BROAD_RING_DIRS[i][1]));
+    const v = grid[sy * w + sx];
+    if (Number.isFinite(v) && v > -0.5) {
+      broadSum += Math.max(0, v);
+      broadCount++;
+    }
+  }
+
+  const localTpi = localCount > 0 ? localSum / localCount - center : 0;
+  const broadTpi = broadCount > 0 ? broadSum / broadCount - center : localTpi;
+
+  // Points elevated above their ~800m surroundings shed runoff rather than pooling it
+  if (broadTpi < -2.0) {
+    return Math.max(-50, Math.min(0, broadTpi));
+  }
+
+  const combined = Math.max(localTpi * 0.6 + broadTpi * 0.4, broadTpi * 0.8);
+  return Math.max(-50, Math.min(50, combined));
+}
+
+/**
+ * Compute local elevation, slope %, and multi-scale topographic valley depth
  * at a pixel inside a decoded DEM tile.
  */
 export function computeDemMetricsAtPixel(
@@ -588,31 +666,7 @@ export function computeDemMetricsAtPixel(
   const dzdy = (down - up) / dyMeters;
   const slopePercent = Math.min(100, Math.hypot(dzdx, dzdy) * 100);
 
-  // Local topographic depression: compare 8-direction ring (radius 6 px) to center
-  const ringRadius = 6;
-  let ringSum = 0;
-  let ringCount = 0;
-  const dirs: [number, number][] = [
-    [-ringRadius, 0],
-    [ringRadius, 0],
-    [0, -ringRadius],
-    [0, ringRadius],
-    [-4, -4],
-    [4, -4],
-    [-4, 4],
-    [4, 4],
-  ];
-  for (const [ox, oy] of dirs) {
-    const sx = Math.max(0, Math.min(w - 1, cx + ox));
-    const sy = Math.max(0, Math.min(h - 1, cy + oy));
-    const v = grid[sy * w + sx];
-    if (Number.isFinite(v) && v > -0.5) {
-      ringSum += Math.max(0, v);
-      ringCount++;
-    }
-  }
-  const ringMean = ringCount > 0 ? ringSum / ringCount : center;
-  const depressionMeters = Math.max(-50, Math.min(50, ringMean - Math.max(0, center)));
+  const depressionMeters = computeMultiScaleValleyDepth(grid, w, h, cx, cy);
 
   return {
     elevationMeters: Math.max(0, center),
