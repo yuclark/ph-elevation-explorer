@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
+  ExternalLink,
   HelpCircle,
   SlidersHorizontal,
   X,
@@ -23,6 +24,7 @@ import {
   FLOOD_MAX_DEPTH_M,
   FLOOD_MIN_DEPTH_M,
   FLOOD_WATER_PRESETS,
+  UP_NOAH_URL,
 } from "@/lib/flood-overlay";
 import { formatTemperature } from "@/lib/urban-heat";
 
@@ -400,7 +402,7 @@ export function ControlsPanel({
                         : "text-[#8c877c] hover:text-[#ede7db]"
                     }`}
                   >
-                    Susceptibility
+                    Basin Index
                   </button>
                 </div>
 
@@ -487,7 +489,7 @@ export function ControlsPanel({
                       <span className="text-right">High</span>
                     </div>
                     <p className="text-[10px] leading-snug text-[#7c776d]">
-                      Elevation, slope &amp; concave basin pooling index
+                      Multi-scale valley confinement &amp; ≤3.5 m tidal flats (30 m DEM)
                     </p>
                   </div>
                 )}
@@ -500,9 +502,20 @@ export function ControlsPanel({
                   }}
                 />
 
-                <p className="text-[9.5px] leading-snug text-[#706b62]">
-                  {FLOOD_DISCLAIMER}
-                </p>
+                <div className="space-y-1">
+                  <p className="text-[9.5px] leading-snug text-[#706b62]">
+                    {FLOOD_DISCLAIMER}
+                  </p>
+                  <a
+                    href={UP_NOAH_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#d4955a] underline-offset-2 hover:underline"
+                  >
+                    <span>Check official UP NOAH</span>
+                    <ExternalLink className="h-2.5 w-2.5" />
+                  </a>
+                </div>
               </div>
             )}
 

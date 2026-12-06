@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Link2, Loader2, Maximize2, RotateCw, X } from "lucide-react";
+import { Check, ExternalLink, Link2, Loader2, Maximize2, RotateCw, X } from "lucide-react";
 import {
   formatPlaceTierLabel,
   type ClickedPlaceTarget,
@@ -11,6 +11,7 @@ import {
 import type { AnalysisMode, TemperatureUnit } from "@/lib/ph-presets";
 import {
   FLOOD_DISCLAIMER,
+  UP_NOAH_URL,
   type FloodExposureAssessment,
 } from "@/lib/flood-overlay";
 import { formatTemperature } from "@/lib/urban-heat";
@@ -191,7 +192,18 @@ export function PlaceRegionCard({
                 {weatherLoading ? "Loading Open-Meteo rainfall…" : "Live rainfall unavailable (DEM estimate)"}
               </div>
             )}
-            <p className="text-[9.5px] leading-snug text-[#706b62]">{FLOOD_DISCLAIMER}</p>
+            <div className="space-y-1">
+              <p className="text-[9.5px] leading-snug text-[#706b62]">{FLOOD_DISCLAIMER}</p>
+              <a
+                href={UP_NOAH_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#d4955a] underline-offset-2 hover:underline"
+              >
+                <span>Check official UP NOAH</span>
+                <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+            </div>
           </div>
         )}
 
