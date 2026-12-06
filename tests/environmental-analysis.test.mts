@@ -182,20 +182,55 @@ test("DEM flood inundation depth, slope %, and susceptibility clamping edge case
   assert.equal(computeInundationDepth(1.0, 0), 0);
   assert.equal(computeInundationDepth(Number.NaN, 3.0), 0);
 
-  // Flood susceptibility: low flat concave basin = High; steep mountain ridge = None
-  const basin = computeFloodSusceptibilityScore(8, 0.5, 6);
-  assert.equal(basin.tier, "high");
-  assert.ok(basin.score >= 0.68 && basin.score <= 1);
+  // Recalibrated topographic basin index:
+  // 1. Safe flat urban terrace/plain at 15m (not confined in a valley) -> must NOT flag High/Medium!
+  const safeFlatTerrace = computeFloodSusceptibilityScore(15, 0.8, 0.2);
+  assert.equal(safeFlatTerrace.tier, "none");
+  assert.equal(safeFlatTerrace.score, 0);
 
-  const moderatePlain = computeFloodSusceptibilityScore(45, 4.0, 0);
-  assert.equal(moderatePlain.tier, "medium");
+  // 2. Slightly raised flat ground at 8m (drains outward) -> none
+  const raisedTerrace = computeFloodSusceptibilityScore(8, 0.5, -1.5);
+  assert.equal(raisedTerrace.tier, "none");
 
+  // 3. Genuine deep alluvial river valley (e.g. Marikina floor at 14m, flanked by hills -> +14m depth) -> High
+  const alluvialBasin = computeFloodSusceptibilityScore(14, 0.6, 14);
+  assert.equal(alluvialBasin.tier, "high");
+  assert.ok(alluvialBasin.score >= 0.68 && alluvialBasin.score <= 1);
+
+  // 4. Ultra-low coastal tidal flat (<= 1.2m, flat) -> High
+  const tidalFlat = computeFloodSusceptibilityScore(1.0, 0.5, 0);
+  assert.equal(tidalFlat.tier, "high");
+
+  // 5. Moderate valley depression -> Medium
+  const moderateValley = computeFloodSusceptibilityScore(20, 1.2, 6.5);
+  assert.equal(moderateValley.tier, "medium");
+
+  // 6. Steep mountain ridge -> None
   const mountainRidge = computeFloodSusceptibilityScore(1400, 28, -12);
   assert.equal(mountainRidge.tier, "none");
-  assert.ok(mountainRidge.score >= 0 && mountainRidge.score < 0.28);
+  assert.equal(mountainRidge.score, 0);
 
   // Ocean excluded
-  assert.equal(computeFloodSusceptibilityScore(-2, 0, 5).tier, "none");
+  assert.equal(computeFloodSusceptibilityScore(-2, 0, 12).tier, "none");
+
+  // Safe flat subdivision in dry weather -> Low overall exposure
+  const drySafeExposure = assessFloodExposure({
+    elevationMeters: 15,
+    slopePercent: 0.8,
+    depressionMeters: 0.2,
+    coast: {
+      distanceMeters: 4200,
+      bearingDeg: 180,
+      cardinal: "S",
+      nearestPoint: [123.9, 10.3],
+      onLand: true,
+    },
+    weather: null,
+    floodSubMode: "susceptibility",
+    waterLevelMeters: 1.5,
+  });
+  assert.equal(drySafeExposure.overallTier, "Low");
+  assert.equal(drySafeExposure.coastalSurgeFlag, false);
 
   // Synthetic DEM tile slope % & depression metric calculation
   const size = 32;
