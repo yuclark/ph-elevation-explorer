@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test tests/geo-safety.test.mts"
+    "test": "node --test tests/geo-safety.test.mts tests/environmental-analysis.test.mts"
   },
   "dependencies": {
     "fast-png": "^8.0.0",
