@@ -150,6 +150,30 @@ function parseLocalIsoHourMs(iso: string): number | null {
 }
 
 /**
+ * Format Open-Meteo's local Asia/Manila observation timestamp (e.g. "2026-12-06T15:00")
+ * into a concise 12-hour Philippine time label ("3:00 PM PHT").
+ */
+export function formatWeatherObservedTime(observedAt: string): string | null {
+  const match = /T(\d{2}):(\d{2})/.exec(observedAt);
+  if (!match) return null;
+  const hour24 = Number.parseInt(match[1], 10);
+  const minute = Number.parseInt(match[2], 10);
+  if (
+    !Number.isFinite(hour24) ||
+    !Number.isFinite(minute) ||
+    hour24 < 0 ||
+    hour24 > 23 ||
+    minute < 0 ||
+    minute > 59
+  ) {
+    return null;
+  }
+  const period = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${hour12}:${String(minute).padStart(2, "0")} ${period} PHT`;
+}
+
+/**
  * Parse Open-Meteo forecast JSON into a normalized WeatherSnapshot,
  * computing past-24h cumulative rainfall and next-24h forecast total
  * relative to current.time.

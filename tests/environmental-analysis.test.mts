@@ -29,6 +29,7 @@ registerHooks({
 const {
   buildWeatherCacheKey,
   classifyPagasaRainfall,
+  formatWeatherObservedTime,
   parseOpenMeteoForecastResponse,
 } = await import("../src/lib/weather-client.ts");
 const {
@@ -158,6 +159,13 @@ test("PAGASA Rainfall Advisory tiers and Open-Meteo 24h cumulative/forecast pars
   assert.equal(snap.rainfallPast24hMm, 40.7);
   assert.equal(snap.rainfallNext24hMm, 12.5);
   assert.equal(snap.uvIndex, 6.2); // fell back cleanly to nearest hourly UV
+
+  // Observation timestamp formatting in Philippine Time (PHT)
+  assert.equal(formatWeatherObservedTime("2026-12-06T00:05"), "12:05 AM PHT");
+  assert.equal(formatWeatherObservedTime("2026-12-06T09:30"), "9:30 AM PHT");
+  assert.equal(formatWeatherObservedTime("2026-12-06T12:00"), "12:00 PM PHT");
+  assert.equal(formatWeatherObservedTime("2026-12-06T15:15"), "3:15 PM PHT");
+  assert.equal(formatWeatherObservedTime(""), null);
 });
 
 test("DEM flood inundation depth, slope %, and susceptibility clamping edge cases", () => {
