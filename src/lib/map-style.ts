@@ -143,26 +143,7 @@ export const SOURCE_IDS = {
   spotElevations: "spot-elevations",
 } as const;
 
-export function getBuildingsColorExpression(
-  basemap: BasemapId,
-  analysisMode: AnalysisMode = "off"
-): ExpressionSpecification {
-  if (analysisMode === "heat") {
-    return [
-      "interpolate",
-      ["linear"],
-      ["coalesce", ["get", "render_height"], 8],
-      0,
-      "#c98846",
-      20,
-      "#dc6c3a",
-      60,
-      "#d9483b",
-      150,
-      "#b82c3e",
-    ];
-  }
-
+export function getBuildingsColorExpression(basemap: BasemapId): ExpressionSpecification {
   if (basemap === "satellite") {
     return [
       "interpolate",
@@ -690,7 +671,7 @@ export function buildPhilippinesMapStyle({
           visibility: buildingsVisibility,
         },
         paint: {
-          "fill-extrusion-color": getBuildingsColorExpression(basemap, analysisMode),
+          "fill-extrusion-color": getBuildingsColorExpression(basemap),
           "fill-extrusion-height": [
             "interpolate",
             ["linear"],

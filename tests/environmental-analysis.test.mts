@@ -382,9 +382,12 @@ test("Analytical overlays sit above hillshade and strictly below boundaries, 3D 
   assert.equal(layerById.get(LAYER_IDS.urbanHeatOverlay)?.layout?.visibility, "visible");
   assert.equal(layerById.get(LAYER_IDS.floodOverlay)?.layout?.visibility, "none");
 
-  // Thermal building ramp differs from default dark-topo ramp
-  assert.notDeepEqual(
-    getBuildingsColorExpression("dark-topo", "heat"),
-    getBuildingsColorExpression("dark-topo", "off")
+  // 3D buildings preserve authentic basemap palette (no stylized height-based heat tint)
+  const buildingsLayer = layerById.get(LAYER_IDS.buildings3d) as
+    | { paint?: Record<string, unknown> }
+    | undefined;
+  assert.deepEqual(
+    buildingsLayer?.paint?.["fill-extrusion-color"],
+    getBuildingsColorExpression("dark-topo")
   );
 });

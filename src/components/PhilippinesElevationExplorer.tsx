@@ -1685,7 +1685,7 @@ export function PhilippinesElevationExplorer() {
     map.setPaintProperty(
       LAYER_IDS.buildings3d,
       "fill-extrusion-color",
-      getBuildingsColorExpression(basemap, analysisModeRef.current)
+      getBuildingsColorExpression(basemap)
     );
     map.setPaintProperty(
       LAYER_IDS.buildings3d,
@@ -1796,7 +1796,7 @@ export function PhilippinesElevationExplorer() {
     );
   }, [showBuildings, mapReady]);
 
-  // Sync mutually exclusive Environmental Analysis overlay visibility, opacity & 3D building tint
+  // Sync mutually exclusive Environmental Analysis overlay visibility & opacity
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -1813,14 +1813,7 @@ export function PhilippinesElevationExplorer() {
       map.setLayoutProperty(LAYER_IDS.urbanHeatOverlay, "visibility", heatVis);
       map.setPaintProperty(LAYER_IDS.urbanHeatOverlay, "raster-opacity", clampedOpacity);
     }
-    if (map.getLayer(LAYER_IDS.buildings3d)) {
-      map.setPaintProperty(
-        LAYER_IDS.buildings3d,
-        "fill-extrusion-color",
-        getBuildingsColorExpression(basemap, analysisMode)
-      );
-    }
-  }, [analysisMode, overlayOpacity, basemap, mapReady]);
+  }, [analysisMode, overlayOpacity, mapReady]);
 
   // Update Flood-Aware raster tiles cleanly from shared DEM cache when sub-mode or depth changes
   useEffect(() => {
