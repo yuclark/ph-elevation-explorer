@@ -210,7 +210,9 @@ export function PlaceRegionCard({
         {status === "ready" && boundary && analysisMode === "heat" && heatSummary && (
           <div className="mt-2.5 space-y-2 border-t border-[#ede7db]/10 pt-2.5 text-[11px] tabular-nums">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[11px] font-medium text-[#9c968b]">PAGASA Heat Index</span>
+              <span className="text-[11px] font-medium text-[#9c968b]">
+                Temp / Heat Index
+              </span>
               <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#f3ede1]">
                 <span
                   className="h-1.5 w-1.5 rounded-full"
@@ -241,8 +243,8 @@ export function PlaceRegionCard({
                 </span>
               </div>
             </div>
-            <p className="text-[10.5px] leading-snug text-[#8c877c]">
-              {heatSummary.category.advisory}
+            <p className="text-[9.5px] leading-snug text-[#706b62]">
+              Elevation model (Open-Meteo + PAGASA Heat Index) · {heatSummary.category.advisory}
             </p>
           </div>
         )}

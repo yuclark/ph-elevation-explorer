@@ -341,7 +341,7 @@ export function ControlsPanel({
                     ? "Inundation sim"
                     : "Basin pooling"
                   : analysisMode === "heat"
-                  ? "Thermal relief"
+                  ? "Temp / Heat Index"
                   : "Off"}
               </span>
             </div>
@@ -355,7 +355,7 @@ export function ControlsPanel({
                 [
                   { id: "off", label: "Off" },
                   { id: "flood", label: "Flood" },
-                  { id: "heat", label: "Heat" },
+                  { id: "heat", label: "Temp" },
                 ] as const
               ).map((opt) => {
                 const active = analysisMode === opt.id;
@@ -519,11 +519,13 @@ export function ControlsPanel({
               </div>
             )}
 
-            {/* Contextual Urban Heat sub-controls */}
+            {/* Contextual Temp / Heat Index (Elevation Model) sub-controls */}
             {analysisMode === "heat" && (
               <div className="mt-2.5 space-y-2.5 border-t border-[#ede7db]/8 pt-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-[#9c968b]">Thermal scale</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-[#9c968b]">
+                    Elevation Model
+                  </span>
                   <div className="inline-flex rounded-[4px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5 text-[10.5px]">
                     <button
                       type="button"
@@ -574,8 +576,8 @@ export function ControlsPanel({
                   }}
                 />
 
-                <p className="text-[10px] leading-snug text-[#7c776d]">
-                  Open-Meteo baseline with −6.5°C/km terrain cooling &amp; 3D block tint at z13.5+.
+                <p className="text-[9.5px] leading-snug text-[#706b62]">
+                  Live Open-Meteo point air temp + PAGASA Heat Index with −6.5°C/km elevation cooling (not satellite surface heat).
                 </p>
               </div>
             )}
