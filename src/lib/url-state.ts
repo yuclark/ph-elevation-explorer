@@ -21,7 +21,6 @@ const VALID_ANALYSIS_MODES: ReadonlySet<AnalysisMode> = new Set([
   "off",
   "flood",
   "heat",
-  "walk",
 ]);
 const VALID_FLOOD_MODES: ReadonlySet<FloodSubMode> = new Set([
   "rise",

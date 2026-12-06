@@ -123,16 +123,6 @@ import {
   registerUrbanHeatProtocol,
 } from "@/lib/urban-heat";
 import {
-  computeCompositeWalkabilityScore,
-  computeTerrainGradeScore,
-  computeThermalComfortScore,
-  computeUrbanFormScore,
-  registerWalkabilityProtocol,
-  sampleUrbanFormFromMap,
-  WALKABILITY_URBAN_MIN_ZOOM,
-  type UrbanFormSample,
-} from "@/lib/walkability";
-import {
   fetchOpenMeteoWeather,
   getCachedWeatherSnapshot,
   type WeatherSnapshot,
@@ -201,7 +191,6 @@ export function PhilippinesElevationExplorer() {
   const [weatherSnapshot, setWeatherSnapshot] = useState<WeatherSnapshot | null>(null);
   const [weatherLoading, setWeatherLoading] = useState<boolean>(false);
   const [analysisDemMetrics, setAnalysisDemMetrics] = useState<DemPointMetrics | null>(null);
-  const [urbanFormSample, setUrbanFormSample] = useState<UrbanFormSample | null>(null);
   const [viewportCenter, setViewportCenter] = useState<[number, number]>(
     PH_INITIAL_VIEW.center
   );
@@ -1186,7 +1175,6 @@ export function PhilippinesElevationExplorer() {
     registerSmoothTerrariumProtocol(maplibregl);
     registerFloodOverlayProtocol(maplibregl);
     registerUrbanHeatProtocol(maplibregl);
-    registerWalkabilityProtocol(maplibregl);
 
     const initialAnalysis = parseUrlAnalysisState(window.location.search);
     setAnalysisMode(initialAnalysis.mode);
@@ -1816,7 +1804,6 @@ export function PhilippinesElevationExplorer() {
     const clampedOpacity = Math.max(0.2, Math.min(1, overlayOpacity));
     const floodVis = analysisMode === "flood" ? "visible" : "none";
     const heatVis = analysisMode === "heat" ? "visible" : "none";
-    const walkVis = analysisMode === "walk" ? "visible" : "none";
 
     if (map.getLayer(LAYER_IDS.floodOverlay)) {
       map.setLayoutProperty(LAYER_IDS.floodOverlay, "visibility", floodVis);
@@ -1825,20 +1812,6 @@ export function PhilippinesElevationExplorer() {
     if (map.getLayer(LAYER_IDS.urbanHeatOverlay)) {
       map.setLayoutProperty(LAYER_IDS.urbanHeatOverlay, "visibility", heatVis);
       map.setPaintProperty(LAYER_IDS.urbanHeatOverlay, "raster-opacity", clampedOpacity);
-    }
-    if (map.getLayer(LAYER_IDS.walkabilityOverlay)) {
-      map.setLayoutProperty(LAYER_IDS.walkabilityOverlay, "visibility", walkVis);
-      map.setPaintProperty(LAYER_IDS.walkabilityOverlay, "raster-opacity", clampedOpacity);
-    }
-    for (const walkLayerId of [
-      LAYER_IDS.walkWaterHighlight,
-      LAYER_IDS.walkLandcoverGreen,
-      LAYER_IDS.walkParksHighlight,
-      LAYER_IDS.walkRoadsHighlight,
-    ]) {
-      if (map.getLayer(walkLayerId)) {
-        map.setLayoutProperty(walkLayerId, "visibility", walkVis);
-      }
     }
     if (map.getLayer(LAYER_IDS.buildings3d)) {
       map.setPaintProperty(
@@ -1999,44 +1972,6 @@ export function PhilippinesElevationExplorer() {
     };
   }, [analysisMode, analysisTargetLat, analysisTargetLng]);
 
-  // Sample rendered OpenFreeMap street/shade/park features at zoom >= 13.5 in Walkability mode
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapReady || analysisMode !== "walk") {
-      setUrbanFormSample(null);
-      return;
-    }
-
-    const runSample = () => {
-      if (!mapRef.current || !isLoadedRef.current) return;
-      if (mapRef.current.getZoom() < WALKABILITY_URBAN_MIN_ZOOM) {
-        setUrbanFormSample(null);
-        return;
-      }
-      const sample = sampleUrbanFormFromMap(
-        mapRef.current,
-        analysisTargetLng,
-        analysisTargetLat,
-        {
-          buildings: LAYER_IDS.buildings3d,
-          roads: LAYER_IDS.walkRoadsHighlight,
-          parks: LAYER_IDS.walkParksHighlight,
-          green: LAYER_IDS.walkLandcoverGreen,
-          water: LAYER_IDS.walkWaterHighlight,
-        }
-      );
-      setUrbanFormSample(sample);
-    };
-
-    runSample();
-    const timer = window.setTimeout(runSample, 350);
-    map.on("idle", runSample);
-    return () => {
-      window.clearTimeout(timer);
-      map.off("idle", runSample);
-    };
-  }, [analysisMode, analysisTargetLat, analysisTargetLng, camera.zoom, mapReady]);
-
   const activeAnalysisElevationMeters = useMemo<number | null>(() => {
     if (lockedTelemetry?.elevationMeters !== null && lockedTelemetry?.elevationMeters !== undefined) {
       return lockedTelemetry.elevationMeters;
@@ -2077,7 +2012,7 @@ export function PhilippinesElevationExplorer() {
   ]);
 
   const heatSummary = useMemo<HudHeatSummary | null>(() => {
-    if (analysisMode !== "heat" && analysisMode !== "walk") return null;
+    if (analysisMode !== "heat") return null;
     const baseTempC = weatherSnapshot?.temperatureC ?? DEFAULT_BASELINE_TEMP_C;
     const baseElevM = weatherSnapshot?.modelElevationMeters ?? DEFAULT_BASELINE_ELEV_M;
     const targetElevM = activeAnalysisElevationMeters ?? baseElevM;
@@ -2093,30 +2028,6 @@ export function PhilippinesElevationExplorer() {
       uvIndex: weatherSnapshot?.uvIndex ?? 5,
     };
   }, [analysisMode, weatherSnapshot, activeAnalysisElevationMeters]);
-
-  const walkabilityAssessment = useMemo(() => {
-    if (analysisMode !== "walk") return null;
-    const slopePercent = analysisDemMetrics?.slopePercent ?? 1.5;
-    const hi = heatSummary?.heatIndexC ?? null;
-    const thermalScore = computeThermalComfortScore({
-      heatIndexC: hi ?? 31,
-      windSpeedKmh: heatSummary?.windSpeedKmh ?? 10,
-      uvIndex: heatSummary?.uvIndex ?? 5,
-    });
-    const gradeScore = computeTerrainGradeScore(slopePercent);
-    const urbanScore =
-      camera.zoom >= WALKABILITY_URBAN_MIN_ZOOM && urbanFormSample
-        ? computeUrbanFormScore(urbanFormSample)
-        : null;
-
-    return computeCompositeWalkabilityScore({
-      thermalScore,
-      gradeScore,
-      urbanFormScore: urbanScore,
-      slopePercent,
-      heatIndexC: hi,
-    });
-  }, [analysisMode, analysisDemMetrics, heatSummary, camera.zoom, urbanFormSample]);
 
   // Sync Place Labels mode (All / Provinces Only / Cities Only / Barangays Only / Off)
   useEffect(() => {
@@ -2695,17 +2606,6 @@ export function PhilippinesElevationExplorer() {
     });
   }, []);
 
-  const handleZoomToStreetAnalysis = useCallback(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    setMobileControlsOpen(false);
-    map.easeTo({
-      zoom: Math.max(map.getZoom(), 14.2),
-      duration: 900,
-      essential: true,
-    });
-  }, []);
-
   const handleChangePlaceLabelsMode = useCallback(
     (mode: PlaceLabelsMode) => {
       setPlaceLabelsMode(mode);
@@ -2763,7 +2663,6 @@ export function PhilippinesElevationExplorer() {
                 weather={weatherSnapshot}
                 floodExposure={floodExposure}
                 heatSummary={heatSummary}
-                walkability={walkabilityAssessment}
               />
             </div>
           )}
@@ -2823,7 +2722,6 @@ export function PhilippinesElevationExplorer() {
                 weatherLoading={weatherLoading}
                 floodExposure={floodExposure}
                 heatSummary={heatSummary}
-                walkability={walkabilityAssessment}
               />
             )}
             {streetViewPoint && (
@@ -2852,7 +2750,6 @@ export function PhilippinesElevationExplorer() {
               weatherLoading={weatherLoading}
               floodExposure={floodExposure}
               heatSummary={heatSummary}
-              walkability={walkabilityAssessment}
               onToggleStreetViewMode={() => {
                 // If user already double-clicked a location, open Street View for it immediately
                 if (lockedTelemetry) {
@@ -2995,7 +2892,6 @@ export function PhilippinesElevationExplorer() {
             onChangeOverlayOpacity={setOverlayOpacity}
             tempUnit={tempUnit}
             onChangeTempUnit={setTempUnit}
-            onZoomToStreetAnalysis={handleZoomToStreetAnalysis}
             mobileOpen={mobileControlsOpen}
             onCloseMobile={() => setMobileControlsOpen(false)}
           />

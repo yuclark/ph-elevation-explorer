@@ -18,7 +18,6 @@ import {
   formatTemperature,
   type PagasaHeatCategory,
 } from "@/lib/urban-heat";
-import type { WalkabilityAssessment } from "@/lib/walkability";
 import type { WeatherSnapshot } from "@/lib/weather-client";
 import { copyCurrentUrlToClipboard } from "@/lib/url-state";
 
@@ -59,7 +58,6 @@ interface ElevationHudProps {
   weatherLoading?: boolean;
   floodExposure?: FloodExposureAssessment | null;
   heatSummary?: HudHeatSummary | null;
-  walkability?: WalkabilityAssessment | null;
 }
 
 export function ElevationHud({
@@ -81,7 +79,6 @@ export function ElevationHud({
   weatherLoading = false,
   floodExposure = null,
   heatSummary = null,
-  walkability = null,
 }: ElevationHudProps) {
   const [copiedLink, setCopiedLink] = useState(false);
   const copiedTimerRef = useRef<number | null>(null);
@@ -292,38 +289,6 @@ export function ElevationHud({
               <span>
                 {Math.round(heatSummary.windSpeedKmh)} km/h · UV {heatSummary.uvIndex.toFixed(0)}
               </span>
-            </div>
-          </div>
-        )}
-
-        {analysisMode === "walk" && walkability && (
-          <div className="mt-2 border-t border-[#ede7db]/8 pt-2 tabular-nums">
-            <div className="flex items-baseline justify-between gap-3">
-              <div className="flex items-baseline gap-1.5">
-                <span
-                  className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
-                  style={{ backgroundColor: walkability.ratingColor }}
-                  aria-hidden="true"
-                />
-                <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-[#f5f0e6]">
-                  {walkability.overallScore}
-                  <span className="text-[11px] font-normal text-[#7c776d]">/100</span>
-                </span>
-                <span className="text-[11px] text-[#8e887d]">
-                  {walkability.ratingLabel.toLowerCase()}
-                </span>
-              </div>
-              <span className="text-[11px] text-[#9c968b]">
-                {walkability.slopePercent.toFixed(1)}% grade
-                {walkability.heatIndexC !== null && (
-                  <> · {formatTemperature(walkability.heatIndexC, tempUnit, 0)} HI</>
-                )}
-              </span>
-            </div>
-            <div className="mt-1 truncate text-[10.5px] text-[#7c776d]">
-              {walkability.needsZoomForUrbanForm
-                ? "Zoom to z13.5+ for street & shade score"
-                : walkability.bestNote}
             </div>
           </div>
         )}

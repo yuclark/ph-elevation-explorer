@@ -68,7 +68,6 @@ interface ControlsPanelProps {
   onChangeOverlayOpacity: (opacity: number) => void;
   tempUnit: TemperatureUnit;
   onChangeTempUnit: (unit: TemperatureUnit) => void;
-  onZoomToStreetAnalysis: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -111,7 +110,6 @@ export function ControlsPanel({
   onChangeOverlayOpacity,
   tempUnit,
   onChangeTempUnit,
-  onZoomToStreetAnalysis,
   mobileOpen,
   onCloseMobile,
 }: ControlsPanelProps) {
@@ -331,7 +329,7 @@ export function ControlsPanel({
             </div>
           </div>
 
-          {/* Mutually exclusive Environmental Analysis switcher (Off / Flood / Heat / Walk) */}
+          {/* Mutually exclusive Environmental Analysis switcher (Off / Flood / Heat) */}
           <div className="px-3.5 py-3">
             <div className="mb-1.5 flex items-center justify-between text-[11.5px]">
               <span className="font-medium text-[#9c968b]">Analysis</span>
@@ -339,11 +337,9 @@ export function ControlsPanel({
                 {analysisMode === "flood"
                   ? floodSubMode === "rise"
                     ? "Inundation sim"
-                    : "Flood index"
+                    : "Basin pooling"
                   : analysisMode === "heat"
                   ? "Thermal relief"
-                  : analysisMode === "walk"
-                  ? "Slope & shade"
                   : "Off"}
               </span>
             </div>
@@ -351,14 +347,13 @@ export function ControlsPanel({
             <div
               role="radiogroup"
               aria-label="Environmental analysis overlay"
-              className="grid grid-cols-4 gap-0.5 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5"
+              className="grid grid-cols-3 gap-0.5 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5"
             >
               {(
                 [
                   { id: "off", label: "Off" },
                   { id: "flood", label: "Flood" },
                   { id: "heat", label: "Heat" },
-                  { id: "walk", label: "Walk" },
                 ] as const
               ).map((opt) => {
                 const active = analysisMode === opt.id;
@@ -569,55 +564,6 @@ export function ControlsPanel({
                 <p className="text-[10px] leading-snug text-[#7c776d]">
                   Open-Meteo baseline with −6.5°C/km terrain cooling &amp; 3D block tint at z13.5+.
                 </p>
-              </div>
-            )}
-
-            {/* Contextual Walkability sub-controls */}
-            {analysisMode === "walk" && (
-              <div className="mt-2.5 space-y-2.5 border-t border-[#ede7db]/8 pt-2.5">
-                <div>
-                  <div className="mb-1.5 flex items-baseline justify-between text-[11px]">
-                    <span className="text-[#9c968b]">Slope grade</span>
-                    <span className="text-[10px] text-[#7c776d]">Flat → Steep</span>
-                  </div>
-                  <div className="grid h-1 w-full grid-cols-4 gap-px overflow-hidden rounded-[1px]">
-                    <span className="bg-[#4ab280]/80" />
-                    <span className="bg-[#d6b256]/80" />
-                    <span className="bg-[#e27a3a]/85" />
-                    <span className="bg-[#d0423e]/90" />
-                  </div>
-                  <div className="mt-1 grid grid-cols-4 text-[10px] tabular-nums text-[#8c877c]">
-                    <span className="text-left">&lt;3%</span>
-                    <span className="text-center">3–8%</span>
-                    <span className="text-center">8–15%</span>
-                    <span className="text-right">&gt;15%</span>
-                  </div>
-                </div>
-
-                <OverlayOpacitySlider
-                  value={overlayOpacity}
-                  onChange={(val) => {
-                    handleUserInteraction();
-                    onChangeOverlayOpacity(val);
-                  }}
-                />
-
-                <div className="flex items-center justify-between gap-2 text-[10.5px] leading-snug text-[#7c776d]">
-                  {zoom < 13.5 ? (
-                    <>
-                      <span>Zoom to z13.5+ for street &amp; shade</span>
-                      <button
-                        type="button"
-                        onClick={onZoomToStreetAnalysis}
-                        className="shrink-0 font-medium text-[#d4955a] underline-offset-2 hover:underline"
-                      >
-                        Zoom in
-                      </button>
-                    </>
-                  ) : (
-                    <span>Parks, paths &amp; building shade active</span>
-                  )}
-                </div>
               </div>
             )}
           </div>

@@ -22,7 +22,6 @@ import {
 import type { AnalysisMode, TemperatureUnit } from "@/lib/ph-presets";
 import type { FloodExposureAssessment } from "@/lib/flood-overlay";
 import { formatTemperature } from "@/lib/urban-heat";
-import type { WalkabilityAssessment } from "@/lib/walkability";
 import type { WeatherSnapshot } from "@/lib/weather-client";
 import type { HudHeatSummary } from "./ElevationHud";
 import type {
@@ -54,7 +53,6 @@ interface SubdivisionSidebarProps {
   weather?: WeatherSnapshot | null;
   floodExposure?: FloodExposureAssessment | null;
   heatSummary?: HudHeatSummary | null;
-  walkability?: WalkabilityAssessment | null;
 }
 
 export function SubdivisionSidebar({
@@ -71,7 +69,6 @@ export function SubdivisionSidebar({
   weather = null,
   floodExposure = null,
   heatSummary = null,
-  walkability = null,
 }: SubdivisionSidebarProps) {
   const { parentBoundary, status, list, activeChildCode, activeChildName, errorMessage } =
     panel;
@@ -305,22 +302,6 @@ export function SubdivisionSidebar({
                   aria-hidden="true"
                 />
                 <span>{heatSummary.category.label}</span>
-              </span>
-            </div>
-          )}
-
-          {analysisMode === "walk" && walkability && (
-            <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/8 pt-2 text-[11px] tabular-nums">
-              <span className="truncate text-[#9c968b]">
-                Walkability {walkability.overallScore}/100 · {walkability.slopePercent.toFixed(1)}%
-              </span>
-              <span className="flex shrink-0 items-center gap-1.5 font-medium text-[#f3ede1]">
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: walkability.ratingColor }}
-                  aria-hidden="true"
-                />
-                <span>{walkability.ratingLabel}</span>
               </span>
             </div>
           )}

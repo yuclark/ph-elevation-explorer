@@ -46,13 +46,6 @@ const {
   computeInundationDepth,
 } = await import("../src/lib/flood-overlay.ts");
 const {
-  classifySlopeGrade,
-  computeCompositeWalkabilityScore,
-  computeTerrainGradeScore,
-  computeThermalComfortScore,
-  computeUrbanFormScore,
-} = await import("../src/lib/walkability.ts");
-const {
   computeDemMetricsAtPixel,
   getPixelMetersAtTile,
   lngLatToTilePixel,
@@ -250,92 +243,6 @@ test("DEM flood inundation depth, slope %, and susceptibility clamping edge case
   assert.equal(exposure.overallTier, "High");
 });
 
-test("Walkability composite score weighting, bounds (0–100), and zoom fallback", () => {
-  // Thermal comfort bounds
-  const coolBreezy = computeThermalComfortScore({
-    heatIndexC: 24,
-    windSpeedKmh: 14,
-    uvIndex: 2,
-  });
-  const extremeHeat = computeThermalComfortScore({
-    heatIndexC: 55,
-    windSpeedKmh: 0,
-    uvIndex: 12,
-  });
-  assert.ok(coolBreezy >= 90 && coolBreezy <= 100, `got ${coolBreezy}`);
-  assert.ok(extremeHeat >= 0 && extremeHeat <= 15, `got ${extremeHeat}`);
-
-  // Terrain grade bounds
-  const flatGrade = computeTerrainGradeScore(1.0);
-  const steepGrade = computeTerrainGradeScore(24.0);
-  assert.ok(flatGrade >= 94 && flatGrade <= 100);
-  assert.ok(steepGrade >= 5 && steepGrade <= 25);
-  assert.equal(classifySlopeGrade(1.2).label, "Flat / Easy");
-  assert.equal(classifySlopeGrade(18.5).label, "Steep grade");
-
-  // Urban form bounds (shaded walkable district vs empty lot)
-  const shadedDistrict = computeUrbanFormScore({
-    buildingCount: 28,
-    avgBuildingHeightM: 22,
-    roadSegmentCount: 12,
-    pedestrianPathCount: 4,
-    greenFeatureCount: 3,
-    waterFeatureCount: 1,
-  });
-  const sparseArea = computeUrbanFormScore({
-    buildingCount: 0,
-    avgBuildingHeightM: 0,
-    roadSegmentCount: 1,
-    pedestrianPathCount: 0,
-    greenFeatureCount: 0,
-    waterFeatureCount: 0,
-  });
-  assert.ok(shadedDistrict > sparseArea);
-  assert.ok(shadedDistrict >= 0 && shadedDistrict <= 100);
-  assert.ok(sparseArea >= 0 && sparseArea <= 100);
-
-  // Composite weighting WITH urban form (0.40 * 80 + 0.30 * 90 + 0.30 * 70 = 80)
-  const fullScore = computeCompositeWalkabilityScore({
-    thermalScore: 80,
-    gradeScore: 90,
-    urbanFormScore: 70,
-    slopePercent: 2.1,
-    heatIndexC: 29,
-  });
-  assert.equal(fullScore.overallScore, 80);
-  assert.equal(fullScore.needsZoomForUrbanForm, false);
-  assert.equal(fullScore.ratingLabel, "Excellent");
-
-  // Composite weighting WITHOUT urban form (zoom < 13.5): 0.57 * 50 + 0.43 * 100 = 71.5 -> 72
-  const zoomedOutScore = computeCompositeWalkabilityScore({
-    thermalScore: 50,
-    gradeScore: 100,
-    urbanFormScore: null,
-    slopePercent: 0.5,
-    heatIndexC: 37,
-  });
-  assert.equal(zoomedOutScore.overallScore, 72);
-  assert.equal(zoomedOutScore.needsZoomForUrbanForm, true);
-
-  // Extreme out-of-range inputs stay strictly within [0, 100]
-  const clampedHigh = computeCompositeWalkabilityScore({
-    thermalScore: 999,
-    gradeScore: 999,
-    urbanFormScore: 999,
-    slopePercent: -5,
-    heatIndexC: 20,
-  });
-  const clampedLow = computeCompositeWalkabilityScore({
-    thermalScore: -50,
-    gradeScore: -50,
-    urbanFormScore: -50,
-    slopePercent: 90,
-    heatIndexC: 60,
-  });
-  assert.equal(clampedHigh.overallScore, 100);
-  assert.equal(clampedLow.overallScore, 0);
-});
-
 test("URL state serializes and sanitizes analysis mode, floodMode, and floodDepth", () => {
   // Valid round-trip with place + flood parameters
   const qs = serializeUrlState(
@@ -365,19 +272,16 @@ test("URL state serializes and sanitizes analysis mode, floodMode, and floodDept
   });
   assert.equal(qsSusc, "mode=flood&floodMode=susceptibility");
 
-  // Heat & Walk modes serialize cleanly
+  // Heat & Off modes serialize cleanly; unsupported mode falls back to off
   assert.equal(
     serializeUrlState(null, { mode: "heat", floodMode: "rise", floodDepth: 1.5 }),
     "mode=heat"
   );
   assert.equal(
-    serializeUrlState(null, { mode: "walk", floodMode: "rise", floodDepth: 1.5 }),
-    "mode=walk"
-  );
-  assert.equal(
     serializeUrlState(null, { mode: "off", floodMode: "rise", floodDepth: 1.5 }),
     ""
   );
+  assert.equal(parseUrlAnalysisState("?mode=walk").mode, "off");
 
   // Invalid / malicious / out-of-range query params fall back safely
   const sanitized = parseUrlAnalysisState(
@@ -422,7 +326,6 @@ test("Analytical overlays sit above hillshade and strictly below boundaries, 3D 
   const hillshadeIdx = idx(LAYER_IDS.hillshade);
   const floodIdx = idx(LAYER_IDS.floodOverlay);
   const heatIdx = idx(LAYER_IDS.urbanHeatOverlay);
-  const walkIdx = idx(LAYER_IDS.walkabilityOverlay);
   const adminIdx = idx(LAYER_IDS.adminBoundariesSubtle);
   const bgyIdx = idx(LAYER_IDS.officialBarangayBorders);
   const bldgIdx = idx(LAYER_IDS.buildings3d);
@@ -432,19 +335,17 @@ test("Analytical overlays sit above hillshade and strictly below boundaries, 3D 
   assert.ok(hillshadeIdx >= 0);
   assert.ok(floodIdx > hillshadeIdx);
   assert.ok(heatIdx > hillshadeIdx);
-  assert.ok(walkIdx > hillshadeIdx);
 
-  assert.ok(walkIdx < adminIdx, "analytical overlays must sit below admin boundaries");
-  assert.ok(walkIdx < bgyIdx, "analytical overlays must sit below PSGC barangay borders");
-  assert.ok(walkIdx < bldgIdx, "analytical overlays must sit below 3D buildings");
-  assert.ok(walkIdx < contourLblIdx, "analytical overlays must sit below contour labels");
-  assert.ok(walkIdx < cityLblIdx, "analytical overlays must sit below place labels");
+  assert.ok(heatIdx < adminIdx, "analytical overlays must sit below admin boundaries");
+  assert.ok(heatIdx < bgyIdx, "analytical overlays must sit below PSGC barangay borders");
+  assert.ok(heatIdx < bldgIdx, "analytical overlays must sit below 3D buildings");
+  assert.ok(heatIdx < contourLblIdx, "analytical overlays must sit below contour labels");
+  assert.ok(heatIdx < cityLblIdx, "analytical overlays must sit below place labels");
 
   // Mutual exclusivity check when heat mode is active
   const layerById = new Map(style.layers.map((l) => [l.id, l]));
   assert.equal(layerById.get(LAYER_IDS.urbanHeatOverlay)?.layout?.visibility, "visible");
   assert.equal(layerById.get(LAYER_IDS.floodOverlay)?.layout?.visibility, "none");
-  assert.equal(layerById.get(LAYER_IDS.walkabilityOverlay)?.layout?.visibility, "none");
 
   // Thermal building ramp differs from default dark-topo ramp
   assert.notDeepEqual(

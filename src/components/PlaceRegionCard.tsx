@@ -14,7 +14,6 @@ import {
   type FloodExposureAssessment,
 } from "@/lib/flood-overlay";
 import { formatTemperature } from "@/lib/urban-heat";
-import type { WalkabilityAssessment } from "@/lib/walkability";
 import type { WeatherSnapshot } from "@/lib/weather-client";
 import type { HudHeatSummary } from "./ElevationHud";
 import { copyCurrentUrlToClipboard } from "@/lib/url-state";
@@ -38,7 +37,6 @@ interface PlaceRegionCardProps {
   weatherLoading?: boolean;
   floodExposure?: FloodExposureAssessment | null;
   heatSummary?: HudHeatSummary | null;
-  walkability?: WalkabilityAssessment | null;
 }
 
 export function PlaceRegionCard({
@@ -53,7 +51,6 @@ export function PlaceRegionCard({
   weatherLoading = false,
   floodExposure = null,
   heatSummary = null,
-  walkability = null,
 }: PlaceRegionCardProps) {
   const { target, status, boundary, errorMessage } = selected;
   const activeTier = boundary?.tier ?? target.tier;
@@ -238,59 +235,6 @@ export function PlaceRegionCard({
           </div>
         )}
 
-        {status === "ready" && boundary && analysisMode === "walk" && walkability && (
-          <div className="mt-2.5 space-y-2 border-t border-[#ede7db]/10 pt-2.5 text-[11px] tabular-nums">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[11px] font-medium text-[#9c968b]">Walkability</span>
-              <span className="flex items-baseline gap-1.5">
-                <span
-                  className="h-1.5 w-1.5 self-center rounded-full"
-                  style={{ backgroundColor: walkability.ratingColor }}
-                  aria-hidden="true"
-                />
-                <span className="text-[13px] font-semibold text-[#f3ede1]">
-                  {walkability.overallScore}
-                  <span className="text-[10.5px] font-normal text-[#7c776d]">/100</span>
-                </span>
-                <span className="text-[11px] text-[#b4aea2]">{walkability.ratingLabel}</span>
-              </span>
-            </div>
-
-            <div className="space-y-2 border-t border-[#ede7db]/8 pt-2">
-              <ScoreBarRow
-                label="Thermal"
-                detail={
-                  walkability.heatIndexC !== null && walkability.heatCategory
-                    ? `${formatTemperature(walkability.heatIndexC, tempUnit, 0)} · ${walkability.heatCategory.label}`
-                    : "Baseline"
-                }
-                score={walkability.thermalScore}
-              />
-              <ScoreBarRow
-                label="Slope"
-                detail={`${walkability.slopePercent.toFixed(1)}% · ${walkability.slopeLabel}`}
-                score={walkability.gradeScore}
-              />
-              {walkability.urbanFormScore !== null ? (
-                <ScoreBarRow
-                  label="Street & shade"
-                  detail="Roads, parks & blocks"
-                  score={walkability.urbanFormScore}
-                />
-              ) : (
-                <div className="flex items-baseline justify-between gap-2 text-[10.5px]">
-                  <span className="text-[#8c877c]">Street &amp; shade</span>
-                  <span className="text-[#d4955a]">Zoom in (z13.5+)</span>
-                </div>
-              )}
-            </div>
-
-            <p className="border-t border-[#ede7db]/8 pt-1.5 text-[10.5px] leading-snug text-[#8c877c]">
-              {walkability.bestNote} · {walkability.worstNote}
-            </p>
-          </div>
-        )}
-
         {/* Footer actions */}
         {status === "ready" && boundary && (
           <div className="mt-2.5 flex items-center gap-1.5">
@@ -346,34 +290,6 @@ export function PlaceRegionCard({
             </button>
           </div>
         )}
-      </div>
-    </div>
-  );
-}
-
-function ScoreBarRow({
-  label,
-  detail,
-  score,
-}: {
-  label: string;
-  detail: string;
-  score: number;
-}) {
-  return (
-    <div>
-      <div className="mb-1 flex items-baseline justify-between gap-2 text-[10.5px]">
-        <span className="text-[#cfc8ba]">{label}</span>
-        <span className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate text-[#7c776d]">{detail}</span>
-          <span className="w-5 shrink-0 text-right font-medium text-[#ede7db]">{score}</span>
-        </span>
-      </div>
-      <div className="h-[2px] w-full overflow-hidden bg-[#ede7db]/12">
-        <div
-          className="h-full bg-[#d4955a] transition-[width] duration-300"
-          style={{ width: `${Math.max(4, Math.min(100, score))}%` }}
-        />
       </div>
     </div>
   );

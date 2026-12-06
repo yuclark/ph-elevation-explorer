@@ -2,7 +2,7 @@ export type ElevationUnit = "m" | "ft";
 export type TemperatureUnit = "c" | "f";
 export type BasemapId = "dark-topo" | "satellite";
 export type PlaceLabelsMode = "all" | "provinces" | "cities" | "barangays";
-export type AnalysisMode = "off" | "flood" | "heat" | "walk";
+export type AnalysisMode = "off" | "flood" | "heat";
 export type FloodSubMode = "rise" | "susceptibility";
 
 export interface TerrainPreset {
