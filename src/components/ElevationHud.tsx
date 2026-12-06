@@ -1,16 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Eye, Link2, X } from "lucide-react";
+import { Check, Droplets, Eye, Flame, Footprints, Link2, X } from "lucide-react";
 import {
   formatElevation,
   getActiveContourInterval,
+  type AnalysisMode,
   type ElevationUnit,
+  type TemperatureUnit,
 } from "@/lib/ph-presets";
 import {
   formatCoastDistance,
   type CoastDistanceResult,
 } from "@/lib/coast-distance";
+import type { FloodExposureAssessment } from "@/lib/flood-overlay";
+import {
+  formatTemperature,
+  type PagasaHeatCategory,
+} from "@/lib/urban-heat";
+import type { WalkabilityAssessment } from "@/lib/walkability";
+import type { WeatherSnapshot } from "@/lib/weather-client";
 import { copyCurrentUrlToClipboard } from "@/lib/url-state";
 
 export interface CursorTelemetry {
@@ -22,12 +31,22 @@ export interface CursorTelemetry {
   label?: string;
 }
 
+export interface HudHeatSummary {
+  adjustedTempC: number;
+  heatIndexC: number;
+  category: PagasaHeatCategory;
+  relativeHumidity: number;
+  windSpeedKmh: number;
+  uvIndex: number;
+}
+
 interface ElevationHudProps {
   cursor: CursorTelemetry | null;
   zoom: number;
   pitch: number;
   bearing: number;
   unit: ElevationUnit;
+  tempUnit: TemperatureUnit;
   showTerrain: boolean;
   showCoastDistance: boolean;
   coastIndexReady: boolean;
@@ -35,6 +54,12 @@ interface ElevationHudProps {
   onToggleStreetViewMode: () => void;
   isLocked?: boolean;
   onUnlock?: () => void;
+  analysisMode?: AnalysisMode;
+  weather?: WeatherSnapshot | null;
+  weatherLoading?: boolean;
+  floodExposure?: FloodExposureAssessment | null;
+  heatSummary?: HudHeatSummary | null;
+  walkability?: WalkabilityAssessment | null;
 }
 
 export function ElevationHud({
@@ -43,6 +68,7 @@ export function ElevationHud({
   pitch,
   bearing,
   unit,
+  tempUnit,
   showTerrain,
   showCoastDistance,
   coastIndexReady,
@@ -50,6 +76,12 @@ export function ElevationHud({
   onToggleStreetViewMode,
   isLocked = false,
   onUnlock,
+  analysisMode = "off",
+  weather = null,
+  weatherLoading = false,
+  floodExposure = null,
+  heatSummary = null,
+  walkability = null,
 }: ElevationHudProps) {
   const [copiedLink, setCopiedLink] = useState(false);
   const copiedTimerRef = useRef<number | null>(null);
@@ -194,6 +226,120 @@ export function ElevationHud({
             </button>
           )}
         </div>
+
+        {/* Contextual Environmental Analysis Strip (Flood / Urban Heat / Walkability) */}
+        {analysisMode === "flood" && floodExposure && (
+          <div className="mt-2 border-t border-[#ede7db]/10 pt-1.5 text-[11px] tabular-nums">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#ede7db]">
+                <Droplets className="h-3 w-3 shrink-0 text-[#6ad4ea]" />
+                <span className="truncate">Flood exposure</span>
+              </span>
+              <span
+                className="shrink-0 rounded-[3px] px-1.5 py-0.5 text-[10px] font-semibold"
+                style={{
+                  backgroundColor: `${floodExposure.overallColor}26`,
+                  color: floodExposure.overallColor,
+                }}
+              >
+                {floodExposure.inundatedAtWaterLevel
+                  ? `Submerged ${floodExposure.inundationDepthMeters.toFixed(1)}m`
+                  : floodExposure.overallTier}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-2 text-[10.5px] text-[#9c968b]">
+              {weather ? (
+                <>
+                  <span>
+                    Rain {weather.precipitationMmHr.toFixed(1)} mm/hr ·{" "}
+                    <span style={{ color: weather.rainfallAdvisory.color }}>
+                      {weather.rainfallAdvisory.shortLabel}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[#8c877c]">
+                    24h {weather.rainfallPast24hMm.toFixed(0)}mm
+                  </span>
+                </>
+              ) : (
+                <span>
+                  {weatherLoading
+                    ? "Fetching Open-Meteo rainfall…"
+                    : "Terrain DEM estimate (live rain offline)"}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {analysisMode === "heat" && heatSummary && (
+          <div className="mt-2 border-t border-[#ede7db]/10 pt-1.5 text-[11px] tabular-nums">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#ede7db]">
+                <Flame className="h-3 w-3 shrink-0 text-[#e5823c]" />
+                <span>
+                  HI {formatTemperature(heatSummary.heatIndexC, tempUnit, 0)}
+                </span>
+                <span className="text-[10.5px] font-normal text-[#9c968b]">
+                  · Air {formatTemperature(heatSummary.adjustedTempC, tempUnit, 1)}
+                </span>
+              </span>
+              <span
+                className="shrink-0 rounded-[3px] px-1.5 py-0.5 text-[10px] font-semibold"
+                style={{
+                  backgroundColor: `${heatSummary.category.color}26`,
+                  color: heatSummary.category.color,
+                }}
+              >
+                {heatSummary.category.label}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-2 text-[10.5px] text-[#9c968b]">
+              <span>
+                RH {Math.round(heatSummary.relativeHumidity)}% · Wind{" "}
+                {Math.round(heatSummary.windSpeedKmh)} km/h
+              </span>
+              <span>UV {heatSummary.uvIndex.toFixed(1)}</span>
+            </div>
+          </div>
+        )}
+
+        {analysisMode === "walk" && walkability && (
+          <div className="mt-2 border-t border-[#ede7db]/10 pt-1.5 text-[11px] tabular-nums">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#ede7db]">
+                <Footprints className="h-3 w-3 shrink-0 text-[#58b688]" />
+                <span>Walkability {walkability.overallScore}/100</span>
+                <span className="text-[10.5px] font-normal text-[#9c968b]">
+                  · {walkability.slopePercent.toFixed(1)}% grade
+                </span>
+              </span>
+              <span
+                className="shrink-0 rounded-[3px] px-1.5 py-0.5 text-[10px] font-semibold"
+                style={{
+                  backgroundColor: `${walkability.ratingColor}26`,
+                  color: walkability.ratingColor,
+                }}
+              >
+                {walkability.ratingLabel}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-[#9c968b]">
+              <span className="truncate">
+                {walkability.needsZoomForUrbanForm
+                  ? "Zoom in (z13.5+) for street & shade score"
+                  : walkability.bestNote}
+              </span>
+              {walkability.heatIndexC !== null && (
+                <span
+                  className="shrink-0 font-medium"
+                  style={{ color: walkability.heatCategory?.color ?? "#d4955a" }}
+                >
+                  HI {formatTemperature(walkability.heatIndexC, tempUnit, 0)}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Quiet metadata + inline ghost actions */}
         <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#ede7db]/8 pt-1.5 text-[11px] tabular-nums text-[#8e887d]">

@@ -7,6 +7,9 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  Droplets,
+  Flame,
+  Footprints,
   Link2,
   Loader2,
   Maximize2,
@@ -19,6 +22,12 @@ import {
   type ParentRegionChip,
   type ResolvedPlaceBoundary,
 } from "@/lib/place-boundaries";
+import type { AnalysisMode, TemperatureUnit } from "@/lib/ph-presets";
+import type { FloodExposureAssessment } from "@/lib/flood-overlay";
+import { formatTemperature } from "@/lib/urban-heat";
+import type { WalkabilityAssessment } from "@/lib/walkability";
+import type { WeatherSnapshot } from "@/lib/weather-client";
+import type { HudHeatSummary } from "./ElevationHud";
 import type {
   SubdivisionItem,
   SubdivisionListResult,
@@ -43,6 +52,12 @@ interface SubdivisionSidebarProps {
   onFitBoundary: (boundary: ResolvedPlaceBoundary) => void;
   onRetry: (boundary: ResolvedPlaceBoundary) => void;
   onClose: () => void;
+  analysisMode?: AnalysisMode;
+  tempUnit?: TemperatureUnit;
+  weather?: WeatherSnapshot | null;
+  floodExposure?: FloodExposureAssessment | null;
+  heatSummary?: HudHeatSummary | null;
+  walkability?: WalkabilityAssessment | null;
 }
 
 export function SubdivisionSidebar({
@@ -54,6 +69,12 @@ export function SubdivisionSidebar({
   onFitBoundary,
   onRetry,
   onClose,
+  analysisMode = "off",
+  tempUnit = "c",
+  weather = null,
+  floodExposure = null,
+  heatSummary = null,
+  walkability = null,
 }: SubdivisionSidebarProps) {
   const { parentBoundary, status, list, activeChildCode, activeChildName, errorMessage } =
     panel;
@@ -253,6 +274,69 @@ export function SubdivisionSidebar({
                   Show all
                 </button>
               </div>
+            </div>
+          )}
+          {/* Compact live environmental readout for active region/subdivision */}
+          {analysisMode === "flood" && floodExposure && (
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-[4px] border border-[#ede7db]/10 bg-[#0c0c0b]/70 px-2.5 py-1.5 text-[10.5px] tabular-nums">
+              <span className="flex min-w-0 items-center gap-1.5 text-[#cfc8ba]">
+                <Droplets className="h-3 w-3 shrink-0 text-[#6ad4ea]" />
+                <span className="truncate">
+                  {weather
+                    ? `Rain ${weather.precipitationMmHr.toFixed(1)}mm/h · 24h ${weather.rainfallPast24hMm.toFixed(0)}mm`
+                    : "Terrain flood exposure"}
+                </span>
+              </span>
+              <span
+                className="shrink-0 rounded-[3px] px-1.5 py-0.5 text-[9.5px] font-semibold"
+                style={{
+                  backgroundColor: `${floodExposure.overallColor}26`,
+                  color: floodExposure.overallColor,
+                }}
+              >
+                {floodExposure.overallTier}
+              </span>
+            </div>
+          )}
+
+          {analysisMode === "heat" && heatSummary && (
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-[4px] border border-[#ede7db]/10 bg-[#0c0c0b]/70 px-2.5 py-1.5 text-[10.5px] tabular-nums">
+              <span className="flex min-w-0 items-center gap-1.5 text-[#cfc8ba]">
+                <Flame className="h-3 w-3 shrink-0 text-[#e5823c]" />
+                <span className="truncate">
+                  HI {formatTemperature(heatSummary.heatIndexC, tempUnit, 0)} · Air{" "}
+                  {formatTemperature(heatSummary.adjustedTempC, tempUnit, 0)}
+                </span>
+              </span>
+              <span
+                className="shrink-0 rounded-[3px] px-1.5 py-0.5 text-[9.5px] font-semibold"
+                style={{
+                  backgroundColor: `${heatSummary.category.color}26`,
+                  color: heatSummary.category.color,
+                }}
+              >
+                {heatSummary.category.label}
+              </span>
+            </div>
+          )}
+
+          {analysisMode === "walk" && walkability && (
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-[4px] border border-[#ede7db]/10 bg-[#0c0c0b]/70 px-2.5 py-1.5 text-[10.5px] tabular-nums">
+              <span className="flex min-w-0 items-center gap-1.5 text-[#cfc8ba]">
+                <Footprints className="h-3 w-3 shrink-0 text-[#58b688]" />
+                <span className="truncate">
+                  Walk {walkability.overallScore}/100 · {walkability.slopePercent.toFixed(1)}% grade
+                </span>
+              </span>
+              <span
+                className="shrink-0 rounded-[3px] px-1.5 py-0.5 text-[9.5px] font-semibold"
+                style={{
+                  backgroundColor: `${walkability.ratingColor}26`,
+                  color: walkability.ratingColor,
+                }}
+              >
+                {walkability.ratingLabel}
+              </span>
             </div>
           )}
         </div>

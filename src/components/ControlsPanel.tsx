@@ -1,13 +1,33 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, HelpCircle, SlidersHorizontal, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Droplets,
+  Flame,
+  Footprints,
+  HelpCircle,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import {
   getActiveContourInterval,
+  METERS_TO_FEET,
+  type AnalysisMode,
   type BasemapId,
   type ElevationUnit,
+  type FloodSubMode,
   type PlaceLabelsMode,
+  type TemperatureUnit,
 } from "@/lib/ph-presets";
+import {
+  FLOOD_DISCLAIMER,
+  FLOOD_MAX_DEPTH_M,
+  FLOOD_MIN_DEPTH_M,
+  FLOOD_WATER_PRESETS,
+} from "@/lib/flood-overlay";
+import { formatTemperature } from "@/lib/urban-heat";
 
 export type { PlaceLabelsMode };
 
@@ -41,6 +61,17 @@ interface ControlsPanelProps {
   officialCitiesLoading: boolean;
   officialBarangayCount: number;
   officialBarangaysLoading: boolean;
+  analysisMode: AnalysisMode;
+  onChangeAnalysisMode: (mode: AnalysisMode) => void;
+  floodSubMode: FloodSubMode;
+  onChangeFloodSubMode: (subMode: FloodSubMode) => void;
+  floodDepthMeters: number;
+  onChangeFloodDepthMeters: (depth: number) => void;
+  overlayOpacity: number;
+  onChangeOverlayOpacity: (opacity: number) => void;
+  tempUnit: TemperatureUnit;
+  onChangeTempUnit: (unit: TemperatureUnit) => void;
+  onZoomToStreetAnalysis: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -73,6 +104,17 @@ export function ControlsPanel({
   officialCitiesLoading,
   officialBarangayCount,
   officialBarangaysLoading,
+  analysisMode,
+  onChangeAnalysisMode,
+  floodSubMode,
+  onChangeFloodSubMode,
+  floodDepthMeters,
+  onChangeFloodDepthMeters,
+  overlayOpacity,
+  onChangeOverlayOpacity,
+  tempUnit,
+  onChangeTempUnit,
+  onZoomToStreetAnalysis,
   mobileOpen,
   onCloseMobile,
 }: ControlsPanelProps) {
@@ -292,6 +334,295 @@ export function ControlsPanel({
             </div>
           </div>
 
+          {/* Mutually exclusive Environmental Analysis switcher (Off / Flood / Heat / Walk) */}
+          <div className="px-3.5 py-3">
+            <div className="mb-1.5 flex items-center justify-between text-[11.5px]">
+              <span className="font-medium text-[#9c968b]">Analysis</span>
+              <span className="text-[11px] font-medium text-[#d4955a]">
+                {analysisMode === "flood"
+                  ? floodSubMode === "rise"
+                    ? "Inundation sim"
+                    : "Flood index"
+                  : analysisMode === "heat"
+                  ? "Thermal relief"
+                  : analysisMode === "walk"
+                  ? "Slope & shade"
+                  : "Off"}
+              </span>
+            </div>
+
+            <div
+              role="radiogroup"
+              aria-label="Environmental analysis overlay"
+              className="grid grid-cols-4 gap-0.5 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5"
+            >
+              {(
+                [
+                  { id: "off", label: "Off", icon: null },
+                  { id: "flood", label: "Flood", icon: Droplets },
+                  { id: "heat", label: "Heat", icon: Flame },
+                  { id: "walk", label: "Walk", icon: Footprints },
+                ] as const
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const active = analysisMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => onChangeAnalysisMode(opt.id)}
+                    className={`flex min-h-[34px] items-center justify-center gap-1 rounded-[4px] py-1.5 text-[11.5px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
+                      active
+                        ? "bg-[#ede7db] text-[#111110]"
+                        : "text-[#9c968b] hover:text-[#ede7db]"
+                    }`}
+                  >
+                    {Icon && <Icon className="h-3 w-3 shrink-0" />}
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Contextual Flood-Aware sub-controls */}
+            {analysisMode === "flood" && (
+              <div className="mt-2.5 space-y-2.5 border-t border-[#ede7db]/8 pt-2.5">
+                <div className="grid grid-cols-2 gap-0.5 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => onChangeFloodSubMode("rise")}
+                    className={`min-h-[30px] rounded-[4px] py-1 text-[11px] font-medium transition-colors sm:min-h-0 ${
+                      floodSubMode === "rise"
+                        ? "bg-[#d4955a] text-[#111110]"
+                        : "text-[#9c968b] hover:text-[#ede7db]"
+                    }`}
+                  >
+                    Water Rise
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeFloodSubMode("susceptibility")}
+                    className={`min-h-[30px] rounded-[4px] py-1 text-[11px] font-medium transition-colors sm:min-h-0 ${
+                      floodSubMode === "susceptibility"
+                        ? "bg-[#d4955a] text-[#111110]"
+                        : "text-[#9c968b] hover:text-[#ede7db]"
+                    }`}
+                  >
+                    Susceptibility
+                  </button>
+                </div>
+
+                {floodSubMode === "rise" ? (
+                  <div className="space-y-2">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-[11px] text-[#9c968b]">Water level</span>
+                      <span className="text-[12px] font-semibold tabular-nums text-[#6ad4ea]">
+                        +{floodDepthMeters.toFixed(1)} m
+                        {unit === "ft" && (
+                          <span className="ml-1 text-[10.5px] font-normal text-[#8c877c]">
+                            ({(floodDepthMeters * METERS_TO_FEET).toFixed(1)} ft)
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={FLOOD_MIN_DEPTH_M}
+                      max={FLOOD_MAX_DEPTH_M}
+                      step={0.1}
+                      value={floodDepthMeters}
+                      onChange={(e) => {
+                        handleUserInteraction();
+                        onChangeFloodDepthMeters(Number.parseFloat(e.target.value));
+                      }}
+                      aria-label="Simulated flood water level in meters"
+                      className="relief-slider w-full cursor-pointer"
+                    />
+                    <div className="grid grid-cols-4 gap-1">
+                      {FLOOD_WATER_PRESETS.map((preset) => {
+                        const isSelected = Math.abs(floodDepthMeters - preset.depthMeters) < 0.05;
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => onChangeFloodDepthMeters(preset.depthMeters)}
+                            title={`${preset.label} — ${preset.caption}`}
+                            className={`rounded-[3px] border px-1 py-1 text-center transition-colors ${
+                              isSelected
+                                ? "border-[#6ad4ea]/70 bg-[#3698c4]/25 text-[#eef8fc]"
+                                : "border-[#ede7db]/12 bg-[#0c0c0b]/60 text-[#9c968b] hover:border-[#ede7db]/25 hover:text-[#ede7db]"
+                            }`}
+                          >
+                            <span className="block text-[10.5px] font-semibold tabular-nums">
+                              {preset.label}
+                            </span>
+                            <span className="block truncate text-[8.5px] text-[#8c877c]">
+                              {preset.caption.split("/")[0]}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div>
+                      <div
+                        className="h-1.5 w-full rounded-[2px]"
+                        style={{
+                          background:
+                            "linear-gradient(90deg, rgba(76,214,236,0.75) 0%, rgba(36,152,232,0.88) 45%, rgba(30,84,206,0.92) 78%, rgba(26,38,136,0.95) 100%)",
+                        }}
+                      />
+                      <div className="mt-1 flex justify-between text-[9.5px] tabular-nums text-[#8c877c]">
+                        <span>Shallow</span>
+                        <span>Moderate</span>
+                        <span>Deep surge</span>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="grid grid-cols-3 gap-1 text-center text-[10px]">
+                      <div className="rounded-[3px] border border-[#d9a02e]/35 bg-[#d9a02e]/15 py-1 text-[#ebd089]">
+                        Low
+                      </div>
+                      <div className="rounded-[3px] border border-[#ea6824]/45 bg-[#ea6824]/20 py-1 text-[#f4b084]">
+                        Medium
+                      </div>
+                      <div className="rounded-[3px] border border-[#dc3030]/55 bg-[#dc3030]/25 py-1 text-[#f59c9c]">
+                        High
+                      </div>
+                    </div>
+                    <p className="text-[10px] leading-snug text-[#8c877c]">
+                      Low elevation + flat slope + concave basin runoff index
+                    </p>
+                  </div>
+                )}
+
+                <OverlayOpacitySlider
+                  value={overlayOpacity}
+                  onChange={(val) => {
+                    handleUserInteraction();
+                    onChangeOverlayOpacity(val);
+                  }}
+                />
+
+                <p className="text-[9.5px] leading-snug text-[#7c776d]">
+                  {FLOOD_DISCLAIMER}
+                </p>
+              </div>
+            )}
+
+            {/* Contextual Urban Heat sub-controls */}
+            {analysisMode === "heat" && (
+              <div className="mt-2.5 space-y-2.5 border-t border-[#ede7db]/8 pt-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] text-[#9c968b]">Thermal scale</span>
+                  <div className="inline-flex rounded-[4px] border border-[#ede7db]/14 bg-[#0c0c0b]/75 p-0.5 text-[10.5px]">
+                    <button
+                      type="button"
+                      onClick={() => onChangeTempUnit("c")}
+                      className={`rounded-[3px] px-1.5 py-0.5 font-medium transition-colors ${
+                        tempUnit === "c"
+                          ? "bg-[#ede7db] text-[#111110]"
+                          : "text-[#9c968b] hover:text-[#ede7db]"
+                      }`}
+                    >
+                      °C
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangeTempUnit("f")}
+                      className={`rounded-[3px] px-1.5 py-0.5 font-medium transition-colors ${
+                        tempUnit === "f"
+                          ? "bg-[#ede7db] text-[#111110]"
+                          : "text-[#9c968b] hover:text-[#ede7db]"
+                      }`}
+                    >
+                      °F
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <div
+                    className="h-1.5 w-full rounded-[2px]"
+                    style={{
+                      background:
+                        "linear-gradient(90deg, #3670b0 0%, #4aa29e 22%, #7eb272 42%, #deb854 60%, #e8843a 76%, #dc4c36 90%, #b22244 100%)",
+                    }}
+                  />
+                  <div className="mt-1 flex justify-between text-[9.5px] tabular-nums text-[#8c877c]">
+                    <span>{formatTemperature(16, tempUnit, 0)}</span>
+                    <span>{formatTemperature(26, tempUnit, 0)}</span>
+                    <span>{formatTemperature(34, tempUnit, 0)}</span>
+                    <span>{formatTemperature(42, tempUnit, 0)}+</span>
+                  </div>
+                </div>
+
+                <OverlayOpacitySlider
+                  value={overlayOpacity}
+                  onChange={(val) => {
+                    handleUserInteraction();
+                    onChangeOverlayOpacity(val);
+                  }}
+                />
+
+                <p className="text-[10px] leading-snug text-[#8c877c]">
+                  Live Open-Meteo baseline + −6.5°C/km terrain cooling &amp; warm 3D building tint at z13.5+.
+                </p>
+              </div>
+            )}
+
+            {/* Contextual Walkability sub-controls */}
+            {analysisMode === "walk" && (
+              <div className="mt-2.5 space-y-2.5 border-t border-[#ede7db]/8 pt-2.5">
+                <div>
+                  <div className="mb-1 text-[11px] text-[#9c968b]">Walking slope grade</div>
+                  <div className="grid grid-cols-4 gap-1 text-center text-[9.5px] tabular-nums">
+                    <div className="rounded-[3px] border border-[#4ab280]/40 bg-[#4ab280]/18 py-1 text-[#9de3be]">
+                      &lt;3%
+                    </div>
+                    <div className="rounded-[3px] border border-[#d6b256]/40 bg-[#d6b256]/18 py-1 text-[#ebd28e]">
+                      3–8%
+                    </div>
+                    <div className="rounded-[3px] border border-[#e27a3a]/45 bg-[#e27a3a]/20 py-1 text-[#f3b58c]">
+                      8–15%
+                    </div>
+                    <div className="rounded-[3px] border border-[#d0423e]/50 bg-[#d0423e]/22 py-1 text-[#f29d9a]">
+                      &gt;15%
+                    </div>
+                  </div>
+                </div>
+
+                <OverlayOpacitySlider
+                  value={overlayOpacity}
+                  onChange={(val) => {
+                    handleUserInteraction();
+                    onChangeOverlayOpacity(val);
+                  }}
+                />
+
+                <div className="flex items-center justify-between gap-2 text-[10px] leading-snug text-[#8c877c]">
+                  {zoom < 13.5 ? (
+                    <>
+                      <span>Zoom to z13.5+ for street &amp; shade score</span>
+                      <button
+                        type="button"
+                        onClick={onZoomToStreetAnalysis}
+                        className="shrink-0 font-medium text-[#d4955a] underline-offset-2 hover:underline"
+                      >
+                        Zoom in
+                      </button>
+                    </>
+                  ) : (
+                    <span>Green parks, paths &amp; 3D block shade active</span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Place Labels balanced 2x2 selector (All / Provinces / Cities / Barangays) */}
           <div className="px-3.5 py-3">
             <div className="mb-1.5 flex items-center justify-between text-[11.5px]">
@@ -461,6 +792,35 @@ export function ControlsPanel({
         </div>
       </div>
     </aside>
+  );
+}
+
+function OverlayOpacitySlider({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (next: number) => void;
+}) {
+  return (
+    <div>
+      <div className="mb-1 flex items-baseline justify-between text-[10.5px]">
+        <span className="text-[#9c968b]">Overlay opacity</span>
+        <span className="font-medium tabular-nums text-[#cfc8ba]">
+          {Math.round(value * 100)}%
+        </span>
+      </div>
+      <input
+        type="range"
+        min={0.2}
+        max={1.0}
+        step={0.05}
+        value={value}
+        onChange={(e) => onChange(Number.parseFloat(e.target.value))}
+        aria-label="Analysis overlay opacity"
+        className="relief-slider w-full cursor-pointer"
+      />
+    </div>
   );
 }
 

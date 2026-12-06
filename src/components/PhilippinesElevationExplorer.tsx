@@ -1,9 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, LocateFixed, Navigation, RotateCcw } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
-import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
+import type {
+  GeoJSONSource,
+  Map as MapLibreMap,
+  MapMouseEvent,
+  RasterTileSource,
+} from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import mlcontour from "maplibre-contour";
 import {
@@ -15,9 +20,12 @@ import {
   PH_MIN_ZOOM,
   PH_TERRAIN_PRESETS,
   TERRARIUM_DEM_URL,
+  type AnalysisMode,
   type BasemapId,
   type ElevationUnit,
+  type FloodSubMode,
   type PlaceLabelsMode,
+  type TemperatureUnit,
   type TerrainPreset,
 } from "@/lib/ph-presets";
 import {
@@ -26,7 +34,9 @@ import {
   type NominatimResult,
 } from "@/lib/geocoder";
 import {
+  parseUrlAnalysisState,
   parseUrlLocationState,
+  replaceUrlAnalysisState,
   replaceUrlLocationState,
 } from "@/lib/url-state";
 import {
@@ -92,10 +102,44 @@ import {
   queryTrueElevationMeters,
   sampleViewportSpotElevations,
 } from "@/lib/spot-elevation";
-import { registerSmoothTerrariumProtocol } from "@/lib/smooth-terrarium";
+import {
+  registerSmoothTerrariumProtocol,
+  sampleDemMetricsAtLngLat,
+  type DemPointMetrics,
+} from "@/lib/smooth-terrarium";
+import {
+  assessFloodExposure,
+  buildFloodOverlayTileUrl,
+  DEFAULT_FLOOD_DEPTH_M,
+  registerFloodOverlayProtocol,
+} from "@/lib/flood-overlay";
+import {
+  buildUrbanHeatTileUrl,
+  classifyPagasaHeatIndex,
+  computeHeatIndexC,
+  computeTerrainAdjustedTempC,
+  DEFAULT_BASELINE_ELEV_M,
+  DEFAULT_BASELINE_TEMP_C,
+  registerUrbanHeatProtocol,
+} from "@/lib/urban-heat";
+import {
+  computeCompositeWalkabilityScore,
+  computeTerrainGradeScore,
+  computeThermalComfortScore,
+  computeUrbanFormScore,
+  registerWalkabilityProtocol,
+  sampleUrbanFormFromMap,
+  WALKABILITY_URBAN_MIN_ZOOM,
+  type UrbanFormSample,
+} from "@/lib/walkability";
+import {
+  fetchOpenMeteoWeather,
+  getCachedWeatherSnapshot,
+  type WeatherSnapshot,
+} from "@/lib/weather-client";
 import { SearchBar } from "./SearchBar";
 import { ControlsPanel } from "./ControlsPanel";
-import { ElevationHud, type CursorTelemetry } from "./ElevationHud";
+import { ElevationHud, type CursorTelemetry, type HudHeatSummary } from "./ElevationHud";
 import { StreetViewCard, type StreetViewPoint } from "./StreetViewCard";
 import { PlaceRegionCard, type SelectedPlaceState } from "./PlaceRegionCard";
 import { LocationTrackerCard } from "./LocationTrackerCard";
@@ -138,10 +182,29 @@ export function PhilippinesElevationExplorer() {
   const geoWatchIdRef = useRef<number | null>(null);
   const geoBarangayAbortRef = useRef<AbortController | null>(null);
   const lastGeoBarangayLookupRef = useRef<{ lng: number; lat: number } | null>(null);
+  const weatherAbortRef = useRef<AbortController | null>(null);
+  const weatherTimerRef = useRef<number | null>(null);
+  const demSampleAbortRef = useRef<AbortController | null>(null);
+  const floodTileTimerRef = useRef<number | null>(null);
+  const lastHeatTileUrlRef = useRef<string>("");
+  const lastFloodTileUrlRef = useRef<string>("");
+  const analysisUrlHydratedRef = useRef<boolean>(false);
 
   const [basemap, setBasemap] = useState<BasemapId>("dark-topo");
   const [unit, setUnit] = useState<ElevationUnit>("m");
+  const [tempUnit, setTempUnit] = useState<TemperatureUnit>("c");
   const [exaggeration, setExaggeration] = useState<number>(1.5);
+  const [analysisMode, setAnalysisMode] = useState<AnalysisMode>("off");
+  const [floodSubMode, setFloodSubMode] = useState<FloodSubMode>("rise");
+  const [floodDepthMeters, setFloodDepthMeters] = useState<number>(DEFAULT_FLOOD_DEPTH_M);
+  const [overlayOpacity, setOverlayOpacity] = useState<number>(0.78);
+  const [weatherSnapshot, setWeatherSnapshot] = useState<WeatherSnapshot | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState<boolean>(false);
+  const [analysisDemMetrics, setAnalysisDemMetrics] = useState<DemPointMetrics | null>(null);
+  const [urbanFormSample, setUrbanFormSample] = useState<UrbanFormSample | null>(null);
+  const [viewportCenter, setViewportCenter] = useState<[number, number]>(
+    PH_INITIAL_VIEW.center
+  );
   const [showContours, setShowContours] = useState<boolean>(true);
   const [showSpotBadges, setShowSpotBadges] = useState<boolean>(true);
   const [showTerrain, setShowTerrain] = useState<boolean>(true);
@@ -195,7 +258,11 @@ export function PhilippinesElevationExplorer() {
   const locationModeRef = useRef<LocationTrackerMode>(locationMode);
   const locationFixRef = useRef<TrackedLocationFix | null>(locationFix);
   const calibratingLocationRef = useRef<boolean>(calibratingLocation);
+  const analysisModeRef = useRef<AnalysisMode>(analysisMode);
   const subdivisionPanelRef = useRef<SubdivisionPanelState | null>(subdivisionPanel);
+  useEffect(() => {
+    analysisModeRef.current = analysisMode;
+  }, [analysisMode]);
   useEffect(() => {
     subdivisionPanelRef.current = subdivisionPanel;
   }, [subdivisionPanel]);
@@ -1117,6 +1184,16 @@ export function PhilippinesElevationExplorer() {
 
     maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
     registerSmoothTerrariumProtocol(maplibregl);
+    registerFloodOverlayProtocol(maplibregl);
+    registerUrbanHeatProtocol(maplibregl);
+    registerWalkabilityProtocol(maplibregl);
+
+    const initialAnalysis = parseUrlAnalysisState(window.location.search);
+    setAnalysisMode(initialAnalysis.mode);
+    setFloodSubMode(initialAnalysis.floodMode);
+    setFloodDepthMeters(initialAnalysis.floodDepth);
+    analysisModeRef.current = initialAnalysis.mode;
+    analysisUrlHydratedRef.current = true;
 
     const demSource = getSharedDemSource();
     const contourTileUrl = demSource.contourProtocolUrl({
@@ -1129,6 +1206,17 @@ export function PhilippinesElevationExplorer() {
       subsampleBelow: 100,
     });
 
+    const initialFloodUrl = buildFloodOverlayTileUrl(
+      initialAnalysis.floodMode,
+      initialAnalysis.floodDepth
+    );
+    const initialHeatUrl = buildUrbanHeatTileUrl(
+      DEFAULT_BASELINE_TEMP_C,
+      DEFAULT_BASELINE_ELEV_M
+    );
+    lastFloodTileUrlRef.current = initialFloodUrl;
+    lastHeatTileUrlRef.current = initialHeatUrl;
+
     const initialStyle = buildPhilippinesMapStyle({
       contourTileUrl,
       basemap: "dark-topo",
@@ -1140,6 +1228,10 @@ export function PhilippinesElevationExplorer() {
       showBuildings: true,
       clickablePlaces: true,
       barangaysOnly: false,
+      analysisMode: initialAnalysis.mode,
+      floodSubMode: initialAnalysis.floodMode,
+      floodDepthMeters: initialAnalysis.floodDepth,
+      overlayOpacity: 0.78,
     });
 
     const isNarrowMobile = window.innerWidth < 640;
@@ -1172,6 +1264,8 @@ export function PhilippinesElevationExplorer() {
       initialPitch = 45;
       initialBearing = 0;
     }
+
+    setViewportCenter(initialCenter);
 
     const map = new maplibregl.Map({
       container: containerRef.current,
@@ -1270,6 +1364,8 @@ export function PhilippinesElevationExplorer() {
     };
 
     const handleMoveEnd = () => {
+      const center = map.getCenter();
+      setViewportCenter([center.lng, center.lat]);
       setCamera({
         zoom: map.getZoom(),
         pitch: map.getPitch(),
@@ -1516,6 +1612,18 @@ export function PhilippinesElevationExplorer() {
       boundaryAbortRef.current = null;
       subdivisionAbortRef.current?.abort();
       subdivisionAbortRef.current = null;
+      if (weatherTimerRef.current !== null) {
+        window.clearTimeout(weatherTimerRef.current);
+        weatherTimerRef.current = null;
+      }
+      weatherAbortRef.current?.abort();
+      weatherAbortRef.current = null;
+      demSampleAbortRef.current?.abort();
+      demSampleAbortRef.current = null;
+      if (floodTileTimerRef.current !== null) {
+        window.clearTimeout(floodTileTimerRef.current);
+        floodTileTimerRef.current = null;
+      }
 
       map.off("load", handleLoad);
       map.off("move", handleMove);
@@ -1589,7 +1697,7 @@ export function PhilippinesElevationExplorer() {
     map.setPaintProperty(
       LAYER_IDS.buildings3d,
       "fill-extrusion-color",
-      getBuildingsColorExpression(basemap)
+      getBuildingsColorExpression(basemap, analysisModeRef.current)
     );
     map.setPaintProperty(
       LAYER_IDS.buildings3d,
@@ -1699,6 +1807,316 @@ export function PhilippinesElevationExplorer() {
       showBuildings ? "visible" : "none"
     );
   }, [showBuildings, mapReady]);
+
+  // Sync mutually exclusive Environmental Analysis overlay visibility, opacity & 3D building tint
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+
+    const clampedOpacity = Math.max(0.2, Math.min(1, overlayOpacity));
+    const floodVis = analysisMode === "flood" ? "visible" : "none";
+    const heatVis = analysisMode === "heat" ? "visible" : "none";
+    const walkVis = analysisMode === "walk" ? "visible" : "none";
+
+    if (map.getLayer(LAYER_IDS.floodOverlay)) {
+      map.setLayoutProperty(LAYER_IDS.floodOverlay, "visibility", floodVis);
+      map.setPaintProperty(LAYER_IDS.floodOverlay, "raster-opacity", clampedOpacity);
+    }
+    if (map.getLayer(LAYER_IDS.urbanHeatOverlay)) {
+      map.setLayoutProperty(LAYER_IDS.urbanHeatOverlay, "visibility", heatVis);
+      map.setPaintProperty(LAYER_IDS.urbanHeatOverlay, "raster-opacity", clampedOpacity);
+    }
+    if (map.getLayer(LAYER_IDS.walkabilityOverlay)) {
+      map.setLayoutProperty(LAYER_IDS.walkabilityOverlay, "visibility", walkVis);
+      map.setPaintProperty(LAYER_IDS.walkabilityOverlay, "raster-opacity", clampedOpacity);
+    }
+    for (const walkLayerId of [
+      LAYER_IDS.walkWaterHighlight,
+      LAYER_IDS.walkLandcoverGreen,
+      LAYER_IDS.walkParksHighlight,
+      LAYER_IDS.walkRoadsHighlight,
+    ]) {
+      if (map.getLayer(walkLayerId)) {
+        map.setLayoutProperty(walkLayerId, "visibility", walkVis);
+      }
+    }
+    if (map.getLayer(LAYER_IDS.buildings3d)) {
+      map.setPaintProperty(
+        LAYER_IDS.buildings3d,
+        "fill-extrusion-color",
+        getBuildingsColorExpression(basemap, analysisMode)
+      );
+    }
+  }, [analysisMode, overlayOpacity, basemap, mapReady]);
+
+  // Update Flood-Aware raster tiles cleanly from shared DEM cache when sub-mode or depth changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || analysisMode !== "flood") return;
+
+    const nextUrl = buildFloodOverlayTileUrl(floodSubMode, floodDepthMeters);
+    if (nextUrl === lastFloodTileUrlRef.current) return;
+
+    if (floodTileTimerRef.current !== null) {
+      window.clearTimeout(floodTileTimerRef.current);
+    }
+    floodTileTimerRef.current = window.setTimeout(() => {
+      floodTileTimerRef.current = null;
+      const activeMap = mapRef.current;
+      if (!activeMap || !isLoadedRef.current) return;
+      const source = activeMap.getSource(SOURCE_IDS.floodOverlay) as
+        | RasterTileSource
+        | undefined;
+      if (source && typeof source.setTiles === "function") {
+        lastFloodTileUrlRef.current = nextUrl;
+        source.setTiles([nextUrl]);
+      }
+    }, 65);
+
+    return () => {
+      if (floodTileTimerRef.current !== null) {
+        window.clearTimeout(floodTileTimerRef.current);
+        floodTileTimerRef.current = null;
+      }
+    };
+  }, [analysisMode, floodSubMode, floodDepthMeters, mapReady]);
+
+  // Update Urban Heat raster tiles when live Open-Meteo baseline temperature changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || analysisMode !== "heat" || !weatherSnapshot) return;
+
+    const nextUrl = buildUrbanHeatTileUrl(
+      weatherSnapshot.temperatureC,
+      weatherSnapshot.modelElevationMeters
+    );
+    if (nextUrl === lastHeatTileUrlRef.current) return;
+
+    const source = map.getSource(SOURCE_IDS.urbanHeatOverlay) as
+      | RasterTileSource
+      | undefined;
+    if (source && typeof source.setTiles === "function") {
+      lastHeatTileUrlRef.current = nextUrl;
+      source.setTiles([nextUrl]);
+    }
+  }, [analysisMode, weatherSnapshot, mapReady]);
+
+  // Persist analysis mode & flood parameters into shareable URL
+  useEffect(() => {
+    if (!analysisUrlHydratedRef.current) return;
+    replaceUrlAnalysisState({
+      mode: analysisMode,
+      floodMode: floodSubMode,
+      floodDepth: floodDepthMeters,
+    });
+  }, [analysisMode, floodSubMode, floodDepthMeters]);
+
+  // Resolve active environmental analysis target point:
+  // locked point -> selected PSGC place centroid -> GPS fix -> viewport center
+  const analysisTargetPoint = useMemo<[number, number]>(() => {
+    if (lockedTelemetry) return [lockedTelemetry.lng, lockedTelemetry.lat];
+    if (selectedPlace?.boundary) return selectedPlace.boundary.center;
+    if (locationFix) return [locationFix.lng, locationFix.lat];
+    return viewportCenter;
+  }, [lockedTelemetry, selectedPlace, locationFix, viewportCenter]);
+
+  const analysisTargetLng = analysisTargetPoint[0];
+  const analysisTargetLat = analysisTargetPoint[1];
+
+  // Fetch debounced Open-Meteo live weather & local DEM slope/depression when an analysis mode is active
+  useEffect(() => {
+    if (analysisMode === "off") {
+      weatherAbortRef.current?.abort();
+      weatherAbortRef.current = null;
+      demSampleAbortRef.current?.abort();
+      demSampleAbortRef.current = null;
+      setWeatherLoading(false);
+      return;
+    }
+
+    const immediateCached = getCachedWeatherSnapshot(analysisTargetLat, analysisTargetLng);
+    if (immediateCached) {
+      setWeatherSnapshot(immediateCached);
+      setWeatherLoading(false);
+    }
+
+    if (weatherTimerRef.current !== null) {
+      window.clearTimeout(weatherTimerRef.current);
+    }
+
+    weatherTimerRef.current = window.setTimeout(() => {
+      weatherTimerRef.current = null;
+
+      weatherAbortRef.current?.abort();
+      const weatherController = new AbortController();
+      weatherAbortRef.current = weatherController;
+
+      if (!immediateCached) {
+        setWeatherLoading(true);
+      }
+
+      void fetchOpenMeteoWeather(
+        analysisTargetLat,
+        analysisTargetLng,
+        weatherController.signal
+      )
+        .then((snap) => {
+          if (!weatherController.signal.aborted) {
+            setWeatherSnapshot(snap);
+            setWeatherLoading(false);
+          }
+        })
+        .catch((err) => {
+          if ((err as Error).name === "AbortError" || weatherController.signal.aborted) return;
+          setWeatherLoading(false);
+        });
+
+      demSampleAbortRef.current?.abort();
+      const demController = new AbortController();
+      demSampleAbortRef.current = demController;
+
+      void sampleDemMetricsAtLngLat(
+        analysisTargetLng,
+        analysisTargetLat,
+        12,
+        demController.signal
+      )
+        .then((metrics) => {
+          if (!demController.signal.aborted && metrics) {
+            setAnalysisDemMetrics(metrics);
+          }
+        })
+        .catch((err) => {
+          if ((err as Error).name === "AbortError" || demController.signal.aborted) return;
+        });
+    }, 240);
+
+    return () => {
+      if (weatherTimerRef.current !== null) {
+        window.clearTimeout(weatherTimerRef.current);
+        weatherTimerRef.current = null;
+      }
+    };
+  }, [analysisMode, analysisTargetLat, analysisTargetLng]);
+
+  // Sample rendered OpenFreeMap street/shade/park features at zoom >= 13.5 in Walkability mode
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || analysisMode !== "walk") {
+      setUrbanFormSample(null);
+      return;
+    }
+
+    const runSample = () => {
+      if (!mapRef.current || !isLoadedRef.current) return;
+      if (mapRef.current.getZoom() < WALKABILITY_URBAN_MIN_ZOOM) {
+        setUrbanFormSample(null);
+        return;
+      }
+      const sample = sampleUrbanFormFromMap(
+        mapRef.current,
+        analysisTargetLng,
+        analysisTargetLat,
+        {
+          buildings: LAYER_IDS.buildings3d,
+          roads: LAYER_IDS.walkRoadsHighlight,
+          parks: LAYER_IDS.walkParksHighlight,
+          green: LAYER_IDS.walkLandcoverGreen,
+          water: LAYER_IDS.walkWaterHighlight,
+        }
+      );
+      setUrbanFormSample(sample);
+    };
+
+    runSample();
+    const timer = window.setTimeout(runSample, 350);
+    map.on("idle", runSample);
+    return () => {
+      window.clearTimeout(timer);
+      map.off("idle", runSample);
+    };
+  }, [analysisMode, analysisTargetLat, analysisTargetLng, camera.zoom, mapReady]);
+
+  const activeAnalysisElevationMeters = useMemo<number | null>(() => {
+    if (lockedTelemetry?.elevationMeters !== null && lockedTelemetry?.elevationMeters !== undefined) {
+      return lockedTelemetry.elevationMeters;
+    }
+    if (analysisDemMetrics && !analysisDemMetrics.isWater) {
+      return analysisDemMetrics.elevationMeters;
+    }
+    if (cursor?.elevationMeters !== null && cursor?.elevationMeters !== undefined) {
+      return cursor.elevationMeters;
+    }
+    return null;
+  }, [lockedTelemetry, analysisDemMetrics, cursor]);
+
+  const activeAnalysisCoast = useMemo(() => {
+    if (lockedTelemetry?.coast) return lockedTelemetry.coast;
+    return computeCoastTelemetry(analysisTargetLng, analysisTargetLat);
+  }, [lockedTelemetry, computeCoastTelemetry, analysisTargetLng, analysisTargetLat]);
+
+  const floodExposure = useMemo(() => {
+    if (analysisMode !== "flood") return null;
+    return assessFloodExposure({
+      elevationMeters: activeAnalysisElevationMeters,
+      slopePercent: analysisDemMetrics?.slopePercent ?? null,
+      depressionMeters: analysisDemMetrics?.depressionMeters ?? null,
+      coast: activeAnalysisCoast,
+      weather: weatherSnapshot,
+      floodSubMode,
+      waterLevelMeters: floodDepthMeters,
+    });
+  }, [
+    analysisMode,
+    activeAnalysisElevationMeters,
+    analysisDemMetrics,
+    activeAnalysisCoast,
+    weatherSnapshot,
+    floodSubMode,
+    floodDepthMeters,
+  ]);
+
+  const heatSummary = useMemo<HudHeatSummary | null>(() => {
+    if (analysisMode !== "heat" && analysisMode !== "walk") return null;
+    const baseTempC = weatherSnapshot?.temperatureC ?? DEFAULT_BASELINE_TEMP_C;
+    const baseElevM = weatherSnapshot?.modelElevationMeters ?? DEFAULT_BASELINE_ELEV_M;
+    const targetElevM = activeAnalysisElevationMeters ?? baseElevM;
+    const adjustedTempC = computeTerrainAdjustedTempC(baseTempC, baseElevM, targetElevM);
+    const rh = weatherSnapshot?.relativeHumidity ?? 68;
+    const heatIndexC = computeHeatIndexC(adjustedTempC, rh);
+    return {
+      adjustedTempC,
+      heatIndexC,
+      category: classifyPagasaHeatIndex(heatIndexC),
+      relativeHumidity: rh,
+      windSpeedKmh: weatherSnapshot?.windSpeedKmh ?? 10,
+      uvIndex: weatherSnapshot?.uvIndex ?? 5,
+    };
+  }, [analysisMode, weatherSnapshot, activeAnalysisElevationMeters]);
+
+  const walkabilityAssessment = useMemo(() => {
+    if (analysisMode !== "walk") return null;
+    const slopePercent = analysisDemMetrics?.slopePercent ?? 1.5;
+    const hi = heatSummary?.heatIndexC ?? null;
+    const thermalScore = computeThermalComfortScore({
+      heatIndexC: hi ?? 31,
+      windSpeedKmh: heatSummary?.windSpeedKmh ?? 10,
+      uvIndex: heatSummary?.uvIndex ?? 5,
+    });
+    const gradeScore = computeTerrainGradeScore(slopePercent);
+    const urbanScore =
+      camera.zoom >= WALKABILITY_URBAN_MIN_ZOOM && urbanFormSample
+        ? computeUrbanFormScore(urbanFormSample)
+        : null;
+
+    return computeCompositeWalkabilityScore({
+      thermalScore,
+      gradeScore,
+      urbanFormScore: urbanScore,
+      slopePercent,
+      heatIndexC: hi,
+    });
+  }, [analysisMode, analysisDemMetrics, heatSummary, camera.zoom, urbanFormSample]);
 
   // Sync Place Labels mode (All / Provinces Only / Cities Only / Barangays Only / Off)
   useEffect(() => {
@@ -1812,6 +2230,10 @@ export function PhilippinesElevationExplorer() {
       if (!map || !isLoadedRef.current) return;
 
       const parsed = parseUrlLocationState(window.location.search);
+      const parsedAnalysis = parseUrlAnalysisState(window.location.search);
+      setAnalysisMode(parsedAnalysis.mode);
+      setFloodSubMode(parsedAnalysis.floodMode);
+      setFloodDepthMeters(parsedAnalysis.floodDepth);
       if (!parsed) {
         clearSelectedPlace();
         searchMarkerRef.current?.remove();
@@ -2273,6 +2695,17 @@ export function PhilippinesElevationExplorer() {
     });
   }, []);
 
+  const handleZoomToStreetAnalysis = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    setMobileControlsOpen(false);
+    map.easeTo({
+      zoom: Math.max(map.getZoom(), 14.2),
+      duration: 900,
+      essential: true,
+    });
+  }, []);
+
   const handleChangePlaceLabelsMode = useCallback(
     (mode: PlaceLabelsMode) => {
       setPlaceLabelsMode(mode);
@@ -2325,6 +2758,12 @@ export function PhilippinesElevationExplorer() {
                   setActiveLabel(null);
                   replaceUrlLocationState(null);
                 }}
+                analysisMode={analysisMode}
+                tempUnit={tempUnit}
+                weather={weatherSnapshot}
+                floodExposure={floodExposure}
+                heatSummary={heatSummary}
+                walkability={walkabilityAssessment}
               />
             </div>
           )}
@@ -2378,6 +2817,13 @@ export function PhilippinesElevationExplorer() {
                   setActiveLabel(null);
                   replaceUrlLocationState(null);
                 }}
+                analysisMode={analysisMode}
+                tempUnit={tempUnit}
+                weather={weatherSnapshot}
+                weatherLoading={weatherLoading}
+                floodExposure={floodExposure}
+                heatSummary={heatSummary}
+                walkability={walkabilityAssessment}
               />
             )}
             {streetViewPoint && (
@@ -2394,12 +2840,19 @@ export function PhilippinesElevationExplorer() {
               pitch={camera.pitch}
               bearing={camera.bearing}
               unit={unit}
+              tempUnit={tempUnit}
               showTerrain={showTerrain}
               showCoastDistance={showCoastDistance}
               coastIndexReady={coastIndexReady}
               streetViewMode={streetViewMode}
               isLocked={Boolean(lockedTelemetry)}
               onUnlock={clearLockedTelemetry}
+              analysisMode={analysisMode}
+              weather={weatherSnapshot}
+              weatherLoading={weatherLoading}
+              floodExposure={floodExposure}
+              heatSummary={heatSummary}
+              walkability={walkabilityAssessment}
               onToggleStreetViewMode={() => {
                 // If user already double-clicked a location, open Street View for it immediately
                 if (lockedTelemetry) {
@@ -2532,6 +2985,17 @@ export function PhilippinesElevationExplorer() {
             officialCitiesLoading={officialCitiesLoading}
             officialBarangayCount={officialBarangayCount}
             officialBarangaysLoading={officialBarangaysLoading}
+            analysisMode={analysisMode}
+            onChangeAnalysisMode={setAnalysisMode}
+            floodSubMode={floodSubMode}
+            onChangeFloodSubMode={setFloodSubMode}
+            floodDepthMeters={floodDepthMeters}
+            onChangeFloodDepthMeters={setFloodDepthMeters}
+            overlayOpacity={overlayOpacity}
+            onChangeOverlayOpacity={setOverlayOpacity}
+            tempUnit={tempUnit}
+            onChangeTempUnit={setTempUnit}
+            onZoomToStreetAnalysis={handleZoomToStreetAnalysis}
             mobileOpen={mobileControlsOpen}
             onCloseMobile={() => setMobileControlsOpen(false)}
           />
