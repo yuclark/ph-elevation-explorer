@@ -2005,20 +2005,21 @@ export function PhilippinesElevationExplorer() {
   ]);
 
   const heatSummary = useMemo<HudHeatSummary | null>(() => {
-    if (analysisMode !== "heat") return null;
-    const baseTempC = weatherSnapshot?.temperatureC ?? DEFAULT_BASELINE_TEMP_C;
-    const baseElevM = weatherSnapshot?.modelElevationMeters ?? DEFAULT_BASELINE_ELEV_M;
+    if (analysisMode !== "heat" || !weatherSnapshot) return null;
+    const baseTempC = weatherSnapshot.temperatureC;
+    const baseElevM = weatherSnapshot.modelElevationMeters;
     const targetElevM = activeAnalysisElevationMeters ?? baseElevM;
     const adjustedTempC = computeTerrainAdjustedTempC(baseTempC, baseElevM, targetElevM);
-    const rh = weatherSnapshot?.relativeHumidity ?? 68;
+    const rh = weatherSnapshot.relativeHumidity;
     const heatIndexC = computeHeatIndexC(adjustedTempC, rh);
     return {
       adjustedTempC,
       heatIndexC,
       category: classifyPagasaHeatIndex(heatIndexC),
       relativeHumidity: rh,
-      windSpeedKmh: weatherSnapshot?.windSpeedKmh ?? 10,
-      uvIndex: weatherSnapshot?.uvIndex ?? 5,
+      windSpeedKmh: weatherSnapshot.windSpeedKmh,
+      uvIndex: weatherSnapshot.uvIndex,
+      observedAt: weatherSnapshot.observedAt,
     };
   }, [analysisMode, weatherSnapshot, activeAnalysisElevationMeters]);
 

@@ -15,7 +15,10 @@ import {
   type FloodExposureAssessment,
 } from "@/lib/flood-overlay";
 import { formatTemperature } from "@/lib/urban-heat";
-import type { WeatherSnapshot } from "@/lib/weather-client";
+import {
+  formatWeatherObservedTime,
+  type WeatherSnapshot,
+} from "@/lib/weather-client";
 import type { HudHeatSummary } from "./ElevationHud";
 import { copyCurrentUrlToClipboard } from "@/lib/url-state";
 
@@ -207,45 +210,60 @@ export function PlaceRegionCard({
           </div>
         )}
 
-        {status === "ready" && boundary && analysisMode === "heat" && heatSummary && (
+        {status === "ready" && boundary && analysisMode === "heat" && (
           <div className="mt-2.5 space-y-2 border-t border-[#ede7db]/10 pt-2.5 text-[11px] tabular-nums">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[11px] font-medium text-[#9c968b]">
-                Temp / Heat Index
-              </span>
-              <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#f3ede1]">
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: heatSummary.category.color }}
-                  aria-hidden="true"
-                />
-                <span>{heatSummary.category.label}</span>
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2 border-t border-[#ede7db]/8 pt-2 text-[10.5px]">
-              <div>
-                <span className="block text-[#7c776d]">Heat Index</span>
-                <span className="font-semibold text-[#f3ede1]">
-                  {formatTemperature(heatSummary.heatIndexC, tempUnit, 1)}
-                </span>
+            {heatSummary ? (
+              <>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[11px] font-medium text-[#9c968b]">
+                    Temp / Heat Index
+                  </span>
+                  <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#f3ede1]">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: heatSummary.category.color }}
+                      aria-hidden="true"
+                    />
+                    <span>{heatSummary.category.label}</span>
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 border-t border-[#ede7db]/8 pt-2 text-[10.5px]">
+                  <div>
+                    <span className="block text-[#7c776d]">Heat Index</span>
+                    <span className="font-semibold text-[#f3ede1]">
+                      {formatTemperature(heatSummary.heatIndexC, tempUnit, 1)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[#7c776d]">Air / RH</span>
+                    <span className="font-medium text-[#ede7db]">
+                      {formatTemperature(heatSummary.adjustedTempC, tempUnit, 0)} ·{" "}
+                      {Math.round(heatSummary.relativeHumidity)}%
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[#7c776d]">Wind / UV</span>
+                    <span className="font-medium text-[#ede7db]">
+                      {Math.round(heatSummary.windSpeedKmh)} km/h · {heatSummary.uvIndex.toFixed(0)}
+                    </span>
+                  </div>
+                </div>
+                <p className="text-[9.5px] leading-snug text-[#706b62]">
+                  {weatherLoading
+                    ? "Updating Open-Meteo…"
+                    : formatWeatherObservedTime(heatSummary.observedAt)
+                    ? `Live · ${formatWeatherObservedTime(heatSummary.observedAt)}`
+                    : "Live Open-Meteo"}{" "}
+                  · Elevation model · {heatSummary.category.advisory}
+                </p>
+              </>
+            ) : (
+              <div className="text-[10.5px] text-[#7c776d]">
+                {weatherLoading
+                  ? "Loading live Open-Meteo temp…"
+                  : "Live weather unavailable"}
               </div>
-              <div>
-                <span className="block text-[#7c776d]">Air / RH</span>
-                <span className="font-medium text-[#ede7db]">
-                  {formatTemperature(heatSummary.adjustedTempC, tempUnit, 0)} ·{" "}
-                  {Math.round(heatSummary.relativeHumidity)}%
-                </span>
-              </div>
-              <div>
-                <span className="block text-[#7c776d]">Wind / UV</span>
-                <span className="font-medium text-[#ede7db]">
-                  {Math.round(heatSummary.windSpeedKmh)} km/h · {heatSummary.uvIndex.toFixed(0)}
-                </span>
-              </div>
-            </div>
-            <p className="text-[9.5px] leading-snug text-[#706b62]">
-              Elevation model (Open-Meteo + PAGASA Heat Index) · {heatSummary.category.advisory}
-            </p>
+            )}
           </div>
         )}
 

@@ -18,7 +18,10 @@ import {
   formatTemperature,
   type PagasaHeatCategory,
 } from "@/lib/urban-heat";
-import type { WeatherSnapshot } from "@/lib/weather-client";
+import {
+  formatWeatherObservedTime,
+  type WeatherSnapshot,
+} from "@/lib/weather-client";
 import { copyCurrentUrlToClipboard } from "@/lib/url-state";
 
 export interface CursorTelemetry {
@@ -37,6 +40,7 @@ export interface HudHeatSummary {
   relativeHumidity: number;
   windSpeedKmh: number;
   uvIndex: number;
+  observedAt: string;
 }
 
 interface ElevationHudProps {
@@ -263,33 +267,51 @@ export function ElevationHud({
           </div>
         )}
 
-        {analysisMode === "heat" && heatSummary && (
+        {analysisMode === "heat" && (
           <div className="mt-2 border-t border-[#ede7db]/8 pt-2 tabular-nums">
-            <div className="flex items-baseline justify-between gap-3">
-              <div className="flex items-baseline gap-1.5">
-                <span
-                  className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
-                  style={{ backgroundColor: heatSummary.category.color }}
-                  aria-hidden="true"
-                />
-                <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-[#f5f0e6]">
-                  {formatTemperature(heatSummary.heatIndexC, tempUnit, 0)}
+            {heatSummary ? (
+              <>
+                <div className="flex items-baseline justify-between gap-3">
+                  <div className="flex items-baseline gap-1.5">
+                    <span
+                      className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
+                      style={{ backgroundColor: heatSummary.category.color }}
+                      aria-hidden="true"
+                    />
+                    <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-[#f5f0e6]">
+                      {formatTemperature(heatSummary.heatIndexC, tempUnit, 0)}
+                    </span>
+                    <span className="text-[11px] text-[#8e887d]">heat index</span>
+                  </div>
+                  <span className="text-[11px] font-medium text-[#cfc8ba]">
+                    {heatSummary.category.label}
+                  </span>
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-2 text-[10.5px] text-[#7c776d]">
+                  <span>
+                    Air {formatTemperature(heatSummary.adjustedTempC, tempUnit, 1)} · RH{" "}
+                    {Math.round(heatSummary.relativeHumidity)}% ·{" "}
+                    {Math.round(heatSummary.windSpeedKmh)} km/h
+                  </span>
+                  <span className="shrink-0 text-[#9c968b]">
+                    {weatherLoading
+                      ? "Updating…"
+                      : formatWeatherObservedTime(heatSummary.observedAt)
+                      ? `Live · ${formatWeatherObservedTime(heatSummary.observedAt)}`
+                      : "Live"}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-baseline justify-between gap-2 text-[11px] text-[#8e887d]">
+                <span>
+                  {weatherLoading
+                    ? "Loading live Open-Meteo temp…"
+                    : "Live weather unavailable"}
                 </span>
-                <span className="text-[11px] text-[#8e887d]">heat index</span>
+                <span className="text-[10.5px] text-[#706b62]">Open-Meteo</span>
               </div>
-              <span className="text-[11px] font-medium text-[#cfc8ba]">
-                {heatSummary.category.label}
-              </span>
-            </div>
-            <div className="mt-1 flex items-center justify-between text-[10.5px] text-[#7c776d]">
-              <span>
-                Air {formatTemperature(heatSummary.adjustedTempC, tempUnit, 1)} · RH{" "}
-                {Math.round(heatSummary.relativeHumidity)}%
-              </span>
-              <span>
-                {Math.round(heatSummary.windSpeedKmh)} km/h · UV {heatSummary.uvIndex.toFixed(0)}
-              </span>
-            </div>
+            )}
           </div>
         )}
 
