@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Droplets, Flame, Footprints, Link2, Loader2, Maximize2, RotateCw, X } from "lucide-react";
+import { Check, Link2, Loader2, Maximize2, RotateCw, X } from "lucide-react";
 import {
   formatPlaceTierLabel,
   type ClickedPlaceTarget,
@@ -153,29 +153,25 @@ export function PlaceRegionCard({
 
         {/* Contextual Environmental Analysis Breakdown for selected barangay/city/province */}
         {status === "ready" && boundary && analysisMode === "flood" && floodExposure && (
-          <div className="mt-2.5 space-y-1.5 border-t border-[#ede7db]/10 pt-2 text-[11px] tabular-nums">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 font-medium text-[#ede7db]">
-                <Droplets className="h-3 w-3 shrink-0 text-[#6ad4ea]" />
-                <span>Flood exposure</span>
-              </span>
-              <span
-                className="rounded-[3px] px-1.5 py-0.5 text-[10px] font-semibold"
-                style={{
-                  backgroundColor: `${floodExposure.overallColor}26`,
-                  color: floodExposure.overallColor,
-                }}
-              >
-                {floodExposure.overallTier}
+          <div className="mt-2.5 space-y-2 border-t border-[#ede7db]/10 pt-2.5 text-[11px] tabular-nums">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[11px] font-medium text-[#9c968b]">Flood exposure</span>
+              <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#f3ede1]">
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: floodExposure.overallColor }}
+                  aria-hidden="true"
+                />
+                <span>{floodExposure.overallTier}</span>
               </span>
             </div>
-            <p className="text-[10.5px] leading-snug text-[#b4aea2]">
+            <p className="text-[11px] leading-snug text-[#b4aea2]">
               {floodExposure.summary}
             </p>
             {weather ? (
-              <div className="grid grid-cols-3 gap-1 rounded-[3px] border border-[#ede7db]/8 bg-[#0c0c0b]/60 px-2 py-1.5 text-[10px]">
+              <div className="grid grid-cols-3 gap-2 border-t border-[#ede7db]/8 pt-2 text-[10.5px]">
                 <div>
-                  <span className="block text-[#7c776d]">Now</span>
+                  <span className="block text-[#7c776d]">Rain now</span>
                   <span className="font-medium text-[#ede7db]">
                     {weather.precipitationMmHr.toFixed(1)} mm/h
                   </span>
@@ -194,35 +190,31 @@ export function PlaceRegionCard({
                 </div>
               </div>
             ) : (
-              <div className="text-[10px] text-[#8c877c]">
+              <div className="text-[10.5px] text-[#7c776d]">
                 {weatherLoading ? "Loading Open-Meteo rainfall…" : "Live rainfall unavailable (DEM estimate)"}
               </div>
             )}
-            <p className="text-[9.5px] leading-snug text-[#7c776d]">{FLOOD_DISCLAIMER}</p>
+            <p className="text-[9.5px] leading-snug text-[#706b62]">{FLOOD_DISCLAIMER}</p>
           </div>
         )}
 
         {status === "ready" && boundary && analysisMode === "heat" && heatSummary && (
-          <div className="mt-2.5 space-y-1.5 border-t border-[#ede7db]/10 pt-2 text-[11px] tabular-nums">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 font-medium text-[#ede7db]">
-                <Flame className="h-3 w-3 shrink-0 text-[#e5823c]" />
-                <span>PAGASA Heat Index</span>
-              </span>
-              <span
-                className="rounded-[3px] px-1.5 py-0.5 text-[10px] font-semibold"
-                style={{
-                  backgroundColor: `${heatSummary.category.color}26`,
-                  color: heatSummary.category.color,
-                }}
-              >
-                {heatSummary.category.label}
+          <div className="mt-2.5 space-y-2 border-t border-[#ede7db]/10 pt-2.5 text-[11px] tabular-nums">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[11px] font-medium text-[#9c968b]">PAGASA Heat Index</span>
+              <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#f3ede1]">
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: heatSummary.category.color }}
+                  aria-hidden="true"
+                />
+                <span>{heatSummary.category.label}</span>
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-1 rounded-[3px] border border-[#ede7db]/8 bg-[#0c0c0b]/60 px-2 py-1.5 text-[10px]">
+            <div className="grid grid-cols-3 gap-2 border-t border-[#ede7db]/8 pt-2 text-[10.5px]">
               <div>
                 <span className="block text-[#7c776d]">Heat Index</span>
-                <span className="font-semibold text-[#ede7db]">
+                <span className="font-semibold text-[#f3ede1]">
                   {formatTemperature(heatSummary.heatIndexC, tempUnit, 1)}
                 </span>
               </div>
@@ -236,76 +228,66 @@ export function PlaceRegionCard({
               <div>
                 <span className="block text-[#7c776d]">Wind / UV</span>
                 <span className="font-medium text-[#ede7db]">
-                  {Math.round(heatSummary.windSpeedKmh)}k · {heatSummary.uvIndex.toFixed(0)}
+                  {Math.round(heatSummary.windSpeedKmh)} km/h · {heatSummary.uvIndex.toFixed(0)}
                 </span>
               </div>
             </div>
-            <p className="text-[10px] leading-snug text-[#8c877c]">
+            <p className="text-[10.5px] leading-snug text-[#8c877c]">
               {heatSummary.category.advisory}
             </p>
           </div>
         )}
 
         {status === "ready" && boundary && analysisMode === "walk" && walkability && (
-          <div className="mt-2.5 space-y-2 border-t border-[#ede7db]/10 pt-2 text-[11px] tabular-nums">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 font-medium text-[#ede7db]">
-                <Footprints className="h-3 w-3 shrink-0 text-[#58b688]" />
-                <span>Walkability &amp; Comfort</span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="text-[12.5px] font-semibold text-[#f3ede1]">
-                  {walkability.overallScore}
-                  <span className="text-[10px] font-normal text-[#8c877c]">/100</span>
-                </span>
+          <div className="mt-2.5 space-y-2 border-t border-[#ede7db]/10 pt-2.5 text-[11px] tabular-nums">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[11px] font-medium text-[#9c968b]">Walkability</span>
+              <span className="flex items-baseline gap-1.5">
                 <span
-                  className="rounded-[3px] px-1.5 py-0.5 text-[10px] font-semibold"
-                  style={{
-                    backgroundColor: `${walkability.ratingColor}26`,
-                    color: walkability.ratingColor,
-                  }}
-                >
-                  {walkability.ratingLabel}
+                  className="h-1.5 w-1.5 self-center rounded-full"
+                  style={{ backgroundColor: walkability.ratingColor }}
+                  aria-hidden="true"
+                />
+                <span className="text-[13px] font-semibold text-[#f3ede1]">
+                  {walkability.overallScore}
+                  <span className="text-[10.5px] font-normal text-[#7c776d]">/100</span>
                 </span>
+                <span className="text-[11px] text-[#b4aea2]">{walkability.ratingLabel}</span>
               </span>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2 border-t border-[#ede7db]/8 pt-2">
               <ScoreBarRow
-                label="Thermal comfort"
+                label="Thermal"
                 detail={
                   walkability.heatIndexC !== null && walkability.heatCategory
                     ? `${formatTemperature(walkability.heatIndexC, tempUnit, 0)} · ${walkability.heatCategory.label}`
                     : "Baseline"
                 }
                 score={walkability.thermalScore}
-                color={walkability.heatCategory?.color ?? "#d4955a"}
               />
               <ScoreBarRow
-                label="Terrain grade"
+                label="Slope"
                 detail={`${walkability.slopePercent.toFixed(1)}% · ${walkability.slopeLabel}`}
                 score={walkability.gradeScore}
-                color="#58b688"
               />
               {walkability.urbanFormScore !== null ? (
                 <ScoreBarRow
                   label="Street & shade"
-                  detail="Streets, parks & buildings"
+                  detail="Roads, parks & blocks"
                   score={walkability.urbanFormScore}
-                  color="#6ad4ea"
                 />
               ) : (
-                <div className="flex items-center justify-between text-[10px] text-[#8c877c]">
-                  <span>Street &amp; shade</span>
-                  <span className="text-[#d4955a]">Zoom in (z13.5+) for street &amp; shade score</span>
+                <div className="flex items-baseline justify-between gap-2 text-[10.5px]">
+                  <span className="text-[#8c877c]">Street &amp; shade</span>
+                  <span className="text-[#d4955a]">Zoom in (z13.5+)</span>
                 </div>
               )}
             </div>
 
-            <div className="space-y-0.5 rounded-[3px] border border-[#ede7db]/8 bg-[#0c0c0b]/60 px-2 py-1.5 text-[10px] leading-snug">
-              <div className="text-[#a5d4b6]">+ {walkability.bestNote}</div>
-              <div className="text-[#d49e84]">− {walkability.worstNote}</div>
-            </div>
+            <p className="border-t border-[#ede7db]/8 pt-1.5 text-[10.5px] leading-snug text-[#8c877c]">
+              {walkability.bestNote} · {walkability.worstNote}
+            </p>
           </div>
         )}
 
@@ -373,25 +355,24 @@ function ScoreBarRow({
   label,
   detail,
   score,
-  color,
 }: {
   label: string;
   detail: string;
   score: number;
-  color: string;
 }) {
   return (
     <div>
-      <div className="mb-0.5 flex items-baseline justify-between gap-2 text-[10px]">
-        <span className="font-medium text-[#cfc8ba]">{label}</span>
-        <span className="truncate text-[#8c877c]">
-          {detail} · <span className="font-semibold text-[#ede7db]">{score}</span>
+      <div className="mb-1 flex items-baseline justify-between gap-2 text-[10.5px]">
+        <span className="text-[#cfc8ba]">{label}</span>
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="truncate text-[#7c776d]">{detail}</span>
+          <span className="w-5 shrink-0 text-right font-medium text-[#ede7db]">{score}</span>
         </span>
       </div>
-      <div className="h-1 w-full overflow-hidden rounded-full bg-[#ede7db]/12">
+      <div className="h-[2px] w-full overflow-hidden bg-[#ede7db]/12">
         <div
-          className="h-full rounded-full transition-[width] duration-300"
-          style={{ width: `${Math.max(4, Math.min(100, score))}%`, backgroundColor: color }}
+          className="h-full bg-[#d4955a] transition-[width] duration-300"
+          style={{ width: `${Math.max(4, Math.min(100, score))}%` }}
         />
       </div>
     </div>

@@ -4,9 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
-  Droplets,
-  Flame,
-  Footprints,
   HelpCircle,
   SlidersHorizontal,
   X,
@@ -358,13 +355,12 @@ export function ControlsPanel({
             >
               {(
                 [
-                  { id: "off", label: "Off", icon: null },
-                  { id: "flood", label: "Flood", icon: Droplets },
-                  { id: "heat", label: "Heat", icon: Flame },
-                  { id: "walk", label: "Walk", icon: Footprints },
+                  { id: "off", label: "Off" },
+                  { id: "flood", label: "Flood" },
+                  { id: "heat", label: "Heat" },
+                  { id: "walk", label: "Walk" },
                 ] as const
               ).map((opt) => {
-                const Icon = opt.icon;
                 const active = analysisMode === opt.id;
                 return (
                   <button
@@ -373,14 +369,13 @@ export function ControlsPanel({
                     role="radio"
                     aria-checked={active}
                     onClick={() => onChangeAnalysisMode(opt.id)}
-                    className={`flex min-h-[34px] items-center justify-center gap-1 rounded-[4px] py-1.5 text-[11.5px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
+                    className={`min-h-[34px] rounded-[4px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
                       active
                         ? "bg-[#ede7db] text-[#111110]"
                         : "text-[#9c968b] hover:text-[#ede7db]"
                     }`}
                   >
-                    {Icon && <Icon className="h-3 w-3 shrink-0" />}
-                    <span>{opt.label}</span>
+                    {opt.label}
                   </button>
                 );
               })}
@@ -393,10 +388,10 @@ export function ControlsPanel({
                   <button
                     type="button"
                     onClick={() => onChangeFloodSubMode("rise")}
-                    className={`min-h-[30px] rounded-[4px] py-1 text-[11px] font-medium transition-colors sm:min-h-0 ${
+                    className={`min-h-[30px] rounded-[4px] py-1 text-[11.5px] font-medium transition-colors sm:min-h-0 ${
                       floodSubMode === "rise"
-                        ? "bg-[#d4955a] text-[#111110]"
-                        : "text-[#9c968b] hover:text-[#ede7db]"
+                        ? "bg-[#ede7db]/14 text-[#f3ede1]"
+                        : "text-[#8c877c] hover:text-[#ede7db]"
                     }`}
                   >
                     Water Rise
@@ -404,10 +399,10 @@ export function ControlsPanel({
                   <button
                     type="button"
                     onClick={() => onChangeFloodSubMode("susceptibility")}
-                    className={`min-h-[30px] rounded-[4px] py-1 text-[11px] font-medium transition-colors sm:min-h-0 ${
+                    className={`min-h-[30px] rounded-[4px] py-1 text-[11.5px] font-medium transition-colors sm:min-h-0 ${
                       floodSubMode === "susceptibility"
-                        ? "bg-[#d4955a] text-[#111110]"
-                        : "text-[#9c968b] hover:text-[#ede7db]"
+                        ? "bg-[#ede7db]/14 text-[#f3ede1]"
+                        : "text-[#8c877c] hover:text-[#ede7db]"
                     }`}
                   >
                     Susceptibility
@@ -418,7 +413,7 @@ export function ControlsPanel({
                   <div className="space-y-2">
                     <div className="flex items-baseline justify-between">
                       <span className="text-[11px] text-[#9c968b]">Water level</span>
-                      <span className="text-[12px] font-semibold tabular-nums text-[#6ad4ea]">
+                      <span className="text-[12px] font-semibold tabular-nums text-[#d4955a]">
                         +{floodDepthMeters.toFixed(1)} m
                         {unit === "ft" && (
                           <span className="ml-1 text-[10.5px] font-normal text-[#8c877c]">
@@ -440,7 +435,7 @@ export function ControlsPanel({
                       aria-label="Simulated flood water level in meters"
                       className="relief-slider w-full cursor-pointer"
                     />
-                    <div className="grid grid-cols-4 gap-1">
+                    <div className="grid grid-cols-4 gap-0.5 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5">
                       {FLOOD_WATER_PRESETS.map((preset) => {
                         const isSelected = Math.abs(floodDepthMeters - preset.depthMeters) < 0.05;
                         return (
@@ -449,16 +444,20 @@ export function ControlsPanel({
                             type="button"
                             onClick={() => onChangeFloodDepthMeters(preset.depthMeters)}
                             title={`${preset.label} — ${preset.caption}`}
-                            className={`rounded-[3px] border px-1 py-1 text-center transition-colors ${
+                            className={`rounded-[3px] py-1 text-center transition-colors ${
                               isSelected
-                                ? "border-[#6ad4ea]/70 bg-[#3698c4]/25 text-[#eef8fc]"
-                                : "border-[#ede7db]/12 bg-[#0c0c0b]/60 text-[#9c968b] hover:border-[#ede7db]/25 hover:text-[#ede7db]"
+                                ? "bg-[#ede7db] text-[#111110]"
+                                : "text-[#9c968b] hover:text-[#ede7db]"
                             }`}
                           >
                             <span className="block text-[10.5px] font-semibold tabular-nums">
                               {preset.label}
                             </span>
-                            <span className="block truncate text-[8.5px] text-[#8c877c]">
+                            <span
+                              className={`block truncate text-[8.5px] ${
+                                isSelected ? "text-[#111110]/70" : "text-[#706b62]"
+                              }`}
+                            >
                               {preset.caption.split("/")[0]}
                             </span>
                           </button>
@@ -467,34 +466,33 @@ export function ControlsPanel({
                     </div>
                     <div>
                       <div
-                        className="h-1.5 w-full rounded-[2px]"
+                        className="h-1 w-full rounded-[1px]"
                         style={{
                           background:
                             "linear-gradient(90deg, rgba(76,214,236,0.75) 0%, rgba(36,152,232,0.88) 45%, rgba(30,84,206,0.92) 78%, rgba(26,38,136,0.95) 100%)",
                         }}
                       />
-                      <div className="mt-1 flex justify-between text-[9.5px] tabular-nums text-[#8c877c]">
+                      <div className="mt-1 flex justify-between text-[10px] tabular-nums text-[#7c776d]">
                         <span>Shallow</span>
                         <span>Moderate</span>
-                        <span>Deep surge</span>
+                        <span>Deep</span>
                       </div>
                     </div>
                   </div>
                 ) : (
                   <div className="space-y-1.5">
-                    <div className="grid grid-cols-3 gap-1 text-center text-[10px]">
-                      <div className="rounded-[3px] border border-[#d9a02e]/35 bg-[#d9a02e]/15 py-1 text-[#ebd089]">
-                        Low
-                      </div>
-                      <div className="rounded-[3px] border border-[#ea6824]/45 bg-[#ea6824]/20 py-1 text-[#f4b084]">
-                        Medium
-                      </div>
-                      <div className="rounded-[3px] border border-[#dc3030]/55 bg-[#dc3030]/25 py-1 text-[#f59c9c]">
-                        High
-                      </div>
+                    <div className="grid h-1 w-full grid-cols-3 gap-px overflow-hidden rounded-[1px]">
+                      <span className="bg-[#d9a02e]/80" />
+                      <span className="bg-[#ea6824]/85" />
+                      <span className="bg-[#dc3030]/90" />
                     </div>
-                    <p className="text-[10px] leading-snug text-[#8c877c]">
-                      Low elevation + flat slope + concave basin runoff index
+                    <div className="grid grid-cols-3 text-center text-[10px] text-[#9c968b]">
+                      <span className="text-left">Low</span>
+                      <span>Medium</span>
+                      <span className="text-right">High</span>
+                    </div>
+                    <p className="text-[10px] leading-snug text-[#7c776d]">
+                      Elevation, slope &amp; concave basin pooling index
                     </p>
                   </div>
                 )}
@@ -507,7 +505,7 @@ export function ControlsPanel({
                   }}
                 />
 
-                <p className="text-[9.5px] leading-snug text-[#7c776d]">
+                <p className="text-[9.5px] leading-snug text-[#706b62]">
                   {FLOOD_DISCLAIMER}
                 </p>
               </div>
@@ -518,7 +516,7 @@ export function ControlsPanel({
               <div className="mt-2.5 space-y-2.5 border-t border-[#ede7db]/8 pt-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] text-[#9c968b]">Thermal scale</span>
-                  <div className="inline-flex rounded-[4px] border border-[#ede7db]/14 bg-[#0c0c0b]/75 p-0.5 text-[10.5px]">
+                  <div className="inline-flex rounded-[4px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5 text-[10.5px]">
                     <button
                       type="button"
                       onClick={() => onChangeTempUnit("c")}
@@ -546,13 +544,13 @@ export function ControlsPanel({
 
                 <div>
                   <div
-                    className="h-1.5 w-full rounded-[2px]"
+                    className="h-1 w-full rounded-[1px]"
                     style={{
                       background:
                         "linear-gradient(90deg, #3670b0 0%, #4aa29e 22%, #7eb272 42%, #deb854 60%, #e8843a 76%, #dc4c36 90%, #b22244 100%)",
                     }}
                   />
-                  <div className="mt-1 flex justify-between text-[9.5px] tabular-nums text-[#8c877c]">
+                  <div className="mt-1 flex justify-between text-[10px] tabular-nums text-[#7c776d]">
                     <span>{formatTemperature(16, tempUnit, 0)}</span>
                     <span>{formatTemperature(26, tempUnit, 0)}</span>
                     <span>{formatTemperature(34, tempUnit, 0)}</span>
@@ -568,8 +566,8 @@ export function ControlsPanel({
                   }}
                 />
 
-                <p className="text-[10px] leading-snug text-[#8c877c]">
-                  Live Open-Meteo baseline + −6.5°C/km terrain cooling &amp; warm 3D building tint at z13.5+.
+                <p className="text-[10px] leading-snug text-[#7c776d]">
+                  Open-Meteo baseline with −6.5°C/km terrain cooling &amp; 3D block tint at z13.5+.
                 </p>
               </div>
             )}
@@ -578,20 +576,21 @@ export function ControlsPanel({
             {analysisMode === "walk" && (
               <div className="mt-2.5 space-y-2.5 border-t border-[#ede7db]/8 pt-2.5">
                 <div>
-                  <div className="mb-1 text-[11px] text-[#9c968b]">Walking slope grade</div>
-                  <div className="grid grid-cols-4 gap-1 text-center text-[9.5px] tabular-nums">
-                    <div className="rounded-[3px] border border-[#4ab280]/40 bg-[#4ab280]/18 py-1 text-[#9de3be]">
-                      &lt;3%
-                    </div>
-                    <div className="rounded-[3px] border border-[#d6b256]/40 bg-[#d6b256]/18 py-1 text-[#ebd28e]">
-                      3–8%
-                    </div>
-                    <div className="rounded-[3px] border border-[#e27a3a]/45 bg-[#e27a3a]/20 py-1 text-[#f3b58c]">
-                      8–15%
-                    </div>
-                    <div className="rounded-[3px] border border-[#d0423e]/50 bg-[#d0423e]/22 py-1 text-[#f29d9a]">
-                      &gt;15%
-                    </div>
+                  <div className="mb-1.5 flex items-baseline justify-between text-[11px]">
+                    <span className="text-[#9c968b]">Slope grade</span>
+                    <span className="text-[10px] text-[#7c776d]">Flat → Steep</span>
+                  </div>
+                  <div className="grid h-1 w-full grid-cols-4 gap-px overflow-hidden rounded-[1px]">
+                    <span className="bg-[#4ab280]/80" />
+                    <span className="bg-[#d6b256]/80" />
+                    <span className="bg-[#e27a3a]/85" />
+                    <span className="bg-[#d0423e]/90" />
+                  </div>
+                  <div className="mt-1 grid grid-cols-4 text-[10px] tabular-nums text-[#8c877c]">
+                    <span className="text-left">&lt;3%</span>
+                    <span className="text-center">3–8%</span>
+                    <span className="text-center">8–15%</span>
+                    <span className="text-right">&gt;15%</span>
                   </div>
                 </div>
 
@@ -603,10 +602,10 @@ export function ControlsPanel({
                   }}
                 />
 
-                <div className="flex items-center justify-between gap-2 text-[10px] leading-snug text-[#8c877c]">
+                <div className="flex items-center justify-between gap-2 text-[10.5px] leading-snug text-[#7c776d]">
                   {zoom < 13.5 ? (
                     <>
-                      <span>Zoom to z13.5+ for street &amp; shade score</span>
+                      <span>Zoom to z13.5+ for street &amp; shade</span>
                       <button
                         type="button"
                         onClick={onZoomToStreetAnalysis}
@@ -616,7 +615,7 @@ export function ControlsPanel({
                       </button>
                     </>
                   ) : (
-                    <span>Green parks, paths &amp; 3D block shade active</span>
+                    <span>Parks, paths &amp; building shade active</span>
                   )}
                 </div>
               </div>

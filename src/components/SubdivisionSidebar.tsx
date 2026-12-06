@@ -7,9 +7,6 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  Droplets,
-  Flame,
-  Footprints,
   Link2,
   Loader2,
   Maximize2,
@@ -278,64 +275,52 @@ export function SubdivisionSidebar({
           )}
           {/* Compact live environmental readout for active region/subdivision */}
           {analysisMode === "flood" && floodExposure && (
-            <div className="mt-2 flex items-center justify-between gap-2 rounded-[4px] border border-[#ede7db]/10 bg-[#0c0c0b]/70 px-2.5 py-1.5 text-[10.5px] tabular-nums">
-              <span className="flex min-w-0 items-center gap-1.5 text-[#cfc8ba]">
-                <Droplets className="h-3 w-3 shrink-0 text-[#6ad4ea]" />
-                <span className="truncate">
-                  {weather
-                    ? `Rain ${weather.precipitationMmHr.toFixed(1)}mm/h · 24h ${weather.rainfallPast24hMm.toFixed(0)}mm`
-                    : "Terrain flood exposure"}
-                </span>
+            <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/8 pt-2 text-[11px] tabular-nums">
+              <span className="truncate text-[#9c968b]">
+                {weather
+                  ? `Rain ${weather.precipitationMmHr.toFixed(1)} mm/h · 24h ${weather.rainfallPast24hMm.toFixed(0)} mm`
+                  : "Flood exposure"}
               </span>
-              <span
-                className="shrink-0 rounded-[3px] px-1.5 py-0.5 text-[9.5px] font-semibold"
-                style={{
-                  backgroundColor: `${floodExposure.overallColor}26`,
-                  color: floodExposure.overallColor,
-                }}
-              >
-                {floodExposure.overallTier}
+              <span className="flex shrink-0 items-center gap-1.5 font-medium text-[#f3ede1]">
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: floodExposure.overallColor }}
+                  aria-hidden="true"
+                />
+                <span>{floodExposure.overallTier}</span>
               </span>
             </div>
           )}
 
           {analysisMode === "heat" && heatSummary && (
-            <div className="mt-2 flex items-center justify-between gap-2 rounded-[4px] border border-[#ede7db]/10 bg-[#0c0c0b]/70 px-2.5 py-1.5 text-[10.5px] tabular-nums">
-              <span className="flex min-w-0 items-center gap-1.5 text-[#cfc8ba]">
-                <Flame className="h-3 w-3 shrink-0 text-[#e5823c]" />
-                <span className="truncate">
-                  HI {formatTemperature(heatSummary.heatIndexC, tempUnit, 0)} · Air{" "}
-                  {formatTemperature(heatSummary.adjustedTempC, tempUnit, 0)}
-                </span>
+            <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/8 pt-2 text-[11px] tabular-nums">
+              <span className="truncate text-[#9c968b]">
+                HI {formatTemperature(heatSummary.heatIndexC, tempUnit, 0)} · Air{" "}
+                {formatTemperature(heatSummary.adjustedTempC, tempUnit, 0)}
               </span>
-              <span
-                className="shrink-0 rounded-[3px] px-1.5 py-0.5 text-[9.5px] font-semibold"
-                style={{
-                  backgroundColor: `${heatSummary.category.color}26`,
-                  color: heatSummary.category.color,
-                }}
-              >
-                {heatSummary.category.label}
+              <span className="flex shrink-0 items-center gap-1.5 font-medium text-[#f3ede1]">
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: heatSummary.category.color }}
+                  aria-hidden="true"
+                />
+                <span>{heatSummary.category.label}</span>
               </span>
             </div>
           )}
 
           {analysisMode === "walk" && walkability && (
-            <div className="mt-2 flex items-center justify-between gap-2 rounded-[4px] border border-[#ede7db]/10 bg-[#0c0c0b]/70 px-2.5 py-1.5 text-[10.5px] tabular-nums">
-              <span className="flex min-w-0 items-center gap-1.5 text-[#cfc8ba]">
-                <Footprints className="h-3 w-3 shrink-0 text-[#58b688]" />
-                <span className="truncate">
-                  Walk {walkability.overallScore}/100 · {walkability.slopePercent.toFixed(1)}% grade
-                </span>
+            <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/8 pt-2 text-[11px] tabular-nums">
+              <span className="truncate text-[#9c968b]">
+                Walkability {walkability.overallScore}/100 · {walkability.slopePercent.toFixed(1)}%
               </span>
-              <span
-                className="shrink-0 rounded-[3px] px-1.5 py-0.5 text-[9.5px] font-semibold"
-                style={{
-                  backgroundColor: `${walkability.ratingColor}26`,
-                  color: walkability.ratingColor,
-                }}
-              >
-                {walkability.ratingLabel}
+              <span className="flex shrink-0 items-center gap-1.5 font-medium text-[#f3ede1]">
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: walkability.ratingColor }}
+                  aria-hidden="true"
+                />
+                <span>{walkability.ratingLabel}</span>
               </span>
             </div>
           )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Droplets, Eye, Flame, Footprints, Link2, X } from "lucide-react";
+import { Check, Eye, Link2, X } from "lucide-react";
 import {
   formatElevation,
   getActiveContourInterval,
@@ -227,116 +227,103 @@ export function ElevationHud({
           )}
         </div>
 
-        {/* Contextual Environmental Analysis Strip (Flood / Urban Heat / Walkability) */}
+        {/* Contextual Environmental Analysis Strip (matches Elevation + Coast typographic register) */}
         {analysisMode === "flood" && floodExposure && (
-          <div className="mt-2 border-t border-[#ede7db]/10 pt-1.5 text-[11px] tabular-nums">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#ede7db]">
-                <Droplets className="h-3 w-3 shrink-0 text-[#6ad4ea]" />
-                <span className="truncate">Flood exposure</span>
-              </span>
-              <span
-                className="shrink-0 rounded-[3px] px-1.5 py-0.5 text-[10px] font-semibold"
-                style={{
-                  backgroundColor: `${floodExposure.overallColor}26`,
-                  color: floodExposure.overallColor,
-                }}
-              >
-                {floodExposure.inundatedAtWaterLevel
-                  ? `Submerged ${floodExposure.inundationDepthMeters.toFixed(1)}m`
-                  : floodExposure.overallTier}
-              </span>
-            </div>
-            <div className="mt-1 flex items-center justify-between gap-2 text-[10.5px] text-[#9c968b]">
+          <div className="mt-2 border-t border-[#ede7db]/8 pt-2 tabular-nums">
+            <div className="flex items-baseline justify-between gap-3">
+              <div className="flex items-baseline gap-1.5">
+                <span
+                  className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
+                  style={{ backgroundColor: floodExposure.overallColor }}
+                  aria-hidden="true"
+                />
+                <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-[#f5f0e6]">
+                  {floodExposure.inundatedAtWaterLevel
+                    ? `${floodExposure.inundationDepthMeters.toFixed(1)} m`
+                    : floodExposure.overallTier}
+                </span>
+                <span className="text-[11px] text-[#8e887d]">
+                  {floodExposure.inundatedAtWaterLevel ? "flood depth" : "flood risk"}
+                </span>
+              </div>
               {weather ? (
-                <>
-                  <span>
-                    Rain {weather.precipitationMmHr.toFixed(1)} mm/hr ·{" "}
-                    <span style={{ color: weather.rainfallAdvisory.color }}>
-                      {weather.rainfallAdvisory.shortLabel}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-[#8c877c]">
-                    24h {weather.rainfallPast24hMm.toFixed(0)}mm
-                  </span>
-                </>
+                <span className="text-[11px] text-[#9c968b]">
+                  {weather.precipitationMmHr.toFixed(1)} mm/h ·{" "}
+                  <span className="text-[#cfc8ba]">{weather.rainfallAdvisory.shortLabel}</span>
+                </span>
               ) : (
-                <span>
-                  {weatherLoading
-                    ? "Fetching Open-Meteo rainfall…"
-                    : "Terrain DEM estimate (live rain offline)"}
+                <span className="text-[11px] text-[#7c776d]">
+                  {weatherLoading ? "Loading rain…" : "DEM estimate"}
                 </span>
               )}
             </div>
+            {weather && (
+              <div className="mt-1 flex items-center justify-between text-[10.5px] text-[#7c776d]">
+                <span>Past 24h {weather.rainfallPast24hMm.toFixed(0)} mm</span>
+                <span>Next 24h {weather.rainfallNext24hMm.toFixed(0)} mm</span>
+              </div>
+            )}
           </div>
         )}
 
         {analysisMode === "heat" && heatSummary && (
-          <div className="mt-2 border-t border-[#ede7db]/10 pt-1.5 text-[11px] tabular-nums">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#ede7db]">
-                <Flame className="h-3 w-3 shrink-0 text-[#e5823c]" />
-                <span>
-                  HI {formatTemperature(heatSummary.heatIndexC, tempUnit, 0)}
+          <div className="mt-2 border-t border-[#ede7db]/8 pt-2 tabular-nums">
+            <div className="flex items-baseline justify-between gap-3">
+              <div className="flex items-baseline gap-1.5">
+                <span
+                  className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
+                  style={{ backgroundColor: heatSummary.category.color }}
+                  aria-hidden="true"
+                />
+                <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-[#f5f0e6]">
+                  {formatTemperature(heatSummary.heatIndexC, tempUnit, 0)}
                 </span>
-                <span className="text-[10.5px] font-normal text-[#9c968b]">
-                  · Air {formatTemperature(heatSummary.adjustedTempC, tempUnit, 1)}
-                </span>
-              </span>
-              <span
-                className="shrink-0 rounded-[3px] px-1.5 py-0.5 text-[10px] font-semibold"
-                style={{
-                  backgroundColor: `${heatSummary.category.color}26`,
-                  color: heatSummary.category.color,
-                }}
-              >
+                <span className="text-[11px] text-[#8e887d]">heat index</span>
+              </div>
+              <span className="text-[11px] font-medium text-[#cfc8ba]">
                 {heatSummary.category.label}
               </span>
             </div>
-            <div className="mt-1 flex items-center justify-between gap-2 text-[10.5px] text-[#9c968b]">
+            <div className="mt-1 flex items-center justify-between text-[10.5px] text-[#7c776d]">
               <span>
-                RH {Math.round(heatSummary.relativeHumidity)}% · Wind{" "}
-                {Math.round(heatSummary.windSpeedKmh)} km/h
+                Air {formatTemperature(heatSummary.adjustedTempC, tempUnit, 1)} · RH{" "}
+                {Math.round(heatSummary.relativeHumidity)}%
               </span>
-              <span>UV {heatSummary.uvIndex.toFixed(1)}</span>
+              <span>
+                {Math.round(heatSummary.windSpeedKmh)} km/h · UV {heatSummary.uvIndex.toFixed(0)}
+              </span>
             </div>
           </div>
         )}
 
         {analysisMode === "walk" && walkability && (
-          <div className="mt-2 border-t border-[#ede7db]/10 pt-1.5 text-[11px] tabular-nums">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#ede7db]">
-                <Footprints className="h-3 w-3 shrink-0 text-[#58b688]" />
-                <span>Walkability {walkability.overallScore}/100</span>
-                <span className="text-[10.5px] font-normal text-[#9c968b]">
-                  · {walkability.slopePercent.toFixed(1)}% grade
+          <div className="mt-2 border-t border-[#ede7db]/8 pt-2 tabular-nums">
+            <div className="flex items-baseline justify-between gap-3">
+              <div className="flex items-baseline gap-1.5">
+                <span
+                  className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
+                  style={{ backgroundColor: walkability.ratingColor }}
+                  aria-hidden="true"
+                />
+                <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-[#f5f0e6]">
+                  {walkability.overallScore}
+                  <span className="text-[11px] font-normal text-[#7c776d]">/100</span>
                 </span>
-              </span>
-              <span
-                className="shrink-0 rounded-[3px] px-1.5 py-0.5 text-[10px] font-semibold"
-                style={{
-                  backgroundColor: `${walkability.ratingColor}26`,
-                  color: walkability.ratingColor,
-                }}
-              >
-                {walkability.ratingLabel}
+                <span className="text-[11px] text-[#8e887d]">
+                  {walkability.ratingLabel.toLowerCase()}
+                </span>
+              </div>
+              <span className="text-[11px] text-[#9c968b]">
+                {walkability.slopePercent.toFixed(1)}% grade
+                {walkability.heatIndexC !== null && (
+                  <> · {formatTemperature(walkability.heatIndexC, tempUnit, 0)} HI</>
+                )}
               </span>
             </div>
-            <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-[#9c968b]">
-              <span className="truncate">
-                {walkability.needsZoomForUrbanForm
-                  ? "Zoom in (z13.5+) for street & shade score"
-                  : walkability.bestNote}
-              </span>
-              {walkability.heatIndexC !== null && (
-                <span
-                  className="shrink-0 font-medium"
-                  style={{ color: walkability.heatCategory?.color ?? "#d4955a" }}
-                >
-                  HI {formatTemperature(walkability.heatIndexC, tempUnit, 0)}
-                </span>
-              )}
+            <div className="mt-1 truncate text-[10.5px] text-[#7c776d]">
+              {walkability.needsZoomForUrbanForm
+                ? "Zoom to z13.5+ for street & shade score"
+                : walkability.bestNote}
             </div>
           </div>
         )}
