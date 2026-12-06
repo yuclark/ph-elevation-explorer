@@ -1,6 +1,9 @@
 export type ElevationUnit = "m" | "ft";
+export type TemperatureUnit = "c" | "f";
 export type BasemapId = "dark-topo" | "satellite";
 export type PlaceLabelsMode = "all" | "provinces" | "cities" | "barangays";
+export type AnalysisMode = "off" | "flood" | "heat" | "walk";
+export type FloodSubMode = "rise" | "susceptibility";
 
 export interface TerrainPreset {
   id: string;
@@ -188,5 +191,41 @@ export const PH_TERRAIN_PRESETS: TerrainPreset[] = [
     zoom: 10.6,
     pitch: 62,
     bearing: -68,
+  },
+  {
+    id: "marikina-basin",
+    name: "Marikina Basin & Metro Manila",
+    shortName: "Marikina Basin",
+    region: "Metro Manila / Rizal",
+    elevationMeters: 18,
+    tagline: "Low-lying alluvial flood valley bordering Sierra Madre foothills",
+    center: [121.102, 14.651],
+    zoom: 12.6,
+    pitch: 56,
+    bearing: -22,
+  },
+  {
+    id: "metro-cebu",
+    name: "Metro Cebu · Colon–Guadalupe",
+    shortName: "Metro Cebu",
+    region: "Cebu, Central Visayas",
+    elevationMeters: 24,
+    tagline: "Dense coastal urban core rising sharply into Cebu uplands",
+    center: [123.893, 10.309],
+    zoom: 13.8,
+    pitch: 56,
+    bearing: 18,
+  },
+  {
+    id: "baguio-city",
+    name: "Baguio City",
+    shortName: "Baguio City",
+    region: "Benguet / Cordillera",
+    elevationMeters: 1470,
+    tagline: "Cool highland pine city on steep Cordillera slopes",
+    center: [120.596, 16.4023],
+    zoom: 13.6,
+    pitch: 58,
+    bearing: -15,
   },
 ];

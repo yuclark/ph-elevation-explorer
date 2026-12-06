@@ -5,19 +5,41 @@ import { TERRARIUM_DEM_URL } from "./ph-presets";
 export const SMOOTH_TERRARIUM_PROTOCOL = "smooth-terrarium";
 export const SMOOTH_TERRARIUM_URL = `${SMOOTH_TERRARIUM_PROTOCOL}://{z}/{x}/{y}`;
 
-const MAX_CACHE_ENTRIES = 160;
+const MAX_DEM_CACHE_ENTRIES = 180;
+const MAX_PNG_CACHE_ENTRIES = 160;
 const MAX_TILE_ZOOM = 15;
 const MAX_TILE_DIMENSION = 1024;
 const TILE_FETCH_TIMEOUT_MS = 15_000;
+const EARTH_CIRCUMFERENCE_METERS = 40_075_016.686;
 
-interface InflightTileEntry {
-  promise: Promise<ArrayBuffer>;
+export interface DecodedDemTile {
+  z: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Relief-adaptive smoothed elevation grid (clamped >= 0) for 3D terrain & hillshade. */
+  elevations: Float32Array;
+  /** Despiked elevation grid preserving negative bathymetry and sub-meter coastal basins. */
+  analysisElevations: Float32Array;
+}
+
+export interface DemPointMetrics {
+  elevationMeters: number;
+  slopePercent: number;
+  depressionMeters: number;
+  isWater: boolean;
+}
+
+interface InflightDemEntry {
+  promise: Promise<DecodedDemTile>;
   controller: AbortController;
   waiters: number;
 }
 
-const tileCache = new Map<string, ArrayBuffer>();
-const inflight = new Map<string, InflightTileEntry>();
+const demGridCache = new Map<string, DecodedDemTile>();
+const demGridInflight = new Map<string, InflightDemEntry>();
+const terrainPngCache = new Map<string, ArrayBuffer>();
 let isRegistered = false;
 
 function decodeTerrariumPixels(
@@ -49,6 +71,62 @@ function encodeTerrariumRgb(elev: Float32Array): Uint8Array {
     rgb[o + 2] = b;
   }
   return rgb;
+}
+
+/**
+ * Pure-JS RGBA PNG encoder shared across custom analytical raster protocols.
+ * Avoids canvas readback so privacy browsers cannot inject fingerprint noise.
+ */
+export function encodeRgbaPng(
+  rgba: Uint8Array,
+  width: number,
+  height: number
+): ArrayBuffer {
+  const pngBytes = encodePng({
+    width,
+    height,
+    data: rgba,
+    channels: 4,
+    depth: 8,
+  });
+  return pngBytes.buffer.slice(
+    pngBytes.byteOffset,
+    pngBytes.byteOffset + pngBytes.byteLength
+  ) as ArrayBuffer;
+}
+
+/**
+ * Ground resolution in meters per pixel at the center of a Web Mercator tile (z, y).
+ */
+export function getPixelMetersAtTile(z: number, y: number, tileSize = 256): number {
+  const n = Math.pow(2, z);
+  const latRad = Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / n)));
+  const cosLat = Math.max(0.15, Math.cos(latRad));
+  return (EARTH_CIRCUMFERENCE_METERS * cosLat) / (n * tileSize);
+}
+
+/**
+ * Convert WGS84 longitude/latitude to Web Mercator tile coordinates and pixel index.
+ */
+export function lngLatToTilePixel(
+  lng: number,
+  lat: number,
+  z: number,
+  tileSize = 256
+): { x: number; y: number; px: number; py: number } {
+  const n = Math.pow(2, z);
+  const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat));
+  const latRad = (clampedLat * Math.PI) / 180;
+  const xFloat = ((lng + 180) / 360) * n;
+  const yFloat = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+
+  const maxCoord = n - 1;
+  const x = Math.max(0, Math.min(maxCoord, Math.floor(xFloat)));
+  const y = Math.max(0, Math.min(maxCoord, Math.floor(yFloat)));
+  const px = Math.max(0, Math.min(tileSize - 1, Math.floor((xFloat - x) * tileSize)));
+  const py = Math.max(0, Math.min(tileSize - 1, Math.floor((yFloat - y) * tileSize)));
+
+  return { x, y, px, py };
 }
 
 /**
@@ -174,6 +252,59 @@ function despikeElevations(raw: Float32Array, w: number, h: number): Float32Arra
 }
 
 /**
+ * Build an analytical elevation grid that preserves negative ocean bathymetry
+ * and sub-meter coastal lowlands while marking completely flat 0.0m open-sea
+ * sheets below -0.5m so analytical overlays never paint open ocean as land.
+ */
+function buildAnalysisElevations(
+  raw: Float32Array,
+  cleaned: Float32Array,
+  gentle: Float32Array,
+  w: number,
+  h: number
+): Float32Array {
+  const n = w * h;
+  const out = new Float32Array(n);
+  const wMax = w - 1;
+  const hMax = h - 1;
+
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    const ym2 = (y > 1 ? y - 2 : 0) * w;
+    const yp2 = (y < hMax - 1 ? y + 2 : hMax) * w;
+
+    for (let x = 0; x < w; x++) {
+      const idx = row + x;
+      const rVal = raw[idx];
+
+      if (rVal <= -0.5) {
+        out[idx] = rVal;
+        continue;
+      }
+
+      const cVal = cleaned[idx];
+      if (cVal <= 0.02) {
+        const xm2 = x > 1 ? x - 2 : 0;
+        const xp2 = x < wMax - 1 ? x + 2 : wMax;
+        if (
+          cleaned[row + xm2] <= 0.02 &&
+          cleaned[row + xp2] <= 0.02 &&
+          cleaned[ym2 + x] <= 0.02 &&
+          cleaned[yp2 + x] <= 0.02
+        ) {
+          out[idx] = -1.0;
+          continue;
+        }
+      }
+
+      out[idx] = gentle[idx];
+    }
+  }
+
+  return out;
+}
+
+/**
  * Relief-adaptive elevation smoother:
  * - Despikes isolated and clustered SRTM radar/tower needle outliers.
  * - Suppresses high-frequency SRTM 30m building/canopy radar noise in flat urban
@@ -186,7 +317,7 @@ function smoothElevationsAdaptive(
   w: number,
   h: number,
   z: number
-): Float32Array {
+): { terrain: Float32Array; analysis: Float32Array } {
   const cleaned = z >= 10 ? despikeElevations(raw, w, h) : raw;
   const n = w * h;
   const tmp = new Float32Array(n);
@@ -194,11 +325,14 @@ function smoothElevationsAdaptive(
   const gentle = new Float32Array(n);
   gaussianPass5(cleaned, tmp, gentle, w, h);
 
+  const analysis = buildAnalysisElevations(raw, cleaned, gentle, w, h);
+
   if (z <= 8) {
+    const terrain = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      if (gentle[i] <= 0.4) gentle[i] = 0;
+      terrain[i] = gentle[i] <= 0.4 ? 0 : gentle[i];
     }
-    return gentle;
+    return { terrain, analysis };
   }
 
   let cur = new Float32Array(gentle);
@@ -212,7 +346,7 @@ function smoothElevationsAdaptive(
   }
   const smooth = cur;
 
-  const out = new Float32Array(n);
+  const terrain = new Float32Array(n);
   const wMax = w - 1;
   const hMax = h - 1;
 
@@ -226,7 +360,7 @@ function smoothElevationsAdaptive(
       const sVal = smooth[idx];
 
       if (sVal <= 0.6 && gentle[idx] <= 1.5) {
-        out[idx] = 0;
+        terrain[idx] = 0;
         continue;
       }
 
@@ -243,11 +377,11 @@ function smoothElevationsAdaptive(
       const t = mountainWeight * mountainWeight * (3 - 2 * mountainWeight);
 
       const blended = sVal * (1 - t) + gentle[idx] * t;
-      out[idx] = blended <= 0.5 ? 0 : blended;
+      terrain[idx] = blended <= 0.5 ? 0 : blended;
     }
   }
 
-  return out;
+  return { terrain, analysis };
 }
 
 function createTileAbortError(): Error {
@@ -256,10 +390,10 @@ function createTileAbortError(): Error {
   return err;
 }
 
-function awaitEntryWithSignal(
-  entry: InflightTileEntry,
+function awaitDemEntryWithSignal(
+  entry: InflightDemEntry,
   signal?: AbortSignal
-): Promise<ArrayBuffer> {
+): Promise<DecodedDemTile> {
   if (signal?.aborted) {
     return Promise.reject(createTileAbortError());
   }
@@ -276,7 +410,7 @@ function awaitEntryWithSignal(
     }
   };
 
-  return new Promise<ArrayBuffer>((resolve, reject) => {
+  return new Promise<DecodedDemTile>((resolve, reject) => {
     const onAbort = () => {
       release();
       reject(createTileAbortError());
@@ -285,11 +419,11 @@ function awaitEntryWithSignal(
     signal?.addEventListener("abort", onAbort, { once: true });
 
     entry.promise.then(
-      (buf) => {
+      (tile) => {
         signal?.removeEventListener("abort", onAbort);
         released = true;
         entry.waiters = Math.max(0, entry.waiters - 1);
-        resolve(buf.slice(0));
+        resolve(tile);
       },
       (err) => {
         signal?.removeEventListener("abort", onAbort);
@@ -301,18 +435,7 @@ function awaitEntryWithSignal(
   });
 }
 
-/**
- * Pure-JS PNG fetch, decode, smooth, and re-encode pipeline.
- * Avoids HTMLCanvasElement / OffscreenCanvas entirely so privacy browsers
- * (Brave Shields, Firefox RFP) cannot inject canvas fingerprint noise into
- * Terrarium RGB channels (where +1 in Red = +256m terrain spike).
- */
-async function fetchAndSmoothTile(
-  z: number,
-  x: number,
-  y: number,
-  signal?: AbortSignal
-): Promise<ArrayBuffer> {
+function validateTileCoords(z: number, x: number, y: number): void {
   const maxCoord = 1 << z;
   if (
     !Number.isInteger(z) ||
@@ -327,16 +450,36 @@ async function fetchAndSmoothTile(
   ) {
     throw new Error(`Out-of-range Terrarium DEM tile coordinate: ${z}/${x}/${y}`);
   }
+}
+
+export function getCachedDemTile(z: number, x: number, y: number): DecodedDemTile | undefined {
+  const key = `${z}/${x}/${y}`;
+  const hit = demGridCache.get(key);
+  if (!hit) return undefined;
+  demGridCache.delete(key);
+  demGridCache.set(key, hit);
+  return hit;
+}
+
+/**
+ * Fetch, decode, and despike a Terrarium DEM tile once into a shared LRU cache
+ * so 3D terrain rendering and all custom analytical raster protocols (flood,
+ * urban heat, walkability) reuse the exact same Float32Array elevation grid
+ * without double-fetching AWS Terrarium tiles.
+ */
+export async function fetchDecodedDemTile(
+  z: number,
+  x: number,
+  y: number,
+  signal?: AbortSignal
+): Promise<DecodedDemTile> {
+  validateTileCoords(z, x, y);
 
   const key = `${z}/${x}/${y}`;
-  const cached = tileCache.get(key);
-  if (cached) {
-    tileCache.delete(key);
-    tileCache.set(key, cached);
-    return cached.slice(0);
-  }
+  const cached = getCachedDemTile(z, x, y);
+  if (cached) return cached;
 
-  let entry = inflight.get(key);
+  let entry = demGridInflight.get(key);
   if (!entry) {
     const controller = new AbortController();
     const timeoutHandle = globalThis.setTimeout(
@@ -374,39 +517,171 @@ async function fetchAndSmoothTile(
         }
 
         const rawElev = decodeTerrariumPixels(pixelData, channels, w * h);
-        const smoothElev = smoothElevationsAdaptive(rawElev, w, h, z);
-        const rgbOut = encodeTerrariumRgb(smoothElev);
+        const { terrain, analysis } = smoothElevationsAdaptive(rawElev, w, h, z);
 
-        const pngBytes = encodePng({
+        const tile: DecodedDemTile = {
+          z,
+          x,
+          y,
           width: w,
           height: h,
-          data: rgbOut,
-          channels: 3,
-          depth: 8,
-        });
+          elevations: terrain,
+          analysisElevations: analysis,
+        };
 
-        const pngBuffer = pngBytes.buffer.slice(
-          pngBytes.byteOffset,
-          pngBytes.byteOffset + pngBytes.byteLength
-        ) as ArrayBuffer;
-
-        if (tileCache.size >= MAX_CACHE_ENTRIES) {
-          const oldestKey = tileCache.keys().next().value;
-          if (oldestKey !== undefined) tileCache.delete(oldestKey);
+        if (demGridCache.size >= MAX_DEM_CACHE_ENTRIES) {
+          const oldestKey = demGridCache.keys().next().value;
+          if (oldestKey !== undefined) demGridCache.delete(oldestKey);
         }
-        tileCache.set(key, pngBuffer);
-        return pngBuffer;
+        demGridCache.set(key, tile);
+        return tile;
       } finally {
         globalThis.clearTimeout(timeoutHandle);
-        inflight.delete(key);
+        demGridInflight.delete(key);
       }
     })();
 
     entry = { promise, controller, waiters: 0 };
-    inflight.set(key, entry);
+    demGridInflight.set(key, entry);
   }
 
-  return awaitEntryWithSignal(entry, signal);
+  return awaitDemEntryWithSignal(entry, signal);
+}
+
+/**
+ * Compute local elevation, slope %, and topographic depression (mean ring - center)
+ * at a pixel inside a decoded DEM tile.
+ */
+export function computeDemMetricsAtPixel(
+  tile: DecodedDemTile,
+  px: number,
+  py: number
+): DemPointMetrics {
+  const { width: w, height: h, analysisElevations: grid, z, y } = tile;
+  const cx = Math.max(0, Math.min(w - 1, px));
+  const cy = Math.max(0, Math.min(h - 1, py));
+  const center = grid[cy * w + cx];
+
+  if (!Number.isFinite(center) || center <= -0.5) {
+    return {
+      elevationMeters: Number.isFinite(center) ? center : 0,
+      slopePercent: 0,
+      depressionMeters: 0,
+      isWater: true,
+    };
+  }
+
+  const pixelMeters = getPixelMetersAtTile(z, y, w);
+  const xm = cx > 0 ? cx - 1 : 0;
+  const xp = cx < w - 1 ? cx + 1 : w - 1;
+  const ym = cy > 0 ? cy - 1 : 0;
+  const yp = cy < h - 1 ? cy + 1 : h - 1;
+
+  const left = Math.max(0, grid[cy * w + xm]);
+  const right = Math.max(0, grid[cy * w + xp]);
+  const up = Math.max(0, grid[ym * w + cx]);
+  const down = Math.max(0, grid[yp * w + cx]);
+
+  const dxMeters = Math.max(1, (xp - xm) * pixelMeters);
+  const dyMeters = Math.max(1, (yp - ym) * pixelMeters);
+  const dzdx = (right - left) / dxMeters;
+  const dzdy = (down - up) / dyMeters;
+  const slopePercent = Math.min(100, Math.hypot(dzdx, dzdy) * 100);
+
+  // Local topographic depression: compare 8-direction ring (radius 6 px) to center
+  const ringRadius = 6;
+  let ringSum = 0;
+  let ringCount = 0;
+  const dirs: [number, number][] = [
+    [-ringRadius, 0],
+    [ringRadius, 0],
+    [0, -ringRadius],
+    [0, ringRadius],
+    [-4, -4],
+    [4, -4],
+    [-4, 4],
+    [4, 4],
+  ];
+  for (const [ox, oy] of dirs) {
+    const sx = Math.max(0, Math.min(w - 1, cx + ox));
+    const sy = Math.max(0, Math.min(h - 1, cy + oy));
+    const v = grid[sy * w + sx];
+    if (Number.isFinite(v) && v > -0.5) {
+      ringSum += Math.max(0, v);
+      ringCount++;
+    }
+  }
+  const ringMean = ringCount > 0 ? ringSum / ringCount : center;
+  const depressionMeters = Math.max(-50, Math.min(50, ringMean - Math.max(0, center)));
+
+  return {
+    elevationMeters: Math.max(0, center),
+    slopePercent,
+    depressionMeters,
+    isWater: false,
+  };
+}
+
+/**
+ * Sample elevation, local slope %, and topographic depression at any coordinate
+ * using the shared Terrarium DEM cache (fetches once if not yet cached).
+ */
+export async function sampleDemMetricsAtLngLat(
+  lng: number,
+  lat: number,
+  z = 12,
+  signal?: AbortSignal
+): Promise<DemPointMetrics | null> {
+  const clampedZ = Math.max(6, Math.min(12, Math.round(z)));
+  const { x, y, px, py } = lngLatToTilePixel(lng, lat, clampedZ, 256);
+  try {
+    const tile = await fetchDecodedDemTile(clampedZ, x, y, signal);
+    return computeDemMetricsAtPixel(tile, px, py);
+  } catch (err) {
+    if ((err as Error).name === "AbortError") throw err;
+    return null;
+  }
+}
+
+/**
+ * Pure-JS PNG fetch, decode, smooth, and re-encode pipeline for smooth-terrarium://.
+ */
+async function fetchAndSmoothTile(
+  z: number,
+  x: number,
+  y: number,
+  signal?: AbortSignal
+): Promise<ArrayBuffer> {
+  validateTileCoords(z, x, y);
+
+  const key = `${z}/${x}/${y}`;
+  const cached = terrainPngCache.get(key);
+  if (cached) {
+    terrainPngCache.delete(key);
+    terrainPngCache.set(key, cached);
+    return cached.slice(0);
+  }
+
+  const tile = await fetchDecodedDemTile(z, x, y, signal);
+  const rgbOut = encodeTerrariumRgb(tile.elevations);
+  const pngBytes = encodePng({
+    width: tile.width,
+    height: tile.height,
+    data: rgbOut,
+    channels: 3,
+    depth: 8,
+  });
+  const pngBuffer = pngBytes.buffer.slice(
+    pngBytes.byteOffset,
+    pngBytes.byteOffset + pngBytes.byteLength
+  ) as ArrayBuffer;
+
+  if (terrainPngCache.size >= MAX_PNG_CACHE_ENTRIES) {
+    const oldestKey = terrainPngCache.keys().next().value;
+    if (oldestKey !== undefined) terrainPngCache.delete(oldestKey);
+  }
+  terrainPngCache.set(key, pngBuffer);
+  return pngBuffer.slice(0);
 }
 
 export function registerSmoothTerrariumProtocol(maplibregl: typeof MapLibreGL): void {
