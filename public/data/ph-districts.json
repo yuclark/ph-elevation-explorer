@@ -1,0 +1,4073 @@
+{
+  "version": "2026-20th-congress",
+  "provinces": {
+    "102800000": {
+      "name": "Ilocos Norte",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "102800000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "102801000",
+            "102802000",
+            "102804000",
+            "102806000",
+            "102807000",
+            "102810000",
+            "102812000",
+            "102815000",
+            "102817000",
+            "102818000",
+            "102821000",
+            "102823000"
+          ]
+        },
+        {
+          "id": "102800000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "102803000",
+            "102811000",
+            "102805000",
+            "102808000",
+            "102809000",
+            "102813000",
+            "102814000",
+            "102816000",
+            "102819000",
+            "102820000",
+            "102822000"
+          ]
+        }
+      ]
+    },
+    "102900000": {
+      "name": "Ilocos Sur",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "102900000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "102903000",
+            "102905000",
+            "102907000",
+            "102912000",
+            "102919000",
+            "102920000",
+            "102921000",
+            "102923000",
+            "102928000",
+            "102930000",
+            "102934000"
+          ]
+        },
+        {
+          "id": "102900000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "102901000",
+            "102902000",
+            "102904000",
+            "102906000",
+            "102908000",
+            "102909000",
+            "102910000",
+            "102911000",
+            "102913000",
+            "102914000",
+            "102915000",
+            "102916000",
+            "102917000",
+            "102918000",
+            "102922000",
+            "102924000",
+            "102925000",
+            "102926000",
+            "102927000",
+            "102929000",
+            "102931000",
+            "102932000",
+            "102933000"
+          ]
+        }
+      ]
+    },
+    "103300000": {
+      "name": "La Union",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "103300000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "103303000",
+            "103305000",
+            "103306000",
+            "103310000",
+            "103314000",
+            "103315000",
+            "103316000",
+            "103318000",
+            "103319000"
+          ]
+        },
+        {
+          "id": "103300000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "103301000",
+            "103302000",
+            "103304000",
+            "103307000",
+            "103308000",
+            "103309000",
+            "103311000",
+            "103312000",
+            "103313000",
+            "103317000",
+            "103320000"
+          ]
+        }
+      ]
+    },
+    "105500000": {
+      "name": "Pangasinan",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "105500000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "105501000",
+            "105503000",
+            "105505000",
+            "105508000",
+            "105514000",
+            "105516000",
+            "105519000",
+            "105520000",
+            "105523000",
+            "105542000"
+          ]
+        },
+        {
+          "id": "105500000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "105502000",
+            "105509000",
+            "105513000",
+            "105515000",
+            "105521000",
+            "105522000",
+            "105527000",
+            "105545000"
+          ]
+        },
+        {
+          "id": "105500000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "105511000",
+            "105517000",
+            "105524000",
+            "105528000",
+            "105532000",
+            "105538000"
+          ]
+        },
+        {
+          "id": "105500000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "105518000",
+            "105525000",
+            "105526000",
+            "105533000",
+            "105534000"
+          ]
+        },
+        {
+          "id": "105500000-d5",
+          "name": "5th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "105504000",
+            "105510000",
+            "105512000",
+            "105548000",
+            "105530000",
+            "105540000",
+            "105541000",
+            "105546000",
+            "105547000"
+          ]
+        },
+        {
+          "id": "105500000-d6",
+          "name": "6th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "105506000",
+            "105507000",
+            "105529000",
+            "105531000",
+            "105535000",
+            "105536000",
+            "105537000",
+            "105539000",
+            "105543000",
+            "105544000"
+          ]
+        }
+      ]
+    },
+    "200900000": {
+      "name": "Batanes",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "200900000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "200901000",
+            "200904000"
+          ]
+        },
+        {
+          "id": "200900000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "200902000",
+            "200903000",
+            "200905000",
+            "200906000"
+          ]
+        }
+      ]
+    },
+    "201500000": {
+      "name": "Cagayan",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "201500000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "201502000",
+            "201505000",
+            "201506000",
+            "201508000",
+            "201510000",
+            "201513000",
+            "201514000",
+            "201516000",
+            "201523000",
+            "201525000"
+          ]
+        },
+        {
+          "id": "201500000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "201501000",
+            "201503000",
+            "201507000",
+            "201509000",
+            "201511000",
+            "201517000",
+            "201518000",
+            "201520000",
+            "201521000",
+            "201522000",
+            "201524000",
+            "201526000"
+          ]
+        },
+        {
+          "id": "201500000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "201529000",
+            "201504000",
+            "201512000",
+            "201515000",
+            "201519000",
+            "201527000",
+            "201528000"
+          ]
+        }
+      ]
+    },
+    "203100000": {
+      "name": "Isabela",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "203100000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "203106000",
+            "203118000",
+            "203111000",
+            "203114000",
+            "203117000",
+            "203133000",
+            "203134000",
+            "203136000",
+            "203137000"
+          ]
+        },
+        {
+          "id": "203100000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "203104000",
+            "203113000",
+            "203120000",
+            "203121000",
+            "203125000",
+            "203131000"
+          ]
+        },
+        {
+          "id": "203100000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "203101000",
+            "203102000",
+            "203107000",
+            "203124000",
+            "203132000"
+          ]
+        },
+        {
+          "id": "203100000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "203109000",
+            "203110000",
+            "203115000",
+            "203127000",
+            "203135000"
+          ]
+        },
+        {
+          "id": "203100000-d5",
+          "name": "5th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "203103000",
+            "203105000",
+            "203116000",
+            "203119000",
+            "203122000",
+            "203123000",
+            "203126000",
+            "203130000"
+          ]
+        },
+        {
+          "id": "203100000-d6",
+          "name": "6th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "203108000",
+            "203112000",
+            "203128000",
+            "203129000"
+          ]
+        }
+      ]
+    },
+    "205000000": {
+      "name": "Nueva Vizcaya",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "205000000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "205001000",
+            "205003000",
+            "205005000",
+            "205006000",
+            "205011000",
+            "205013000",
+            "205014000"
+          ]
+        },
+        {
+          "id": "205000000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "205015000",
+            "205002000",
+            "205004000",
+            "205007000",
+            "205008000",
+            "205009000",
+            "205010000",
+            "205012000"
+          ]
+        }
+      ]
+    },
+    "205700000": {
+      "name": "Quirino",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "205700000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "205702000",
+            "205703000",
+            "205705000"
+          ]
+        },
+        {
+          "id": "205700000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "205701000",
+            "205704000",
+            "205706000"
+          ]
+        }
+      ]
+    },
+    "300800000": {
+      "name": "Bataan",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "300800000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "300801000",
+            "300805000",
+            "300809000",
+            "300812000"
+          ]
+        },
+        {
+          "id": "300800000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "300803000",
+            "300806000",
+            "300810000",
+            "300811000"
+          ]
+        },
+        {
+          "id": "300800000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "300802000",
+            "300804000",
+            "300807000",
+            "300808000"
+          ]
+        }
+      ]
+    },
+    "301400000": {
+      "name": "Bulacan",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "301400000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "301405000",
+            "301407000",
+            "301409000",
+            "301410000",
+            "301416000",
+            "301418000"
+          ]
+        },
+        {
+          "id": "301400000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "301403000",
+            "301406000",
+            "301417000"
+          ]
+        },
+        {
+          "id": "301400000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "301424000",
+            "301419000",
+            "301421000",
+            "301422000"
+          ]
+        },
+        {
+          "id": "301400000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "301412000",
+            "301411000",
+            "301414000"
+          ]
+        },
+        {
+          "id": "301400000-d5",
+          "name": "5th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "301402000",
+            "301404000",
+            "301408000",
+            "301415000"
+          ]
+        },
+        {
+          "id": "301400000-d6",
+          "name": "6th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "301401000",
+            "301413000",
+            "301423000"
+          ]
+        },
+        {
+          "id": "301400000-d7",
+          "name": "San Jose del Monte",
+          "tag": "Lone Dist.",
+          "independentCity": true,
+          "muniCodes": [
+            "301420000"
+          ]
+        }
+      ]
+    },
+    "304900000": {
+      "name": "Nueva Ecija",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "304900000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "304901000",
+            "304906000",
+            "304911000",
+            "304914000",
+            "304918000",
+            "304922000",
+            "304929000",
+            "304930000",
+            "304932000"
+          ]
+        },
+        {
+          "id": "304900000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "304905000",
+            "304915000",
+            "304916000",
+            "304917000",
+            "304920000",
+            "304923000",
+            "304926000",
+            "304931000"
+          ]
+        },
+        {
+          "id": "304900000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "304903000",
+            "304919000",
+            "304902000",
+            "304907000",
+            "304909000",
+            "304913000",
+            "304928000"
+          ]
+        },
+        {
+          "id": "304900000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "304904000",
+            "304908000",
+            "304910000",
+            "304912000",
+            "304921000",
+            "304924000",
+            "304925000",
+            "304927000"
+          ]
+        }
+      ]
+    },
+    "305400000": {
+      "name": "Pampanga",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "305400000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "330100000",
+            "305409000",
+            "305411000"
+          ]
+        },
+        {
+          "id": "305400000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "305406000",
+            "305407000",
+            "305408000",
+            "305415000",
+            "305420000",
+            "305422000"
+          ]
+        },
+        {
+          "id": "305400000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "305403000",
+            "305404000",
+            "305413000",
+            "305416000",
+            "305419000"
+          ]
+        },
+        {
+          "id": "305400000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "305402000",
+            "305405000",
+            "305410000",
+            "305412000",
+            "305414000",
+            "305417000",
+            "305418000",
+            "305421000"
+          ]
+        }
+      ]
+    },
+    "306900000": {
+      "name": "Tarlac",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "306900000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "306901000",
+            "306903000",
+            "306908000",
+            "306909000",
+            "306910000",
+            "306911000",
+            "306912000",
+            "306913000",
+            "306914000",
+            "306915000"
+          ]
+        },
+        {
+          "id": "306900000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "306906000",
+            "306918000",
+            "306916000",
+            "306917000"
+          ]
+        },
+        {
+          "id": "306900000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "306902000",
+            "306904000",
+            "306905000",
+            "306907000"
+          ]
+        }
+      ]
+    },
+    "307100000": {
+      "name": "Zambales",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "307100000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "307104000",
+            "307111000",
+            "331400000",
+            "307114000"
+          ]
+        },
+        {
+          "id": "307100000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "307101000",
+            "307102000",
+            "307103000",
+            "307105000",
+            "307106000",
+            "307108000",
+            "307109000",
+            "307110000",
+            "307112000",
+            "307113000"
+          ]
+        }
+      ]
+    },
+    "307700000": {
+      "name": "Aurora",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "307700000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "307701000",
+            "307705000",
+            "307707000",
+            "307708000"
+          ]
+        },
+        {
+          "id": "307700000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "307702000",
+            "307703000",
+            "307704000",
+            "307706000"
+          ]
+        }
+      ]
+    },
+    "401000000": {
+      "name": "Batangas",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "401000000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "401003000",
+            "401007000",
+            "401008000",
+            "401012000",
+            "401013000",
+            "401019000",
+            "401029000",
+            "401034000"
+          ]
+        },
+        {
+          "id": "401000000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "401006000",
+            "401015000",
+            "401016000",
+            "401024000",
+            "401026000",
+            "401033000"
+          ]
+        },
+        {
+          "id": "401000000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "401001000",
+            "401002000",
+            "401004000",
+            "401009000",
+            "401011000",
+            "401017000",
+            "401018000",
+            "401025000",
+            "401027000",
+            "401028000",
+            "401031000",
+            "401030000"
+          ]
+        },
+        {
+          "id": "401000000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "401010000",
+            "401020000",
+            "401021000",
+            "401022000",
+            "401023000",
+            "401032000"
+          ]
+        },
+        {
+          "id": "401000000-d5",
+          "name": "5th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "401005000"
+          ]
+        },
+        {
+          "id": "401000000-d6",
+          "name": "6th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "401014000"
+          ]
+        }
+      ]
+    },
+    "402100000": {
+      "name": "Cavite",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "402100000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "402105000",
+            "402111000",
+            "402116000",
+            "402117000"
+          ]
+        },
+        {
+          "id": "402100000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "402103000"
+          ]
+        },
+        {
+          "id": "402100000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "402109000"
+          ]
+        },
+        {
+          "id": "402100000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "402106000"
+          ]
+        },
+        {
+          "id": "402100000-d5",
+          "name": "5th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "402104000",
+            "402123000",
+            "402118000"
+          ]
+        },
+        {
+          "id": "402100000-d6",
+          "name": "6th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "402108000"
+          ]
+        },
+        {
+          "id": "402100000-d7",
+          "name": "7th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "402102000",
+            "402110000",
+            "402120000",
+            "402122000"
+          ]
+        },
+        {
+          "id": "402100000-d8",
+          "name": "8th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "402101000",
+            "402107000",
+            "402112000",
+            "402113000",
+            "402114000",
+            "402115000",
+            "402119000",
+            "402121000"
+          ]
+        }
+      ]
+    },
+    "403400000": {
+      "name": "Laguna",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "403400000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "403425000"
+          ]
+        },
+        {
+          "id": "403400000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "403402000",
+            "403404000",
+            "403411000"
+          ]
+        },
+        {
+          "id": "403400000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "403401000",
+            "403406000",
+            "403410000",
+            "403417000",
+            "403423000",
+            "403424000",
+            "403430000"
+          ]
+        },
+        {
+          "id": "403400000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "403407000",
+            "403408000",
+            "403409000",
+            "403412000",
+            "403413000",
+            "403414000",
+            "403415000",
+            "403416000",
+            "403418000",
+            "403419000",
+            "403420000",
+            "403421000",
+            "403422000",
+            "403426000",
+            "403427000",
+            "403429000"
+          ]
+        },
+        {
+          "id": "403400000-d5",
+          "name": "Biñan City",
+          "tag": "Lone Dist.",
+          "independentCity": true,
+          "muniCodes": [
+            "403403000"
+          ]
+        },
+        {
+          "id": "403400000-d6",
+          "name": "Calamba City",
+          "tag": "Lone Dist.",
+          "independentCity": true,
+          "muniCodes": [
+            "403405000"
+          ]
+        },
+        {
+          "id": "403400000-d7",
+          "name": "Santa Rosa City",
+          "tag": "Lone Dist.",
+          "independentCity": true,
+          "muniCodes": [
+            "403428000"
+          ]
+        }
+      ]
+    },
+    "405600000": {
+      "name": "Quezon",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "405600000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "405647000",
+            "405606000",
+            "405617000",
+            "405620000",
+            "405621000",
+            "405623000",
+            "405627000",
+            "405630000",
+            "405631000",
+            "405632000",
+            "405636000",
+            "405638000",
+            "405639000"
+          ]
+        },
+        {
+          "id": "405600000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "431200000",
+            "405608000",
+            "405615000",
+            "405645000",
+            "405641000",
+            "405648000"
+          ]
+        },
+        {
+          "id": "405600000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "405601000",
+            "405605000",
+            "405610000",
+            "405616000",
+            "405625000",
+            "405628000",
+            "405629000",
+            "405634000",
+            "405640000",
+            "405642000",
+            "405644000",
+            "405649000"
+          ]
+        },
+        {
+          "id": "405600000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "405602000",
+            "405603000",
+            "405607000",
+            "405618000",
+            "405619000",
+            "405622000",
+            "405633000",
+            "405635000",
+            "405637000",
+            "405646000"
+          ]
+        }
+      ]
+    },
+    "405800000": {
+      "name": "Rizal",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "405800000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "405801000",
+            "405804000",
+            "405805000",
+            "405813000"
+          ]
+        },
+        {
+          "id": "405800000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "405803000",
+            "405806000",
+            "405807000",
+            "405809000",
+            "405810000",
+            "405812000",
+            "405814000"
+          ]
+        },
+        {
+          "id": "405800000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "405811000"
+          ]
+        },
+        {
+          "id": "405800000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "405808000"
+          ]
+        },
+        {
+          "id": "405800000-d5",
+          "name": "Antipolo City",
+          "tag": "1st & 2nd",
+          "independentCity": true,
+          "muniCodes": [
+            "405802000"
+          ]
+        }
+      ]
+    },
+    "500500000": {
+      "name": "Albay",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "500500000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "500501000",
+            "500509000",
+            "500510000",
+            "500516000",
+            "500517000",
+            "500518000"
+          ]
+        },
+        {
+          "id": "500500000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "500502000",
+            "500503000",
+            "500506000",
+            "500511000",
+            "500515000"
+          ]
+        },
+        {
+          "id": "500500000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "500504000",
+            "500505000",
+            "500507000",
+            "500508000",
+            "500512000",
+            "500513000",
+            "500514000"
+          ]
+        }
+      ]
+    },
+    "501600000": {
+      "name": "Camarines Norte",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "501600000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "501602000",
+            "501605000",
+            "501606000",
+            "501608000",
+            "501610000"
+          ]
+        },
+        {
+          "id": "501600000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "501601000",
+            "501603000",
+            "501607000",
+            "501604000",
+            "501609000",
+            "501611000",
+            "501612000"
+          ]
+        }
+      ]
+    },
+    "501700000": {
+      "name": "Camarines Sur",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "501700000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "501707000",
+            "501712000",
+            "501719000",
+            "501730000",
+            "501734000"
+          ]
+        },
+        {
+          "id": "501700000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "501713000",
+            "501718000",
+            "501721000",
+            "501722000",
+            "501726000",
+            "501727000",
+            "501732000"
+          ]
+        },
+        {
+          "id": "501700000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "501704000",
+            "501708000",
+            "501709000",
+            "501710000",
+            "501720000",
+            "501724000",
+            "501725000",
+            "501728000"
+          ]
+        },
+        {
+          "id": "501700000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "501711000",
+            "501714000",
+            "501715000",
+            "501717000",
+            "501729000",
+            "501731000",
+            "501733000",
+            "501735000",
+            "501736000",
+            "501737000"
+          ]
+        },
+        {
+          "id": "501700000-d5",
+          "name": "5th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "501701000",
+            "501702000",
+            "501703000",
+            "501705000",
+            "501706000",
+            "501716000",
+            "501723000"
+          ]
+        }
+      ]
+    },
+    "502000000": {
+      "name": "Catanduanes",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "502000000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "502004000",
+            "502008000",
+            "502011000"
+          ]
+        },
+        {
+          "id": "502000000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "502001000",
+            "502002000",
+            "502003000",
+            "502005000",
+            "502006000",
+            "502007000",
+            "502009000",
+            "502010000"
+          ]
+        }
+      ]
+    },
+    "504100000": {
+      "name": "Masbate",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "504100000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "504104000",
+            "504107000",
+            "504114000",
+            "504118000",
+            "504119000",
+            "504120000"
+          ]
+        },
+        {
+          "id": "504100000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "504101000",
+            "504102000",
+            "504103000",
+            "504110000",
+            "504111000",
+            "504112000",
+            "504113000"
+          ]
+        },
+        {
+          "id": "504100000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "504105000",
+            "504106000",
+            "504108000",
+            "504109000",
+            "504115000",
+            "504116000",
+            "504117000",
+            "504121000"
+          ]
+        }
+      ]
+    },
+    "506200000": {
+      "name": "Sorsogon",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "506200000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "506205000",
+            "506206000",
+            "506207000",
+            "506211000",
+            "506213000",
+            "506216000"
+          ]
+        },
+        {
+          "id": "506200000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "506202000",
+            "506203000",
+            "506204000",
+            "506208000",
+            "506209000",
+            "506210000",
+            "506212000",
+            "506214000",
+            "506215000"
+          ]
+        }
+      ]
+    },
+    "600400000": {
+      "name": "Aklan",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "600400000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "600401000",
+            "600402000",
+            "600403000",
+            "600404000",
+            "600407000",
+            "600409000",
+            "600410000",
+            "600415000"
+          ]
+        },
+        {
+          "id": "600400000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "600405000",
+            "600406000",
+            "600408000",
+            "600411000",
+            "600412000",
+            "600413000",
+            "600414000",
+            "600416000",
+            "600417000"
+          ]
+        }
+      ]
+    },
+    "600600000": {
+      "name": "Antique",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "600600000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "600601000",
+            "600603000",
+            "600608000",
+            "600613000",
+            "600614000",
+            "600616000",
+            "600607000",
+            "600618000"
+          ]
+        },
+        {
+          "id": "600600000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "600602000",
+            "600604000",
+            "600605000",
+            "600606000",
+            "600609000",
+            "600610000",
+            "600611000",
+            "600612000",
+            "600615000",
+            "600617000"
+          ]
+        }
+      ]
+    },
+    "601900000": {
+      "name": "Capiz",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "601900000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "601907000",
+            "601909000",
+            "601910000",
+            "601911000",
+            "601912000",
+            "601913000",
+            "601914000"
+          ]
+        },
+        {
+          "id": "601900000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "601901000",
+            "601902000",
+            "601903000",
+            "601904000",
+            "601905000",
+            "601906000",
+            "601908000",
+            "601915000",
+            "601916000",
+            "601917000"
+          ]
+        }
+      ]
+    },
+    "603000000": {
+      "name": "Iloilo",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "603000000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "603020000",
+            "603021000",
+            "603030000",
+            "603034000",
+            "603040000",
+            "603045000",
+            "603046000"
+          ]
+        },
+        {
+          "id": "603000000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "603002000",
+            "603026000",
+            "603028000",
+            "603032000",
+            "603036000",
+            "603041000",
+            "603043000",
+            "603047000"
+          ]
+        },
+        {
+          "id": "603000000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "603004000",
+            "603010000",
+            "603012000",
+            "603013000",
+            "603023000",
+            "603025000",
+            "603029000",
+            "603031000",
+            "603037000"
+          ]
+        },
+        {
+          "id": "603000000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "603003000",
+            "603006000",
+            "603007000",
+            "603016000",
+            "603017000",
+            "603018000",
+            "603035000",
+            "603039000"
+          ]
+        },
+        {
+          "id": "603000000-d5",
+          "name": "5th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "603001000",
+            "603005000",
+            "603008000",
+            "603009000",
+            "603014000",
+            "603015000",
+            "603019000",
+            "603027000",
+            "603038000",
+            "603042000",
+            "603044000"
+          ]
+        },
+        {
+          "id": "603000000-d6",
+          "name": "Iloilo City",
+          "tag": "HUC · Lone",
+          "independentCity": true,
+          "muniCodes": [
+            "631000000"
+          ]
+        }
+      ]
+    },
+    "607900000": {
+      "name": "Guimaras",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "607900000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "607901000",
+            "607902000"
+          ]
+        },
+        {
+          "id": "607900000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "607903000",
+            "607904000",
+            "607905000"
+          ]
+        }
+      ]
+    },
+    "701200000": {
+      "name": "Bohol",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "701200000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "701201000",
+            "701204000",
+            "701205000",
+            "701206000",
+            "701210000",
+            "701213000",
+            "701215000",
+            "701216000",
+            "701219000",
+            "701230000",
+            "701232000",
+            "701233000",
+            "701241000",
+            "701242000",
+            "701245000"
+          ]
+        },
+        {
+          "id": "701200000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "701248000",
+            "701209000",
+            "701214000",
+            "701217000",
+            "701218000",
+            "701226000",
+            "701224000",
+            "701235000",
+            "701236000",
+            "701237000",
+            "701238000",
+            "701243000",
+            "701244000",
+            "701246000"
+          ]
+        },
+        {
+          "id": "701200000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "701202000",
+            "701203000",
+            "701207000",
+            "701208000",
+            "701211000",
+            "701212000",
+            "701220000",
+            "701221000",
+            "701222000",
+            "701223000",
+            "701225000",
+            "701227000",
+            "701228000",
+            "701229000",
+            "701231000",
+            "701234000",
+            "701239000",
+            "701240000",
+            "701247000"
+          ]
+        }
+      ]
+    },
+    "702200000": {
+      "name": "Cebu",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "702200000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "702214000",
+            "702234000",
+            "702250000",
+            "702232000",
+            "702241000",
+            "702246000"
+          ]
+        },
+        {
+          "id": "702200000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "702202000",
+            "702205000",
+            "702212000",
+            "702222000",
+            "702235000",
+            "702240000",
+            "702245000"
+          ]
+        },
+        {
+          "id": "702200000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "702251000",
+            "702204000",
+            "702206000",
+            "702208000",
+            "702210000",
+            "702237000",
+            "702252000"
+          ]
+        },
+        {
+          "id": "702200000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "702211000",
+            "702209000",
+            "702221000",
+            "702228000",
+            "702231000",
+            "702243000",
+            "702244000",
+            "702248000",
+            "702249000"
+          ]
+        },
+        {
+          "id": "702200000-d5",
+          "name": "5th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "702223000",
+            "702213000",
+            "702215000",
+            "702216000",
+            "702218000",
+            "702227000",
+            "702236000",
+            "702238000",
+            "702242000",
+            "702247000",
+            "702253000"
+          ]
+        },
+        {
+          "id": "702200000-d6",
+          "name": "6th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "702219000",
+            "702220000"
+          ]
+        },
+        {
+          "id": "702200000-d7",
+          "name": "7th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "702201000",
+            "702203000",
+            "702207000",
+            "702224000",
+            "702225000",
+            "702229000",
+            "702233000",
+            "702239000"
+          ]
+        },
+        {
+          "id": "702200000-d8",
+          "name": "Cebu City",
+          "tag": "HUC · 1st & 2nd",
+          "independentCity": true,
+          "muniCodes": [
+            "730600000"
+          ]
+        },
+        {
+          "id": "702200000-d9",
+          "name": "Lapu-Lapu City",
+          "tag": "HUC · Lone",
+          "independentCity": true,
+          "muniCodes": [
+            "731100000"
+          ]
+        },
+        {
+          "id": "702200000-d10",
+          "name": "Mandaue City",
+          "tag": "HUC · Lone",
+          "independentCity": true,
+          "muniCodes": [
+            "731300000"
+          ]
+        }
+      ]
+    },
+    "802600000": {
+      "name": "Eastern Samar",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "802600000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "802601000",
+            "802604000",
+            "802605000",
+            "802606000",
+            "802611000",
+            "802614000",
+            "802617000",
+            "802620000",
+            "802621000",
+            "802622000",
+            "802623000"
+          ]
+        },
+        {
+          "id": "802600000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "802602000",
+            "802603000",
+            "802607000",
+            "802608000",
+            "802609000",
+            "802610000",
+            "802612000",
+            "802613000",
+            "802615000",
+            "802616000",
+            "802618000",
+            "802619000"
+          ]
+        }
+      ]
+    },
+    "803700000": {
+      "name": "Leyte",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "803700000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "803702000",
+            "803705000",
+            "803739000",
+            "803743000",
+            "803744000",
+            "831600000",
+            "803748000",
+            "803749000"
+          ]
+        },
+        {
+          "id": "803700000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "803706000",
+            "803710000",
+            "803714000",
+            "803715000",
+            "803717000",
+            "803718000",
+            "803723000",
+            "803725000",
+            "803728000",
+            "803730000",
+            "803735000",
+            "803741000",
+            "803746000",
+            "803750000"
+          ]
+        },
+        {
+          "id": "803700000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "803713000",
+            "803729000",
+            "803742000",
+            "803745000",
+            "803751000"
+          ]
+        },
+        {
+          "id": "803700000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "803703000",
+            "803722000",
+            "803726000",
+            "803733000",
+            "803736000",
+            "803738000",
+            "803740000"
+          ]
+        },
+        {
+          "id": "803700000-d5",
+          "name": "5th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "803701000",
+            "803708000",
+            "803707000",
+            "803719000",
+            "803720000",
+            "803721000",
+            "803724000",
+            "803731000",
+            "803734000"
+          ]
+        }
+      ]
+    },
+    "804800000": {
+      "name": "Northern Samar",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "804800000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "804801000",
+            "804802000",
+            "804803000",
+            "804804000",
+            "804805000",
+            "804811000",
+            "804824000",
+            "804813000",
+            "804816000",
+            "804817000",
+            "804818000",
+            "804819000",
+            "804821000",
+            "804823000"
+          ]
+        },
+        {
+          "id": "804800000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "804806000",
+            "804807000",
+            "804808000",
+            "804809000",
+            "804810000",
+            "804812000",
+            "804814000",
+            "804815000",
+            "804820000",
+            "804822000"
+          ]
+        }
+      ]
+    },
+    "806000000": {
+      "name": "Samar",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "806000000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "806001000",
+            "806003000",
+            "806007000",
+            "806011000",
+            "806026000",
+            "806025000",
+            "806016000",
+            "806018000",
+            "806024000",
+            "806020000"
+          ]
+        },
+        {
+          "id": "806000000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "806002000",
+            "806004000",
+            "806005000",
+            "806006000",
+            "806008000",
+            "806009000",
+            "806010000",
+            "806012000",
+            "806022000",
+            "806013000",
+            "806014000",
+            "806015000",
+            "806017000",
+            "806019000",
+            "806021000",
+            "806023000"
+          ]
+        }
+      ]
+    },
+    "806400000": {
+      "name": "Southern Leyte",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "806400000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "806407000",
+            "806402000",
+            "806419000",
+            "806408000",
+            "806409000",
+            "806410000",
+            "806418000"
+          ]
+        },
+        {
+          "id": "806400000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "806401000",
+            "806403000",
+            "806404000",
+            "806405000",
+            "806406000",
+            "806411000",
+            "806412000",
+            "806413000",
+            "806414000",
+            "806415000",
+            "806416000",
+            "806417000"
+          ]
+        }
+      ]
+    },
+    "807800000": {
+      "name": "Biliran",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "807800000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "807801000",
+            "807802000",
+            "807806000",
+            "807808000"
+          ]
+        },
+        {
+          "id": "807800000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "807803000",
+            "807804000",
+            "807805000",
+            "807807000"
+          ]
+        }
+      ]
+    },
+    "906600000": {
+      "name": "Sulu",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "906600000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "906606000",
+            "906601000",
+            "906602000",
+            "906605000",
+            "906608000",
+            "906609000",
+            "906611000",
+            "906613000"
+          ]
+        },
+        {
+          "id": "906600000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "906615000",
+            "906603000",
+            "906617000",
+            "906604000",
+            "906607000",
+            "906619000",
+            "906618000",
+            "906616000",
+            "906610000",
+            "906612000",
+            "906614000"
+          ]
+        }
+      ]
+    },
+    "907200000": {
+      "name": "Zamboanga del Norte",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "907200000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "907201000",
+            "907204000",
+            "907208000",
+            "907209000",
+            "907210000",
+            "907212000",
+            "907214000",
+            "907217000"
+          ]
+        },
+        {
+          "id": "907200000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "907202000",
+            "907222000",
+            "907203000",
+            "907207000",
+            "907211000",
+            "907215000",
+            "907218000"
+          ]
+        },
+        {
+          "id": "907200000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "907226000",
+            "907224000",
+            "907225000",
+            "907223000",
+            "907227000",
+            "907205000",
+            "907206000",
+            "907213000",
+            "907216000",
+            "907219000",
+            "907220000",
+            "907221000"
+          ]
+        }
+      ]
+    },
+    "907300000": {
+      "name": "Zamboanga del Sur",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "907300000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "907322000",
+            "907302000",
+            "907308000",
+            "907337000",
+            "907312000",
+            "907315000",
+            "907318000",
+            "907319000",
+            "907323000",
+            "907340000",
+            "907328000",
+            "907330000"
+          ]
+        },
+        {
+          "id": "907300000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "907303000",
+            "907305000",
+            "907306000",
+            "907307000",
+            "907343000",
+            "907311000",
+            "907333000",
+            "907313000",
+            "907317000",
+            "907338000",
+            "907324000",
+            "907325000",
+            "907327000",
+            "907344000",
+            "907341000"
+          ]
+        },
+        {
+          "id": "907300000-d3",
+          "name": "Zamboanga City",
+          "tag": "HUC · 1st & 2nd",
+          "independentCity": true,
+          "muniCodes": [
+            "931700000"
+          ]
+        }
+      ]
+    },
+    "908300000": {
+      "name": "Zamboanga Sibugay",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "908300000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "908301000",
+            "908302000",
+            "908303000",
+            "908304000",
+            "908307000",
+            "908308000",
+            "908310000",
+            "908311000",
+            "908314000"
+          ]
+        },
+        {
+          "id": "908300000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "908305000",
+            "908306000",
+            "908309000",
+            "908312000",
+            "908313000",
+            "908315000",
+            "908316000"
+          ]
+        }
+      ]
+    },
+    "1001300000": {
+      "name": "Bukidnon",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1001300000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1001301000",
+            "1001311000",
+            "1001313000",
+            "1001314000",
+            "1001319000",
+            "1001320000"
+          ]
+        },
+        {
+          "id": "1001300000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1001322000",
+            "1001305000",
+            "1001310000",
+            "1001312000",
+            "1001318000"
+          ]
+        },
+        {
+          "id": "1001300000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1001302000",
+            "1001303000",
+            "1001304000",
+            "1001306000",
+            "1001308000",
+            "1001309000",
+            "1001315000",
+            "1001317000"
+          ]
+        },
+        {
+          "id": "1001300000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1001307000",
+            "1001316000",
+            "1001321000"
+          ]
+        }
+      ]
+    },
+    "1001800000": {
+      "name": "Camiguin",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1001800000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1001803000",
+            "1001804000"
+          ]
+        },
+        {
+          "id": "1001800000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1001801000",
+            "1001802000",
+            "1001805000"
+          ]
+        }
+      ]
+    },
+    "1003500000": {
+      "name": "Lanao del Norte",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1003500000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1003501000",
+            "1003502000",
+            "1003503000",
+            "1003507000",
+            "1003508000",
+            "1003510000",
+            "1003512000",
+            "1003513000",
+            "1003523000",
+            "1003520000",
+            "1003522000"
+          ]
+        },
+        {
+          "id": "1003500000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1003505000",
+            "1003509000",
+            "1003511000",
+            "1003514000",
+            "1003515000",
+            "1003516000",
+            "1003517000",
+            "1003518000",
+            "1003519000",
+            "1003506000",
+            "1003521000"
+          ]
+        },
+        {
+          "id": "1003500000-d3",
+          "name": "Iligan City",
+          "tag": "HUC · Lone",
+          "independentCity": true,
+          "muniCodes": [
+            "1030900000"
+          ]
+        }
+      ]
+    },
+    "1004200000": {
+      "name": "Misamis Occidental",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1004200000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1004209000",
+            "1004201000",
+            "1004202000",
+            "1004204000",
+            "1004206000",
+            "1004207000",
+            "1004208000",
+            "1004211000",
+            "1004212000",
+            "1004213000"
+          ]
+        },
+        {
+          "id": "1004200000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1004210000",
+            "1004215000",
+            "1004203000",
+            "1004205000",
+            "1004217000",
+            "1004214000",
+            "1004216000"
+          ]
+        }
+      ]
+    },
+    "1004300000": {
+      "name": "Misamis Oriental",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1004300000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1004302000",
+            "1004303000",
+            "1004304000",
+            "1004308000",
+            "1004312000",
+            "1004313000",
+            "1004317000",
+            "1004319000",
+            "1004322000",
+            "1004323000",
+            "1004325000"
+          ]
+        },
+        {
+          "id": "1004300000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1004301000",
+            "1004306000",
+            "1004307000",
+            "1004309000",
+            "1004310000",
+            "1004311000",
+            "1004314000",
+            "1004315000",
+            "1004316000",
+            "1004318000",
+            "1004320000",
+            "1004321000",
+            "1004324000",
+            "1004326000"
+          ]
+        },
+        {
+          "id": "1004300000-d3",
+          "name": "Cagayan de Oro",
+          "tag": "HUC · 1st & 2nd",
+          "independentCity": true,
+          "muniCodes": [
+            "1030500000"
+          ]
+        }
+      ]
+    },
+    "1102300000": {
+      "name": "Davao del Norte",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1102300000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1102319000",
+            "1102301000",
+            "1102305000",
+            "1102314000",
+            "1102322000",
+            "1102324000"
+          ]
+        },
+        {
+          "id": "1102300000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1102315000",
+            "1102317000",
+            "1102323000",
+            "1102303000",
+            "1102318000"
+          ]
+        }
+      ]
+    },
+    "1102400000": {
+      "name": "Davao del Sur",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1102400000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1102401000",
+            "1102403000",
+            "1102404000",
+            "1102407000",
+            "1102410000",
+            "1102412000"
+          ]
+        },
+        {
+          "id": "1102400000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1102406000",
+            "1102408000",
+            "1102411000",
+            "1102414000"
+          ]
+        },
+        {
+          "id": "1102400000-d3",
+          "name": "Davao City",
+          "tag": "HUC · 1st–3rd",
+          "independentCity": true,
+          "muniCodes": [
+            "1130700000"
+          ]
+        }
+      ]
+    },
+    "1102500000": {
+      "name": "Davao Oriental",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1102500000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1102501000",
+            "1102503000",
+            "1102504000",
+            "1102505000",
+            "1102508000",
+            "1102511000"
+          ]
+        },
+        {
+          "id": "1102500000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1102509000",
+            "1102502000",
+            "1102506000",
+            "1102507000",
+            "1102510000"
+          ]
+        }
+      ]
+    },
+    "1108200000": {
+      "name": "Davao de Oro",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1108200000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1108201000",
+            "1108205000",
+            "1108207000",
+            "1108208000",
+            "1108210000"
+          ]
+        },
+        {
+          "id": "1108200000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1108202000",
+            "1108203000",
+            "1108204000",
+            "1108206000",
+            "1108209000",
+            "1108211000"
+          ]
+        }
+      ]
+    },
+    "1108600000": {
+      "name": "Davao Occidental",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1108600000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1108603000",
+            "1108604000"
+          ]
+        },
+        {
+          "id": "1108600000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1108601000",
+            "1108602000",
+            "1108605000"
+          ]
+        }
+      ]
+    },
+    "1204700000": {
+      "name": "Cotabato",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1204700000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1204701000",
+            "1204717000",
+            "1204705000",
+            "1204709000",
+            "1204711000",
+            "1204712000"
+          ]
+        },
+        {
+          "id": "1204700000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1204704000",
+            "1204715000",
+            "1204718000",
+            "1204706000",
+            "1204707000",
+            "1204713000"
+          ]
+        },
+        {
+          "id": "1204700000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1204716000",
+            "1204702000",
+            "1204703000",
+            "1204708000",
+            "1204710000",
+            "1204714000"
+          ]
+        }
+      ]
+    },
+    "1206300000": {
+      "name": "South Cotabato",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1206300000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1206312000",
+            "1206314000",
+            "1206317000"
+          ]
+        },
+        {
+          "id": "1206300000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1206306000",
+            "1206302000",
+            "1206315000"
+          ]
+        },
+        {
+          "id": "1206300000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1206311000",
+            "1206318000",
+            "1206313000",
+            "1206319000",
+            "1206316000"
+          ]
+        },
+        {
+          "id": "1206300000-d4",
+          "name": "General Santos",
+          "tag": "HUC · Lone",
+          "independentCity": true,
+          "muniCodes": [
+            "1230800000"
+          ]
+        }
+      ]
+    },
+    "1206500000": {
+      "name": "Sultan Kudarat",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1206500000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1206511000",
+            "1206502000",
+            "1206504000",
+            "1206508000",
+            "1206507000",
+            "1206510000"
+          ]
+        },
+        {
+          "id": "1206500000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1206501000",
+            "1206503000",
+            "1206505000",
+            "1206506000",
+            "1206509000",
+            "1206512000"
+          ]
+        }
+      ]
+    },
+    "1208000000": {
+      "name": "Sarangani",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1208000000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1208003000",
+            "1208004000",
+            "1208005000"
+          ]
+        },
+        {
+          "id": "1208000000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1208001000",
+            "1208002000",
+            "1208006000",
+            "1208007000"
+          ]
+        }
+      ]
+    },
+    "1400100000": {
+      "name": "Abra",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1400100000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1400101000",
+            "1400103000",
+            "1400105000",
+            "1400107000",
+            "1400108000",
+            "1400116000",
+            "1400117000",
+            "1400118000",
+            "1400119000",
+            "1400121000",
+            "1400122000",
+            "1400123000",
+            "1400124000",
+            "1400127000"
+          ]
+        },
+        {
+          "id": "1400100000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1400102000",
+            "1400104000",
+            "1400106000",
+            "1400109000",
+            "1400110000",
+            "1400111000",
+            "1400112000",
+            "1400113000",
+            "1400114000",
+            "1400115000",
+            "1400120000",
+            "1400125000",
+            "1400126000"
+          ]
+        }
+      ]
+    },
+    "1401100000": {
+      "name": "Benguet",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1401100000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1401104000",
+            "1401106000",
+            "1401107000",
+            "1401112000",
+            "1401113000"
+          ]
+        },
+        {
+          "id": "1401100000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1401101000",
+            "1401103000",
+            "1401105000",
+            "1401108000",
+            "1401109000",
+            "1401110000",
+            "1401111000",
+            "1401114000"
+          ]
+        },
+        {
+          "id": "1401100000-d3",
+          "name": "Baguio City",
+          "tag": "HUC · Lone",
+          "independentCity": true,
+          "muniCodes": [
+            "1430300000"
+          ]
+        }
+      ]
+    },
+    "1402700000": {
+      "name": "Ifugao",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1402700000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1402711000",
+            "1402709000",
+            "1402702000",
+            "1402703000",
+            "1402704000",
+            "1402705000",
+            "1402710000"
+          ]
+        },
+        {
+          "id": "1402700000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1402708000",
+            "1402707000",
+            "1402701000",
+            "1402706000"
+          ]
+        }
+      ]
+    },
+    "1403200000": {
+      "name": "Kalinga",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1403200000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1403201000",
+            "1403206000",
+            "1403208000",
+            "1403209000",
+            "1403215000"
+          ]
+        },
+        {
+          "id": "1403200000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1403211000",
+            "1403213000",
+            "1403214000"
+          ]
+        }
+      ]
+    },
+    "1404400000": {
+      "name": "Mountain Province",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1404400000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1404401000",
+            "1404404000",
+            "1404405000",
+            "1404406000",
+            "1404408000"
+          ]
+        },
+        {
+          "id": "1404400000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1404402000",
+            "1404403000",
+            "1404407000",
+            "1404409000",
+            "1404410000"
+          ]
+        }
+      ]
+    },
+    "1408100000": {
+      "name": "Apayao",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1408100000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1408101000",
+            "1408102000",
+            "1408104000"
+          ]
+        },
+        {
+          "id": "1408100000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1408103000",
+            "1408105000",
+            "1408106000",
+            "1408107000"
+          ]
+        }
+      ]
+    },
+    "1600200000": {
+      "name": "Agusan del Norte",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1600200000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1600201000",
+            "1600204000",
+            "1600207000",
+            "1600209000"
+          ]
+        },
+        {
+          "id": "1600200000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1600203000",
+            "1600205000",
+            "1600206000",
+            "1600208000",
+            "1600212000",
+            "1600210000",
+            "1600211000"
+          ]
+        },
+        {
+          "id": "1600200000-d3",
+          "name": "Butuan City",
+          "tag": "HUC · Lone",
+          "independentCity": true,
+          "muniCodes": [
+            "1630400000"
+          ]
+        }
+      ]
+    },
+    "1600300000": {
+      "name": "Agusan del Sur",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1600300000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1600301000",
+            "1600303000",
+            "1600306000",
+            "1600309000",
+            "1600314000",
+            "1600311000"
+          ]
+        },
+        {
+          "id": "1600300000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1600302000",
+            "1600304000",
+            "1600305000",
+            "1600307000",
+            "1600308000",
+            "1600310000",
+            "1600312000",
+            "1600313000"
+          ]
+        }
+      ]
+    },
+    "1606700000": {
+      "name": "Surigao del Norte",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1606700000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1606704000",
+            "1606707000",
+            "1606708000",
+            "1606710000",
+            "1606716000",
+            "1606718000",
+            "1606720000",
+            "1606721000",
+            "1606723000"
+          ]
+        },
+        {
+          "id": "1606700000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1606701000",
+            "1606702000",
+            "1606706000",
+            "1606711000",
+            "1606714000",
+            "1606715000",
+            "1606717000",
+            "1606719000",
+            "1606722000",
+            "1606724000",
+            "1606725000",
+            "1606727000"
+          ]
+        }
+      ]
+    },
+    "1606800000": {
+      "name": "Surigao del Sur",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1606800000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1606819000",
+            "1606802000",
+            "1606804000",
+            "1606805000",
+            "1606806000",
+            "1606807000",
+            "1606808000",
+            "1606810000",
+            "1606811000",
+            "1606813000",
+            "1606814000",
+            "1606815000",
+            "1606816000",
+            "1606818000"
+          ]
+        },
+        {
+          "id": "1606800000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1606803000",
+            "1606801000",
+            "1606809000",
+            "1606812000",
+            "1606817000"
+          ]
+        }
+      ]
+    },
+    "1608500000": {
+      "name": "Dinagat Islands",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1608500000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1608501000",
+            "1608504000",
+            "1608505000",
+            "1608507000"
+          ]
+        },
+        {
+          "id": "1608500000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1608502000",
+            "1608503000",
+            "1608506000"
+          ]
+        }
+      ]
+    },
+    "1704000000": {
+      "name": "Marinduque",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1704000000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1704001000",
+            "1704003000",
+            "1704004000"
+          ]
+        },
+        {
+          "id": "1704000000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1704002000",
+            "1704005000",
+            "1704006000"
+          ]
+        }
+      ]
+    },
+    "1705100000": {
+      "name": "Occidental Mindoro",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1705100000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1705101000",
+            "1705103000",
+            "1705104000",
+            "1705106000",
+            "1705107000",
+            "1705109000",
+            "1705111000"
+          ]
+        },
+        {
+          "id": "1705100000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1705102000",
+            "1705105000",
+            "1705108000",
+            "1705110000"
+          ]
+        }
+      ]
+    },
+    "1705200000": {
+      "name": "Oriental Mindoro",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1705200000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1705201000",
+            "1705205000",
+            "1705208000",
+            "1705210000",
+            "1705211000",
+            "1705213000",
+            "1705214000",
+            "1705215000"
+          ]
+        },
+        {
+          "id": "1705200000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1705202000",
+            "1705203000",
+            "1705204000",
+            "1705206000",
+            "1705207000",
+            "1705209000",
+            "1705212000"
+          ]
+        }
+      ]
+    },
+    "1705300000": {
+      "name": "Palawan",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1705300000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1705302000",
+            "1705303000",
+            "1705307000",
+            "1705308000",
+            "1705309000",
+            "1705322000",
+            "1705310000",
+            "1705311000",
+            "1705312000",
+            "1705321000",
+            "1705313000",
+            "1705314000",
+            "1705318000",
+            "1705319000",
+            "1705320000"
+          ]
+        },
+        {
+          "id": "1705300000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1705304000",
+            "1705305000",
+            "1705306000",
+            "1705315000",
+            "1705317000",
+            "1705323000",
+            "1705324000"
+          ]
+        },
+        {
+          "id": "1705300000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1705301000",
+            "1731500000"
+          ]
+        }
+      ]
+    },
+    "1705900000": {
+      "name": "Romblon",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1705900000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1705902000",
+            "1705903000",
+            "1705905000",
+            "1705906000",
+            "1705908000",
+            "1705910000",
+            "1705911000",
+            "1705913000"
+          ]
+        },
+        {
+          "id": "1705900000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1705901000",
+            "1705904000",
+            "1705916000",
+            "1705907000",
+            "1705909000",
+            "1705912000",
+            "1705914000",
+            "1705915000",
+            "1705917000"
+          ]
+        }
+      ]
+    },
+    "1804500000": {
+      "name": "Negros Occidental",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1804500000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1804505000",
+            "1804509000",
+            "1804532000",
+            "1804524000",
+            "1804529000"
+          ]
+        },
+        {
+          "id": "1804500000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1804504000",
+            "1804518000",
+            "1804523000"
+          ]
+        },
+        {
+          "id": "1804500000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1804508000",
+            "1804520000",
+            "1804526000",
+            "1804528000",
+            "1804531000"
+          ]
+        },
+        {
+          "id": "1804500000-d4",
+          "name": "4th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1804502000",
+            "1804516000",
+            "1804521000",
+            "1804522000",
+            "1804525000",
+            "1804530000"
+          ]
+        },
+        {
+          "id": "1804500000-d5",
+          "name": "5th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1804503000",
+            "1804510000",
+            "1804511000",
+            "1804514000",
+            "1804517000",
+            "1804519000"
+          ]
+        },
+        {
+          "id": "1804500000-d6",
+          "name": "6th District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1804506000",
+            "1804507000",
+            "1804512000",
+            "1804513000",
+            "1804515000",
+            "1804527000"
+          ]
+        },
+        {
+          "id": "1804500000-d7",
+          "name": "Bacolod City",
+          "tag": "HUC · Lone",
+          "independentCity": true,
+          "muniCodes": [
+            "1830200000"
+          ]
+        }
+      ]
+    },
+    "1804600000": {
+      "name": "Negros Oriental",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1804600000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1804608000",
+            "1804611000",
+            "1804602000",
+            "1804607000",
+            "1804612000",
+            "1804613000",
+            "1804615000",
+            "1804622000",
+            "1804624000"
+          ]
+        },
+        {
+          "id": "1804600000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1804604000",
+            "1804610000",
+            "1804621000",
+            "1804601000",
+            "1804614000",
+            "1804616000",
+            "1804617000",
+            "1804620000"
+          ]
+        },
+        {
+          "id": "1804600000-d3",
+          "name": "3rd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1804606000",
+            "1804603000",
+            "1804605000",
+            "1804609000",
+            "1804618000",
+            "1804619000",
+            "1804623000",
+            "1804625000"
+          ]
+        }
+      ]
+    },
+    "1806100000": {
+      "name": "Siquijor",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1806100000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1806101000",
+            "1806102000",
+            "1806106000"
+          ]
+        },
+        {
+          "id": "1806100000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1806103000",
+            "1806104000",
+            "1806105000"
+          ]
+        }
+      ]
+    },
+    "1900700000": {
+      "name": "Basilan",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1900700000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1900702000",
+            "1900712000",
+            "1900703000",
+            "1900704000"
+          ]
+        },
+        {
+          "id": "1900700000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1900708000",
+            "1900709000",
+            "1900710000",
+            "1900705000",
+            "1900713000",
+            "1900706000",
+            "1900707000",
+            "1900711000"
+          ]
+        }
+      ]
+    },
+    "1903600000": {
+      "name": "Lanao del Sur",
+      "kind": "congressional",
+      "districts": [
+        {
+          "id": "1903600000-d1",
+          "name": "1st District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1903617000",
+            "1903637000",
+            "1903633000",
+            "1903606000",
+            "1903624000",
+            "1903610000",
+            "1903611000",
+            "1903634000",
+            "1903616000",
+            "1903618000",
+            "1903619000",
+            "1903621000",
+            "1903622000",
+            "1903625000",
+            "1903638000",
+            "1903626000",
+            "1903627000",
+            "1903630000"
+          ]
+        },
+        {
+          "id": "1903600000-d2",
+          "name": "2nd District",
+          "tag": "Leg. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1903601000",
+            "1903602000",
+            "1903603000",
+            "1903604000",
+            "1903605000",
+            "1903607000",
+            "1903632000",
+            "1903609000",
+            "1903639000",
+            "1903612000",
+            "1903636000",
+            "1903613000",
+            "1903614000",
+            "1903615000",
+            "1903631000",
+            "1903620000",
+            "1903635000",
+            "1903623000",
+            "1903628000",
+            "1903629000",
+            "1903640000",
+            "1903641000"
+          ]
+        }
+      ]
+    },
+    "1907000000": {
+      "name": "Tawi-Tawi",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1907000000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1907002000",
+            "1907003000",
+            "1907010000",
+            "1907011000",
+            "1907004000",
+            "1907005000",
+            "1907008000"
+          ]
+        },
+        {
+          "id": "1907000000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1907009000",
+            "1907001000",
+            "1907006000",
+            "1907007000"
+          ]
+        }
+      ]
+    },
+    "1908700000": {
+      "name": "Maguindanao del Norte",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1908700000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1908701000",
+            "1908702000",
+            "1908707000",
+            "1908709000",
+            "1908710000",
+            "1908711000"
+          ]
+        },
+        {
+          "id": "1908700000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1908704000",
+            "1908705000",
+            "1908706000",
+            "1908708000",
+            "1908712000",
+            "1908713000"
+          ]
+        },
+        {
+          "id": "1908700000-d3",
+          "name": "Cotabato City",
+          "tag": "ICC · 1st Dist.",
+          "independentCity": true,
+          "muniCodes": [
+            "1908703000"
+          ]
+        }
+      ]
+    },
+    "1908800000": {
+      "name": "Maguindanao del Sur",
+      "kind": "provincial-board",
+      "districts": [
+        {
+          "id": "1908800000-d1",
+          "name": "1st District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1908801000",
+            "1908803000",
+            "1908804000",
+            "1908805000",
+            "1908807000",
+            "1908808000",
+            "1908809000",
+            "1908810000",
+            "1908812000",
+            "1908813000",
+            "1908820000",
+            "1908821000",
+            "1908822000",
+            "1908824000"
+          ]
+        },
+        {
+          "id": "1908800000-d2",
+          "name": "2nd District",
+          "tag": "Prov. Dist.",
+          "independentCity": false,
+          "muniCodes": [
+            "1908802000",
+            "1908815000",
+            "1908806000",
+            "1908811000",
+            "1908814000",
+            "1908816000",
+            "1908817000",
+            "1908818000",
+            "1908819000",
+            "1908823000"
+          ]
+        }
+      ]
+    }
+  }
+}
