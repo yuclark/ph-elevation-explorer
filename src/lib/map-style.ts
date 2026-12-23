@@ -84,8 +84,8 @@ export const CLICKABLE_PLACE_LAYER_IDS = [
   LAYER_IDS.placeLabelsBarangay,
   LAYER_IDS.placeLabelsTown,
   LAYER_IDS.placeLabelsCity,
-  LAYER_IDS.placeLabelsIsland,
   LAYER_IDS.placeLabelsProvince,
+  LAYER_IDS.placeLabelsIsland,
 ] as const;
 
 export const NON_BARANGAY_PLACE_LAYER_IDS = [
@@ -1089,7 +1089,33 @@ export function buildPhilippinesMapStyle({
           "text-halo-blur": 0.25,
         },
       },
+      // Survey spot-elevation tags sampled at zoom >= 11
+      {
+        id: LAYER_IDS.spotElevationBadges,
+        type: "symbol",
+        source: SOURCE_IDS.spotElevations,
+        minzoom: 11,
+        layout: {
+          visibility: spotVisibility,
+          "icon-image": SPOT_BADGE_IMAGE_ID,
+          "icon-text-fit": "both",
+          "icon-text-fit-padding": [3, 8, 3, 8],
+          "icon-allow-overlap": false,
+          "text-field": getSpotLabelExpression(unit),
+          "text-font": ["Noto Sans Bold"],
+          "text-size": 11.5,
+          "text-letter-spacing": 0.03,
+          "text-allow-overlap": false,
+          "text-padding": 10,
+        },
+        paint: {
+          "text-color": "#f4efe4",
+          "text-halo-color": "rgba(15, 15, 13, 0.75)",
+          "text-halo-width": 0.5,
+        },
+      },
       // Bold uppercase dark-ink labels centered inside pastel subdivision/district polygons
+      // Placed last so district/subdivision names take collision priority over spot badges & context labels
       {
         id: LAYER_IDS.subdivisionOverlayLabels,
         type: "symbol",
@@ -1120,31 +1146,6 @@ export function buildPhilippinesMapStyle({
           "text-halo-color": "rgba(255, 255, 255, 0.78)",
           "text-halo-width": 1.4,
           "text-halo-blur": 0.25,
-        },
-      },
-      // Survey spot-elevation tags sampled at zoom >= 11
-      {
-        id: LAYER_IDS.spotElevationBadges,
-        type: "symbol",
-        source: SOURCE_IDS.spotElevations,
-        minzoom: 11,
-        layout: {
-          visibility: spotVisibility,
-          "icon-image": SPOT_BADGE_IMAGE_ID,
-          "icon-text-fit": "both",
-          "icon-text-fit-padding": [3, 8, 3, 8],
-          "icon-allow-overlap": false,
-          "text-field": getSpotLabelExpression(unit),
-          "text-font": ["Noto Sans Bold"],
-          "text-size": 11.5,
-          "text-letter-spacing": 0.03,
-          "text-allow-overlap": false,
-          "text-padding": 10,
-        },
-        paint: {
-          "text-color": "#f4efe4",
-          "text-halo-color": "rgba(15, 15, 13, 0.75)",
-          "text-halo-width": 0.5,
         },
       },
     ],
