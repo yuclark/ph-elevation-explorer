@@ -28,6 +28,11 @@ import {
   EMPTY_OFFICIAL_CITY_LABELS,
 } from "./psgc-boundaries";
 import {
+  EMPTY_SUBDIVISION_BORDERS,
+  EMPTY_SUBDIVISION_FILLS,
+  EMPTY_SUBDIVISION_LABELS,
+} from "./subdivision-map";
+import {
   EMPTY_USER_ACCURACY_CIRCLE,
   EMPTY_USER_LOCATION_POINT,
 } from "./location-tracker";
@@ -43,6 +48,9 @@ export const LAYER_IDS = {
   officialBarangayBorders: "official-barangay-borders",
   contoursMinor: "contours-minor",
   contoursMajor: "contours-major",
+  subdivisionOverlayFill: "subdivision-overlay-fill",
+  subdivisionOverlayInternalBorder: "subdivision-overlay-internal-border",
+  subdivisionOverlayOuterBorder: "subdivision-overlay-outer-border",
   selectedParentFill: "selected-parent-fill",
   selectedParentOutlineCasing: "selected-parent-outline-casing",
   selectedParentOutline: "selected-parent-outline",
@@ -65,6 +73,7 @@ export const LAYER_IDS = {
   officialCityLabels: "official-city-labels",
   placeLabelsBarangay: "place-labels-barangay",
   officialBarangayLabels: "official-barangay-labels",
+  subdivisionOverlayLabels: "subdivision-overlay-labels",
   spotElevationBadges: "spot-elevation-badges",
 } as const;
 
@@ -92,6 +101,13 @@ export const NON_BARANGAY_PLACE_LAYER_IDS = [
 export const OFFICIAL_BARANGAY_ONLY_LAYER_IDS = [
   LAYER_IDS.officialBarangayBorders,
   LAYER_IDS.officialBarangayLabels,
+] as const;
+
+export const SUBDIVISION_OVERLAY_LAYER_IDS = [
+  LAYER_IDS.subdivisionOverlayFill,
+  LAYER_IDS.subdivisionOverlayInternalBorder,
+  LAYER_IDS.subdivisionOverlayOuterBorder,
+  LAYER_IDS.subdivisionOverlayLabels,
 ] as const;
 
 export const PLACE_MODE_LAYER_IDS = [
@@ -138,6 +154,10 @@ export const SOURCE_IDS = {
   officialBarangayLabels: "official-barangay-labels",
   selectedParentBoundary: "selected-parent-boundary",
   selectedPlaceBoundary: "selected-place-boundary",
+  subdivisionOverlayFills: "subdivision-overlay-fills",
+  subdivisionOverlayOuterBorders: "subdivision-overlay-outer-borders",
+  subdivisionOverlayInternalBorders: "subdivision-overlay-internal-borders",
+  subdivisionOverlayLabels: "subdivision-overlay-labels",
   userLocationAccuracy: "user-location-accuracy",
   userLocation: "user-location",
   spotElevations: "spot-elevations",
@@ -245,6 +265,7 @@ interface BuildStyleParams {
   showContours: boolean;
   showSpotBadges: boolean;
   showBuildings: boolean;
+  showSubdivisionMap?: boolean;
   clickablePlaces: boolean;
   barangaysOnly?: boolean;
   placeLabelsMode?: PlaceLabelsMode;
@@ -265,6 +286,7 @@ export function buildPhilippinesMapStyle({
   showContours,
   showSpotBadges,
   showBuildings,
+  showSubdivisionMap = true,
   clickablePlaces,
   barangaysOnly = false,
   placeLabelsMode,
@@ -279,6 +301,7 @@ export function buildPhilippinesMapStyle({
   const contourVisibility = showContours ? "visible" : "none";
   const spotVisibility = showSpotBadges ? "visible" : "none";
   const buildingsVisibility = showBuildings ? "visible" : "none";
+  const subdivisionOverlayVisibility = showSubdivisionMap ? "visible" : "none";
   const floodVisibility = analysisMode === "flood" ? "visible" : "none";
   const heatVisibility = analysisMode === "heat" ? "visible" : "none";
   const clampedOverlayOpacity = Math.max(0.15, Math.min(1, overlayOpacity));
@@ -388,6 +411,22 @@ export function buildPhilippinesMapStyle({
       [SOURCE_IDS.selectedPlaceBoundary]: {
         type: "geojson",
         data: EMPTY_BOUNDARY_COLLECTION,
+      },
+      [SOURCE_IDS.subdivisionOverlayFills]: {
+        type: "geojson",
+        data: EMPTY_SUBDIVISION_FILLS,
+      },
+      [SOURCE_IDS.subdivisionOverlayOuterBorders]: {
+        type: "geojson",
+        data: EMPTY_SUBDIVISION_BORDERS,
+      },
+      [SOURCE_IDS.subdivisionOverlayInternalBorders]: {
+        type: "geojson",
+        data: EMPTY_SUBDIVISION_BORDERS,
+      },
+      [SOURCE_IDS.subdivisionOverlayLabels]: {
+        type: "geojson",
+        data: EMPTY_SUBDIVISION_LABELS,
       },
       [SOURCE_IDS.userLocationAccuracy]: {
         type: "geojson",
@@ -581,6 +620,51 @@ export function buildPhilippinesMapStyle({
             ? "rgba(242, 198, 118, 0.88)"
             : "rgba(216, 154, 94, 0.76)",
           "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.0, 13, 1.45, 15, 1.75],
+        },
+      },
+      // Pastel political subdivision choropleth overlay (draped over 3D terrain)
+      {
+        id: LAYER_IDS.subdivisionOverlayFill,
+        type: "fill",
+        source: SOURCE_IDS.subdivisionOverlayFills,
+        layout: {
+          visibility: subdivisionOverlayVisibility,
+        },
+        paint: {
+          "fill-color": ["get", "color"],
+          "fill-outline-color": ["get", "color"],
+          "fill-opacity": isSatellite ? 0.72 : 0.88,
+        },
+      },
+      // Subtle dashed internal town lines inside grouped districts
+      {
+        id: LAYER_IDS.subdivisionOverlayInternalBorder,
+        type: "line",
+        source: SOURCE_IDS.subdivisionOverlayInternalBorders,
+        layout: {
+          visibility: subdivisionOverlayVisibility,
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": "rgba(38, 38, 36, 0.28)",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.5, 10, 0.7, 14, 0.9],
+          "line-dasharray": [2.5, 2],
+        },
+      },
+      // Crisp dark political map borders separating subdivisions / districts
+      {
+        id: LAYER_IDS.subdivisionOverlayOuterBorder,
+        type: "line",
+        source: SOURCE_IDS.subdivisionOverlayOuterBorders,
+        layout: {
+          visibility: subdivisionOverlayVisibility,
+          "line-join": "round",
+          "line-cap": "round",
+        },
+        paint: {
+          "line-color": "rgba(42, 42, 40, 0.8)",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.95, 10, 1.35, 14, 1.75],
         },
       },
       // Enclosing parent city/province context boundary (green outline for spatial perspective)
@@ -1002,6 +1086,39 @@ export function buildPhilippinesMapStyle({
           "text-color": "#f7ebd5",
           "text-halo-color": "rgba(13, 13, 11, 0.96)",
           "text-halo-width": 1.85,
+          "text-halo-blur": 0.25,
+        },
+      },
+      // Bold uppercase dark-ink labels centered inside pastel subdivision/district polygons
+      {
+        id: LAYER_IDS.subdivisionOverlayLabels,
+        type: "symbol",
+        source: SOURCE_IDS.subdivisionOverlayLabels,
+        layout: {
+          visibility: subdivisionOverlayVisibility,
+          "text-field": ["upcase", ["get", "label"]],
+          "text-font": ["Noto Sans Bold"],
+          "text-size": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            6,
+            ["case", ["get", "isDistrict"], 10.5, 8.5],
+            9,
+            ["case", ["get", "isDistrict"], 12.5, 10],
+            12,
+            ["case", ["get", "isDistrict"], 14, 11.5],
+            15,
+            ["case", ["get", "isDistrict"], 15, 13],
+          ],
+          "text-letter-spacing": 0.04,
+          "text-max-width": 7.5,
+          "text-padding": 2,
+        },
+        paint: {
+          "text-color": "#141413",
+          "text-halo-color": "rgba(255, 255, 255, 0.78)",
+          "text-halo-width": 1.4,
           "text-halo-blur": 0.25,
         },
       },
