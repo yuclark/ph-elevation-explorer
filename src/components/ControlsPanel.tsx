@@ -47,6 +47,8 @@ interface ControlsPanelProps {
   onToggleTerrain: () => void;
   showBuildings: boolean;
   onToggleBuildings: () => void;
+  showSubdivisionMap: boolean;
+  onToggleSubdivisionMap: () => void;
   placeLabelsMode: PlaceLabelsMode;
   onChangePlaceLabelsMode: (mode: PlaceLabelsMode) => void;
   onFitAllProvinces: () => void;
@@ -89,6 +91,8 @@ export function ControlsPanel({
   onToggleTerrain,
   showBuildings,
   onToggleBuildings,
+  showSubdivisionMap,
+  onToggleSubdivisionMap,
   placeLabelsMode,
   onChangePlaceLabelsMode,
   onFitAllProvinces,
@@ -245,8 +249,8 @@ export function ControlsPanel({
             </div>
             <ul className="space-y-1.5 text-[11.5px] text-[#b4aea2]">
               <li>
-                <span className="font-medium text-[#ede7db]">Click any place name</span> to
-                highlight its boundary and browse its towns or barangays.
+                <span className="font-medium text-[#ede7db]">Click any province or place</span> to
+                view its color-coded cities, districts, or barangays (toggle Color map anytime).
               </li>
               <li>
                 <span className="font-medium text-[#ede7db]">Barangays mode</span> shows only
@@ -733,6 +737,13 @@ export function ControlsPanel({
                 title="3D extruded building footprints (visible from zoom 13.5+)"
                 checked={showBuildings}
                 onToggle={onToggleBuildings}
+              />
+              <LayerRow
+                label="Subdivision Map"
+                meta={showSubdivisionMap ? "Colored" : "Off"}
+                title="Show color-coded cities, municipalities, districts, or barangays when a place is selected"
+                checked={showSubdivisionMap}
+                onToggle={onToggleSubdivisionMap}
               />
               <LayerRow
                 label="Distance to Coast"

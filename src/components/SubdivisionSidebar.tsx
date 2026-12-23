@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  Layers,
   Link2,
   Loader2,
   Maximize2,
@@ -25,9 +26,11 @@ import { formatTemperature } from "@/lib/urban-heat";
 import type { WeatherSnapshot } from "@/lib/weather-client";
 import type { HudHeatSummary } from "./ElevationHud";
 import type {
+  DistrictSubdivisionGroup,
   SubdivisionItem,
   SubdivisionListResult,
 } from "@/lib/psgc-boundaries";
+import type { DistrictSchemeKind, SubdivisionViewMode } from "@/lib/subdivision-map";
 import { copyCurrentUrlToClipboard } from "@/lib/url-state";
 
 export interface SubdivisionPanelState {
@@ -36,13 +39,21 @@ export interface SubdivisionPanelState {
   list: SubdivisionListResult | null;
   activeChildCode: string | null;
   activeChildName: string | null;
+  activeChildIsDistrict?: boolean;
   errorMessage?: string;
 }
 
 interface SubdivisionSidebarProps {
   panel: SubdivisionPanelState;
   activeBoundary: ResolvedPlaceBoundary | null;
+  showSubdivisionMap: boolean;
+  onToggleSubdivisionMap: () => void;
+  subdivisionViewMode: SubdivisionViewMode;
+  onChangeSubdivisionViewMode: (mode: SubdivisionViewMode) => void;
+  subdivisionMapLoading?: boolean;
+  colorByGroupCode: Record<string, string>;
   onSelectItem: (item: SubdivisionItem, list: SubdivisionListResult) => void;
+  onSelectDistrict: (group: DistrictSubdivisionGroup, list: SubdivisionListResult) => void;
   onSelectParent: (chip: ParentRegionChip) => void;
   onFocusParent: (boundary: ResolvedPlaceBoundary) => void;
   onFitBoundary: (boundary: ResolvedPlaceBoundary) => void;
@@ -55,10 +66,32 @@ interface SubdivisionSidebarProps {
   heatSummary?: HudHeatSummary | null;
 }
 
+function formatDistrictSchemeCaption(kind?: DistrictSchemeKind): string {
+  switch (kind) {
+    case "congressional":
+      return "Congressional / Legislative Districts";
+    case "provincial-board":
+      return "Provincial Board Districts";
+    case "ncr":
+      return "NCR Administrative Districts";
+    case "submun":
+      return "City Administrative Districts";
+    default:
+      return "Districts";
+  }
+}
+
 export function SubdivisionSidebar({
   panel,
   activeBoundary,
+  showSubdivisionMap,
+  onToggleSubdivisionMap,
+  subdivisionViewMode,
+  onChangeSubdivisionViewMode,
+  subdivisionMapLoading = false,
+  colorByGroupCode,
   onSelectItem,
+  onSelectDistrict,
   onSelectParent,
   onFocusParent,
   onFitBoundary,
@@ -70,8 +103,15 @@ export function SubdivisionSidebar({
   floodExposure = null,
   heatSummary = null,
 }: SubdivisionSidebarProps) {
-  const { parentBoundary, status, list, activeChildCode, activeChildName, errorMessage } =
-    panel;
+  const {
+    parentBoundary,
+    status,
+    list,
+    activeChildCode,
+    activeChildName,
+    activeChildIsDistrict = false,
+    errorMessage,
+  } = panel;
 
   const [filterText, setFilterText] = useState("");
   const [mobileCollapsed, setMobileCollapsed] = useState(false);
@@ -92,11 +132,29 @@ export function SubdivisionSidebar({
     };
   }, []);
 
+  const supportsDistricts = Boolean(
+    list?.supportsDistricts && list.districtGroups && list.districtGroups.length >= 2
+  );
+  const effectiveViewMode: SubdivisionViewMode =
+    supportsDistricts && subdivisionViewMode === "districts" ? "districts" : "standard";
+
   const filteredItems = useMemo(() => {
     if (!list) return [];
     const q = filterText.trim().toLowerCase();
     if (!q) return list.items;
     return list.items.filter((item) => item.name.toLowerCase().includes(q));
+  }, [list, filterText]);
+
+  const filteredDistricts = useMemo(() => {
+    if (!list?.districtGroups) return [];
+    const q = filterText.trim().toLowerCase();
+    if (!q) return list.districtGroups;
+    return list.districtGroups.filter(
+      (group) =>
+        group.name.toLowerCase().includes(q) ||
+        group.tag.toLowerCase().includes(q) ||
+        group.memberItems.some((m) => m.name.toLowerCase().includes(q))
+    );
   }, [list, filterText]);
 
   const handleCopyLink = async () => {
@@ -122,26 +180,42 @@ export function SubdivisionSidebar({
   const parentTitle = list?.parentName ?? parentBoundary.name;
   const parentTier = list?.parentTier ?? parentBoundary.tier;
   const childLabel =
-    list?.childLabel ??
-    (parentTier === "province"
-      ? "Cities & Municipalities"
-      : parentTier === "region"
-      ? "Provinces"
-      : "Barangays");
+    effectiveViewMode === "districts"
+      ? "Districts"
+      : list?.childLabel ??
+        (parentTier === "province"
+          ? "Cities & Municipalities"
+          : parentTier === "region"
+          ? "Provinces"
+          : "Barangays");
+
+  const standardTabLabel =
+    list?.parentTier === "city" || list?.parentTier === "municipality"
+      ? "Barangays"
+      : "Cities & Towns";
+
+  const visibleCount =
+    effectiveViewMode === "districts"
+      ? list?.districtGroups?.length ?? 0
+      : list?.items.length ?? 0;
 
   const handleItemClick = (item: SubdivisionItem) => {
     if (!list) return;
-    // On narrow mobile screens, collapse the list after picking a barangay so the bordered region is visible
     if (item.tier === "barangay" && typeof window !== "undefined" && window.innerWidth < 640) {
       setMobileCollapsed(true);
     }
     onSelectItem(item, list);
   };
 
+  const handleDistrictClick = (group: DistrictSubdivisionGroup) => {
+    if (!list) return;
+    onSelectDistrict(group, list);
+  };
+
   return (
     <aside
       aria-label={`${parentTitle} ${childLabel}`}
-      className="pointer-events-auto flex max-h-[44dvh] w-full flex-col sm:max-h-full sm:w-[320px]"
+      className="pointer-events-auto flex max-h-[48dvh] w-full flex-col sm:max-h-full sm:w-[320px]"
     >
       <div className="atlas-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-[3px]">
         {/* Header */}
@@ -234,20 +308,100 @@ export function SubdivisionSidebar({
               </span>
               {status === "ready" && list && (
                 <span className="shrink-0 tabular-nums text-[#9c968b]">
-                  {list.items.length} {childLabel}
+                  {visibleCount} {childLabel}
                 </span>
               )}
             </div>
           </div>
 
-          {/* Active child indicator with explicit place type (e.g. Barangay / City / Municipality) */}
+          {/* Colored Subdivision Map toggle + Districts view switcher */}
+          {status === "ready" && list && (
+            <div className="mt-2.5 space-y-2 border-t border-[#ede7db]/10 pt-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#b4aea2]">
+                  <Layers className="h-3 w-3 shrink-0 text-[#d4955a]" />
+                  <span>Color map</span>
+                  {showSubdivisionMap && subdivisionMapLoading && (
+                    <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#d4955a]" />
+                  )}
+                </span>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showSubdivisionMap}
+                  aria-label="Toggle colored subdivision map"
+                  onClick={onToggleSubdivisionMap}
+                  className={`flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                    showSubdivisionMap
+                      ? "border-[#d4955a]/60 bg-[#d4955a]/16 text-[#f3ede1] hover:bg-[#d4955a]/24"
+                      : "border-[#ede7db]/14 bg-[#0c0c0b]/70 text-[#8c877c] hover:text-[#ede7db]"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                      showSubdivisionMap ? "bg-[#cfe3b6]" : "bg-[#656159]"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{showSubdivisionMap ? "On" : "Off"}</span>
+                </button>
+              </div>
+
+              {supportsDistricts && (
+                <div className="space-y-1">
+                  <div
+                    role="tablist"
+                    aria-label="Subdivision view mode"
+                    className="grid grid-cols-2 gap-0.5 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={effectiveViewMode === "standard"}
+                      onClick={() => onChangeSubdivisionViewMode("standard")}
+                      className={`min-h-[28px] rounded-[4px] px-2 py-1 text-[11.5px] font-medium transition-colors ${
+                        effectiveViewMode === "standard"
+                          ? "bg-[#ede7db] text-[#111110]"
+                          : "text-[#9c968b] hover:text-[#ede7db]"
+                      }`}
+                    >
+                      {standardTabLabel}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={effectiveViewMode === "districts"}
+                      onClick={() => onChangeSubdivisionViewMode("districts")}
+                      className={`min-h-[28px] rounded-[4px] px-2 py-1 text-[11.5px] font-medium transition-colors ${
+                        effectiveViewMode === "districts"
+                          ? "bg-[#ede7db] text-[#111110]"
+                          : "text-[#9c968b] hover:text-[#ede7db]"
+                      }`}
+                    >
+                      Districts
+                    </button>
+                  </div>
+                  {effectiveViewMode === "districts" && (
+                    <div className="text-[10px] text-[#8c877c]">
+                      {formatDistrictSchemeCaption(list.districtSchemeKind)}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Active child indicator with explicit place type */}
           {activeChildName && (
             <div className="mt-2 flex items-center justify-between gap-2 rounded-[4px] border border-[#f26b55]/30 bg-[#f26b55]/10 px-2.5 py-1.5">
               <span className="flex min-w-0 items-baseline gap-1.5 text-[12px] text-[#f3ede1]">
                 <span className="h-1.5 w-1.5 shrink-0 self-center rounded-full bg-[#f26b55]" />
                 <span className="truncate font-medium">{activeChildName}</span>
                 <span className="shrink-0 text-[10.5px] font-medium text-[#d4955a]">
-                  {formatPlaceTierLabel(activeBoundary?.tier ?? "barangay")}
+                  {activeChildIsDistrict
+                    ? "District"
+                    : formatPlaceTierLabel(activeBoundary?.tier ?? "barangay")}
                 </span>
               </span>
               <div className="flex shrink-0 items-center gap-2 text-[11px] font-medium">
@@ -270,6 +424,7 @@ export function SubdivisionSidebar({
               </div>
             </div>
           )}
+
           {/* Compact live environmental readout for active region/subdivision */}
           {analysisMode === "flood" && floodExposure && (
             <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/8 pt-2 text-[11px] tabular-nums">
@@ -311,32 +466,39 @@ export function SubdivisionSidebar({
         <div
           className={`flex min-h-0 flex-1 flex-col ${mobileCollapsed ? "hidden sm:flex" : "flex"}`}
         >
-          {/* Filter box when list has more than 6 entries */}
-          {status === "ready" && list && list.items.length > 6 && (
-            <div className="shrink-0 border-b border-[#ede7db]/10 bg-[#0d0d0c]/60 px-2.5 py-1.5">
-              <div className="flex items-center gap-2 rounded-[2px] border border-[#ede7db]/14 bg-[#111110]/90 px-2 py-1 focus-within:border-[#d4955a]/60">
-                <Search className="h-3 w-3 shrink-0 text-[#7c776d]" />
-                <input
-                  type="text"
-                  value={filterText}
-                  onChange={(e) => setFilterText(e.target.value)}
-                  placeholder={`Filter ${list.items.length} ${childLabel.toLowerCase()}…`}
-                  aria-label={`Filter ${childLabel}`}
-                  className="w-full bg-transparent text-[12px] text-[#ede7db] placeholder:text-[#706b62] focus:outline-none"
-                />
-                {filterText && (
-                  <button
-                    type="button"
-                    onClick={() => setFilterText("")}
-                    aria-label="Clear filter"
-                    className="text-[#8c877c] hover:text-[#ede7db]"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                )}
+          {/* Filter box when list has more than 5 entries (or in Districts mode with > 3 districts) */}
+          {status === "ready" &&
+            list &&
+            ((effectiveViewMode === "standard" && list.items.length > 6) ||
+              (effectiveViewMode === "districts" && (list.districtGroups?.length ?? 0) > 3)) && (
+              <div className="shrink-0 border-b border-[#ede7db]/10 bg-[#0d0d0c]/60 px-2.5 py-1.5">
+                <div className="flex items-center gap-2 rounded-[2px] border border-[#ede7db]/14 bg-[#111110]/90 px-2 py-1 focus-within:border-[#d4955a]/60">
+                  <Search className="h-3 w-3 shrink-0 text-[#7c776d]" />
+                  <input
+                    type="text"
+                    value={filterText}
+                    onChange={(e) => setFilterText(e.target.value)}
+                    placeholder={
+                      effectiveViewMode === "districts"
+                        ? "Filter districts or places…"
+                        : `Filter ${list.items.length} ${childLabel.toLowerCase()}…`
+                    }
+                    aria-label={`Filter ${childLabel}`}
+                    className="w-full bg-transparent text-[12px] text-[#ede7db] placeholder:text-[#706b62] focus:outline-none"
+                  />
+                  {filterText && (
+                    <button
+                      type="button"
+                      onClick={() => setFilterText("")}
+                      aria-label="Clear filter"
+                      className="text-[#8c877c] hover:text-[#ede7db]"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
           {/* List body */}
           {status === "loading" && (
@@ -362,7 +524,106 @@ export function SubdivisionSidebar({
             </div>
           )}
 
-          {status === "ready" && list && (
+          {status === "ready" && list && effectiveViewMode === "districts" && (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              {filteredDistricts.length === 0 ? (
+                <div className="px-3 py-4 font-mono text-[11px] text-[#7c776d]">
+                  No matches for &ldquo;{filterText.trim()}&rdquo;
+                </div>
+              ) : (
+                <ul className="divide-y divide-[#ede7db]/[0.06]">
+                  {filteredDistricts.map((group) => {
+                    const isActive = activeChildIsDistrict && group.id === activeChildCode;
+                    const swatch = showSubdivisionMap ? colorByGroupCode[group.id] : undefined;
+                    const memberCount = group.memberItems.length;
+                    const previewNames = group.memberItems.map((m) => m.name).join(", ");
+
+                    return (
+                      <li key={group.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleDistrictClick(group)}
+                          className={`flex w-full flex-col gap-1 px-3 py-2 text-left transition-colors ${
+                            isActive
+                              ? "border-l-2 border-[#f26b55] bg-[#f26b55]/14 text-[#f7f2e8]"
+                              : "border-l-2 border-transparent text-[#d8d2c6] hover:bg-[#ede7db]/[0.06] hover:text-[#f3ede1]"
+                          }`}
+                        >
+                          <div className="flex w-full items-center justify-between gap-2">
+                            <span className="flex min-w-0 items-center gap-2">
+                              {swatch && (
+                                <span
+                                  className="h-2.5 w-2.5 shrink-0 rounded-[2px] border border-black/35"
+                                  style={{ backgroundColor: swatch }}
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span className="truncate text-[12.5px] font-medium">
+                                {group.name}
+                              </span>
+                            </span>
+                            <span className="flex shrink-0 items-center gap-1.5 text-[10.5px] font-medium text-[#8c877c]">
+                              {group.independentCity ? (
+                                <span className="text-[#d4955a]">{group.tag}</span>
+                              ) : memberCount > 0 ? (
+                                <span>
+                                  {memberCount}{" "}
+                                  {list.districtSchemeKind === "submun"
+                                    ? memberCount === 1
+                                      ? "Brgy"
+                                      : "Brgys"
+                                    : memberCount === 1
+                                    ? "LGU"
+                                    : "LGUs"}
+                                </span>
+                              ) : (
+                                <span>{group.tag}</span>
+                              )}
+                            </span>
+                          </div>
+
+                          {previewNames && !isActive && (
+                            <span className="line-clamp-2 pl-[18px] text-[10.5px] leading-snug text-[#8c877c]">
+                              {previewNames}
+                            </span>
+                          )}
+                        </button>
+
+                        {/* Expanded constituent places when this district is active */}
+                        {isActive && group.memberItems.length > 0 && (
+                          <div className="border-l-2 border-[#f26b55]/50 bg-[#0d0d0c]/55 px-3 py-2">
+                            <div className="flex flex-wrap gap-1">
+                              {group.memberItems.slice(0, 40).map((member) => (
+                                <button
+                                  key={member.code}
+                                  type="button"
+                                  onClick={() => handleItemClick(member)}
+                                  title={`Open ${member.name} (${formatPlaceTierLabel(member.tier)})`}
+                                  className="inline-flex items-center gap-1 rounded-[3px] border border-[#ede7db]/14 bg-[#ede7db]/[0.05] px-2 py-0.5 text-[11px] text-[#e6dfd2] transition-colors hover:border-[#f26b55]/60 hover:bg-[#f26b55]/14 hover:text-[#f7f2e8]"
+                                >
+                                  <span>{member.name}</span>
+                                  {member.tier !== "barangay" && (
+                                    <ChevronRight className="h-2.5 w-2.5 text-[#8c877c]" />
+                                  )}
+                                </button>
+                              ))}
+                              {group.memberItems.length > 40 && (
+                                <span className="px-1 py-0.5 text-[10.5px] text-[#7c776d]">
+                                  +{group.memberItems.length - 40} more
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {status === "ready" && list && effectiveViewMode === "standard" && (
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
               {filteredItems.length === 0 ? (
                 <div className="px-3 py-4 font-mono text-[11px] text-[#7c776d]">
@@ -371,8 +632,9 @@ export function SubdivisionSidebar({
               ) : (
                 <ul className="divide-y divide-[#ede7db]/[0.06]">
                   {filteredItems.map((item) => {
-                    const isActive = item.code === activeChildCode;
+                    const isActive = !activeChildIsDistrict && item.code === activeChildCode;
                     const isDrillable = item.tier !== "barangay";
+                    const swatch = showSubdivisionMap ? colorByGroupCode[item.code] : undefined;
                     return (
                       <li key={item.code}>
                         <button
@@ -384,8 +646,17 @@ export function SubdivisionSidebar({
                               : "border-l-2 border-transparent text-[#d8d2c6] hover:bg-[#ede7db]/[0.06] hover:text-[#f3ede1] active:bg-[#ede7db]/12"
                           }`}
                         >
-                          <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">
-                            {item.name}
+                          <span className="flex min-w-0 flex-1 items-center gap-2">
+                            {swatch && (
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-[2px] border border-black/35"
+                                style={{ backgroundColor: swatch }}
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="truncate text-[12.5px] font-medium">
+                              {item.name}
+                            </span>
                           </span>
                           <span className="flex shrink-0 items-center gap-1.5">
                             <span

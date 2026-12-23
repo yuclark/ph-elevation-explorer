@@ -39,6 +39,7 @@ import {
   replaceUrlAnalysisState,
   replaceUrlLocationState,
 } from "@/lib/url-state";
+import type { MultiPolygon, Polygon } from "geojson";
 import {
   buildPhilippinesMapStyle,
   CLICKABLE_PLACE_LAYER_IDS,
@@ -52,6 +53,7 @@ import {
   OFFICIAL_BARANGAY_ONLY_LAYER_IDS,
   SOURCE_IDS,
   SPOT_BADGE_IMAGE_ID,
+  SUBDIVISION_OVERLAY_LAYER_IDS,
 } from "@/lib/map-style";
 import {
   buildBoundaryFeatureCollection,
@@ -68,15 +70,23 @@ import {
 } from "@/lib/place-boundaries";
 import {
   buildBoundaryFromSubdivisionItem,
+  buildDistrictHighlightBoundary,
   EMPTY_OFFICIAL_BARANGAY_BORDERS,
   EMPTY_OFFICIAL_BARANGAY_LABELS,
   findOfficialBarangayAtPoint,
   loadOfficialBarangaysInBounds,
   loadOfficialCityLabels,
+  loadSubdivisionMapOverlay,
   loadSubdivisionsForBoundary,
+  type DistrictSubdivisionGroup,
   type SubdivisionItem,
   type SubdivisionListResult,
 } from "@/lib/psgc-boundaries";
+import {
+  EMPTY_SUBDIVISION_OVERLAY,
+  type BuiltSubdivisionOverlay,
+  type SubdivisionViewMode,
+} from "@/lib/subdivision-map";
 import {
   buildAccuracyCircleGeoJSON,
   buildUserLocationGeoJSON,
@@ -169,6 +179,9 @@ export function PhilippinesElevationExplorer() {
   const lastSpotCountRef = useRef<number>(0);
   const boundaryAbortRef = useRef<AbortController | null>(null);
   const subdivisionAbortRef = useRef<AbortController | null>(null);
+  const subdivisionOverlayAbortRef = useRef<AbortController | null>(null);
+  const subdivisionPolygonsRef = useRef<Map<string, Polygon | MultiPolygon>>(new Map());
+  const hasSubdivisionOverlayRef = useRef<boolean>(false);
   const geoWatchIdRef = useRef<number | null>(null);
   const geoBarangayAbortRef = useRef<AbortController | null>(null);
   const lastGeoBarangayLookupRef = useRef<{ lng: number; lat: number } | null>(null);
@@ -198,6 +211,12 @@ export function PhilippinesElevationExplorer() {
   const [showSpotBadges, setShowSpotBadges] = useState<boolean>(true);
   const [showTerrain, setShowTerrain] = useState<boolean>(true);
   const [showBuildings, setShowBuildings] = useState<boolean>(true);
+  const [showSubdivisionMap, setShowSubdivisionMap] = useState<boolean>(true);
+  const [subdivisionViewMode, setSubdivisionViewMode] =
+    useState<SubdivisionViewMode>("standard");
+  const [subdivisionMapLoading, setSubdivisionMapLoading] = useState<boolean>(false);
+  const [subdivisionColorMap, setSubdivisionColorMap] = useState<Record<string, string>>({});
+  const [hasSubdivisionOverlay, setHasSubdivisionOverlay] = useState<boolean>(false);
   const [placeLabelsMode, setPlaceLabelsMode] = useState<PlaceLabelsMode>("all");
   const [showCoastDistance, setShowCoastDistance] = useState<boolean>(true);
   const [coastIndexReady, setCoastIndexReady] = useState<boolean>(false);
@@ -207,9 +226,11 @@ export function PhilippinesElevationExplorer() {
   const [selectedPlace, setSelectedPlace] = useState<SelectedPlaceState | null>(null);
   const [subdivisionPanel, setSubdivisionPanel] =
     useState<SubdivisionPanelState | null>(null);
-  const [hoveredPlace, setHoveredPlace] = useState<{ name: string; tier: PlaceTier } | null>(
-    null
-  );
+  const [hoveredPlace, setHoveredPlace] = useState<{
+    name: string;
+    tier: PlaceTier;
+    actionHint?: string;
+  } | null>(null);
   const [locationMode, setLocationMode] = useState<LocationTrackerMode>("off");
   const [locationFix, setLocationFix] = useState<TrackedLocationFix | null>(null);
   const [locationBarangay, setLocationBarangay] = useState<ResolvedPlaceBoundary | null>(
@@ -249,6 +270,10 @@ export function PhilippinesElevationExplorer() {
   const calibratingLocationRef = useRef<boolean>(calibratingLocation);
   const analysisModeRef = useRef<AnalysisMode>(analysisMode);
   const subdivisionPanelRef = useRef<SubdivisionPanelState | null>(subdivisionPanel);
+  const showSubdivisionMapRef = useRef<boolean>(showSubdivisionMap);
+  useEffect(() => {
+    showSubdivisionMapRef.current = showSubdivisionMap;
+  }, [showSubdivisionMap]);
   useEffect(() => {
     analysisModeRef.current = analysisMode;
   }, [analysisMode]);
@@ -384,6 +409,26 @@ export function PhilippinesElevationExplorer() {
       | undefined;
     source?.setData(
       boundary ? buildBoundaryFeatureCollection(boundary) : EMPTY_BOUNDARY_COLLECTION
+    );
+  }, []);
+
+  const setMapSubdivisionOverlayData = useCallback((overlay: BuiltSubdivisionOverlay) => {
+    const map = mapRef.current;
+    const hasFeatures = overlay.fills.features.length > 0;
+    hasSubdivisionOverlayRef.current = hasFeatures;
+    setHasSubdivisionOverlay(hasFeatures);
+    if (!map || !isLoadedRef.current) return;
+    (map.getSource(SOURCE_IDS.subdivisionOverlayFills) as GeoJSONSource | undefined)?.setData(
+      overlay.fills
+    );
+    (
+      map.getSource(SOURCE_IDS.subdivisionOverlayOuterBorders) as GeoJSONSource | undefined
+    )?.setData(overlay.outerBorders);
+    (
+      map.getSource(SOURCE_IDS.subdivisionOverlayInternalBorders) as GeoJSONSource | undefined
+    )?.setData(overlay.internalBorders);
+    (map.getSource(SOURCE_IDS.subdivisionOverlayLabels) as GeoJSONSource | undefined)?.setData(
+      overlay.labels
     );
   }, []);
 
@@ -687,8 +732,14 @@ export function PhilippinesElevationExplorer() {
   const clearSubdivisionPanel = useCallback(() => {
     subdivisionAbortRef.current?.abort();
     subdivisionAbortRef.current = null;
+    subdivisionOverlayAbortRef.current?.abort();
+    subdivisionOverlayAbortRef.current = null;
+    subdivisionPolygonsRef.current = new Map();
     setSubdivisionPanel(null);
-  }, []);
+    setSubdivisionColorMap({});
+    setSubdivisionMapLoading(false);
+    setMapSubdivisionOverlayData(EMPTY_SUBDIVISION_OVERLAY);
+  }, [setMapSubdivisionOverlayData]);
 
   const openSubdivisionsForBoundary = useCallback(
     async (boundary: ResolvedPlaceBoundary) => {
@@ -899,6 +950,13 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     selectPlaceTargetRef.current = selectPlaceTarget;
   }, [selectPlaceTarget]);
+
+  const handleSelectSubdivisionItemRef = useRef<
+    (item: SubdivisionItem, list: SubdivisionListResult) => void
+  >(() => {});
+  const handleSelectDistrictRef = useRef<
+    (group: DistrictSubdivisionGroup, list: SubdivisionListResult) => void
+  >(() => {});
 
   const extractPlaceAtPoint = useCallback(
     (
@@ -1214,6 +1272,7 @@ export function PhilippinesElevationExplorer() {
       showContours: true,
       showSpotBadges: true,
       showBuildings: true,
+      showSubdivisionMap: true,
       clickablePlaces: true,
       barangaysOnly: false,
       analysisMode: initialAnalysis.mode,
@@ -1409,6 +1468,40 @@ export function PhilippinesElevationExplorer() {
             return;
           }
 
+          if (
+            showSubdivisionMapRef.current &&
+            hasSubdivisionOverlayRef.current &&
+            mapRef.current.getLayer(LAYER_IDS.subdivisionOverlayFill)
+          ) {
+            const subHits = mapRef.current.queryRenderedFeatures(
+              [pendingMouseEvent.point.x, pendingMouseEvent.point.y],
+              { layers: [LAYER_IDS.subdivisionOverlayFill] }
+            );
+            if (subHits.length > 0) {
+              const p = (subHits[0].properties ?? {}) as Record<string, unknown>;
+              const isDist = p.isDistrict === true || p.isDistrict === "true";
+              const hoverName = String(isDist ? p.groupName ?? p.name ?? "" : p.name ?? "").trim();
+              const subLguName = String(p.name ?? "").trim();
+              const tier = (p.tier as PlaceTier) || "place";
+              if (hoverName) {
+                setMapCursor(mapRef.current, "pointer");
+                const displayName =
+                  isDist && subLguName && subLguName !== hoverName
+                    ? `${hoverName} · ${subLguName}`
+                    : hoverName;
+                const actionHint = isDist
+                  ? "Click to highlight district"
+                  : `Click to view ${formatPlaceTierLabel(tier).toLowerCase()}`;
+                setHoveredPlace((prev) =>
+                  prev && prev.name === displayName && prev.actionHint === actionHint
+                    ? prev
+                    : { name: displayName, tier, actionHint }
+                );
+                return;
+              }
+            }
+          }
+
           const hit = extractPlaceAtPoint(
             mapRef.current,
             pendingMouseEvent.point,
@@ -1418,7 +1511,7 @@ export function PhilippinesElevationExplorer() {
           if (hit) {
             setMapCursor(mapRef.current, "pointer");
             setHoveredPlace((prev) =>
-              prev && prev.name === hit.name && prev.tier === hit.tier
+              prev && prev.name === hit.name && prev.tier === hit.tier && !prev.actionHint
                 ? prev
                 : { name: hit.name, tier: hit.tier }
             );
@@ -1480,6 +1573,37 @@ export function PhilippinesElevationExplorer() {
         });
         setStreetViewMode(false);
         return;
+      }
+
+      if (
+        showSubdivisionMapRef.current &&
+        hasSubdivisionOverlayRef.current &&
+        subdivisionPanelRef.current?.list &&
+        map.getLayer(LAYER_IDS.subdivisionOverlayFill)
+      ) {
+        const subHits = map.queryRenderedFeatures([e.point.x, e.point.y], {
+          layers: [LAYER_IDS.subdivisionOverlayFill],
+        });
+        if (subHits.length > 0) {
+          const p = (subHits[0].properties ?? {}) as Record<string, unknown>;
+          const list = subdivisionPanelRef.current.list;
+          const isDist = p.isDistrict === true || p.isDistrict === "true";
+          if (isDist) {
+            const groupCode = String(p.groupCode ?? "");
+            const group = list.districtGroups?.find((g) => g.id === groupCode);
+            if (group) {
+              handleSelectDistrictRef.current(group, list);
+              return;
+            }
+          } else {
+            const code = String(p.code ?? "");
+            const item = list.items.find((it) => it.code === code);
+            if (item) {
+              handleSelectSubdivisionItemRef.current(item, list);
+              return;
+            }
+          }
+        }
       }
 
       if (clickablePlacesRef.current) {
@@ -1600,6 +1724,8 @@ export function PhilippinesElevationExplorer() {
       boundaryAbortRef.current = null;
       subdivisionAbortRef.current?.abort();
       subdivisionAbortRef.current = null;
+      subdivisionOverlayAbortRef.current?.abort();
+      subdivisionOverlayAbortRef.current = null;
       if (weatherTimerRef.current !== null) {
         window.clearTimeout(weatherTimerRef.current);
         weatherTimerRef.current = null;
@@ -1693,9 +1819,9 @@ export function PhilippinesElevationExplorer() {
       isSatellite ? 0.8 : 0.88
     );
     map.setPaintProperty(
-      LAYER_IDS.selectedPlaceFill,
+      LAYER_IDS.subdivisionOverlayFill,
       "fill-opacity",
-      isSatellite ? 0.21 : 0.17
+      isSatellite ? 0.72 : 0.88
     );
     map.setPaintProperty(
       LAYER_IDS.adminBoundariesSubtle,
@@ -1795,6 +1921,76 @@ export function PhilippinesElevationExplorer() {
       showBuildings ? "visible" : "none"
     );
   }, [showBuildings, mapReady]);
+
+  // Sync Colored Subdivision Map layer visibility & parent coral fill suppression
+  const hasActiveChild = Boolean(subdivisionPanel?.activeChildCode);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+
+    const subVis = showSubdivisionMap ? "visible" : "none";
+    for (const layerId of SUBDIVISION_OVERLAY_LAYER_IDS) {
+      if (map.getLayer(layerId)) {
+        map.setLayoutProperty(layerId, "visibility", subVis);
+      }
+    }
+
+    // Keep the pastel political map crisp without muddy red tint when the full parent is colored;
+    // keep a gentle highlight tint when a single child/district is focused, or restore normal fill when toggled off.
+    const isSatellite = basemap === "satellite";
+    const placeFillOpacity =
+      showSubdivisionMap && hasSubdivisionOverlay
+        ? hasActiveChild
+          ? 0.12
+          : 0
+        : isSatellite
+        ? 0.21
+        : 0.17;
+    if (map.getLayer(LAYER_IDS.selectedPlaceFill)) {
+      map.setPaintProperty(LAYER_IDS.selectedPlaceFill, "fill-opacity", placeFillOpacity);
+    }
+  }, [showSubdivisionMap, hasSubdivisionOverlay, hasActiveChild, basemap, mapReady]);
+
+  // Load & color child subdivision polygons (Cities/Towns, Barangays, Provinces, or Districts)
+  const activeSubdivisionList =
+    subdivisionPanel?.status === "ready" ? subdivisionPanel.list : null;
+  useEffect(() => {
+    if (!mapReady) return;
+
+    if (!activeSubdivisionList) {
+      subdivisionOverlayAbortRef.current?.abort();
+      subdivisionOverlayAbortRef.current = null;
+      subdivisionPolygonsRef.current = new Map();
+      setSubdivisionColorMap({});
+      setSubdivisionMapLoading(false);
+      setMapSubdivisionOverlayData(EMPTY_SUBDIVISION_OVERLAY);
+      return;
+    }
+
+    subdivisionOverlayAbortRef.current?.abort();
+    const controller = new AbortController();
+    subdivisionOverlayAbortRef.current = controller;
+    setSubdivisionMapLoading(true);
+
+    void loadSubdivisionMapOverlay(activeSubdivisionList, subdivisionViewMode, controller.signal)
+      .then(({ overlay, polygonsByItemCode }) => {
+        if (controller.signal.aborted) return;
+        subdivisionPolygonsRef.current = polygonsByItemCode;
+        setSubdivisionColorMap(overlay.colorByGroupCode);
+        setMapSubdivisionOverlayData(overlay);
+        setSubdivisionMapLoading(false);
+      })
+      .catch((err) => {
+        if ((err as Error).name === "AbortError" || controller.signal.aborted) return;
+        setSubdivisionMapLoading(false);
+        setSubdivisionColorMap({});
+        setMapSubdivisionOverlayData(EMPTY_SUBDIVISION_OVERLAY);
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [activeSubdivisionList, subdivisionViewMode, mapReady, setMapSubdivisionOverlayData]);
 
   // Sync mutually exclusive Environmental Analysis overlay visibility & opacity
   useEffect(() => {
@@ -2253,6 +2449,7 @@ export function PhilippinesElevationExplorer() {
                   ...prev,
                   activeChildCode: item.code,
                   activeChildName: item.name,
+                  activeChildIsDistrict: false,
                 }
               : prev
           );
@@ -2293,6 +2490,94 @@ export function PhilippinesElevationExplorer() {
     ]
   );
 
+  const handleSelectDistrict = useCallback(
+    (group: DistrictSubdivisionGroup, list: SubdivisionListResult) => {
+      const currentParentBoundary = subdivisionPanelRef.current?.parentBoundary ?? null;
+      const distBoundary = buildDistrictHighlightBoundary(
+        group,
+        list,
+        subdivisionPolygonsRef.current
+      );
+      if (!distBoundary) return;
+
+      boundaryAbortRef.current?.abort();
+      boundaryAbortRef.current = null;
+      clearSearchMarker();
+      setMapBoundaryData(distBoundary);
+      setMapParentBoundaryData(
+        currentParentBoundary && currentParentBoundary.id !== distBoundary.id
+          ? currentParentBoundary
+          : null
+      );
+      setSelectedPlace({
+        target: {
+          name: distBoundary.name,
+          tier: list.parentTier,
+          osmClass: "district",
+          lng: distBoundary.center[0],
+          lat: distBoundary.center[1],
+        },
+        status: "ready",
+        boundary: distBoundary,
+      });
+      setSubdivisionPanel((prev) =>
+        prev
+          ? {
+              ...prev,
+              activeChildCode: group.id,
+              activeChildName: group.name,
+              activeChildIsDistrict: true,
+            }
+          : prev
+      );
+      setActiveLabel(`${list.parentName} • ${group.name}`);
+      revealBoundaryWithoutZoom(distBoundary);
+    },
+    [clearSearchMarker, revealBoundaryWithoutZoom, setMapBoundaryData, setMapParentBoundaryData]
+  );
+
+  useEffect(() => {
+    handleSelectSubdivisionItemRef.current = handleSelectSubdivisionItem;
+  }, [handleSelectSubdivisionItem]);
+
+  useEffect(() => {
+    handleSelectDistrictRef.current = handleSelectDistrict;
+  }, [handleSelectDistrict]);
+
+  const handleChangeSubdivisionViewMode = useCallback(
+    (nextMode: SubdivisionViewMode) => {
+      setSubdivisionViewMode(nextMode);
+      const currentParent = subdivisionPanelRef.current?.parentBoundary ?? null;
+      if (currentParent && subdivisionPanelRef.current?.activeChildCode) {
+        setMapBoundaryData(currentParent);
+        setMapParentBoundaryData(null);
+        setSelectedPlace({
+          target: {
+            name: currentParent.name,
+            tier: currentParent.tier,
+            osmClass: currentParent.tier,
+            lng: currentParent.center[0],
+            lat: currentParent.center[1],
+          },
+          status: "ready",
+          boundary: currentParent,
+        });
+        setSubdivisionPanel((prev) =>
+          prev
+            ? {
+                ...prev,
+                activeChildCode: null,
+                activeChildName: null,
+                activeChildIsDistrict: false,
+              }
+            : prev
+        );
+        setActiveLabel(`${currentParent.name} • ${currentParent.subtitle}`);
+      }
+    },
+    [setMapBoundaryData, setMapParentBoundaryData]
+  );
+
   const handleFocusSubdivisionParent = useCallback(
     (boundary: ResolvedPlaceBoundary) => {
       clearSearchMarker();
@@ -2310,7 +2595,14 @@ export function PhilippinesElevationExplorer() {
         boundary,
       });
       setSubdivisionPanel((prev) =>
-        prev ? { ...prev, activeChildCode: null, activeChildName: null } : prev
+        prev
+          ? {
+              ...prev,
+              activeChildCode: null,
+              activeChildName: null,
+              activeChildIsDistrict: false,
+            }
+          : prev
       );
       setActiveLabel(`${boundary.name} • ${boundary.subtitle}`);
       fitBoundaryOnMap(boundary);
@@ -2642,7 +2934,14 @@ export function PhilippinesElevationExplorer() {
               <SubdivisionSidebar
                 panel={subdivisionPanel}
                 activeBoundary={selectedPlace?.boundary ?? null}
+                showSubdivisionMap={showSubdivisionMap}
+                onToggleSubdivisionMap={() => setShowSubdivisionMap((prev) => !prev)}
+                subdivisionViewMode={subdivisionViewMode}
+                onChangeSubdivisionViewMode={handleChangeSubdivisionViewMode}
+                subdivisionMapLoading={subdivisionMapLoading}
+                colorByGroupCode={subdivisionColorMap}
                 onSelectItem={handleSelectSubdivisionItem}
+                onSelectDistrict={handleSelectDistrict}
                 onSelectParent={handleSelectParentChip}
                 onFocusParent={handleFocusSubdivisionParent}
                 onFitBoundary={fitBoundaryOnMap}
@@ -2863,6 +3162,8 @@ export function PhilippinesElevationExplorer() {
             onToggleTerrain={() => setShowTerrain((prev) => !prev)}
             showBuildings={showBuildings}
             onToggleBuildings={() => setShowBuildings((prev) => !prev)}
+            showSubdivisionMap={showSubdivisionMap}
+            onToggleSubdivisionMap={() => setShowSubdivisionMap((prev) => !prev)}
             placeLabelsMode={placeLabelsMode}
             onChangePlaceLabelsMode={handleChangePlaceLabelsMode}
             onFitAllProvinces={handleFitAllProvinces}
@@ -2935,9 +3236,11 @@ export function PhilippinesElevationExplorer() {
           <div className="pointer-events-none absolute top-4 left-1/2 hidden -translate-x-1/2 sm:block">
             <div className="atlas-panel flex items-center gap-2 rounded-[3px] border-[#f26b55]/45 px-3 py-1.5 font-mono text-[10.5px] text-[#f3ede1]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#f26b55]" aria-hidden="true" />
-              <span className="max-w-[200px] truncate font-medium">{hoveredPlace.name}</span>
+              <span className="max-w-[220px] truncate font-medium">{hoveredPlace.name}</span>
               <span className="text-[#9c968b]">
-                · Click to highlight {formatPlaceTierLabel(hoveredPlace.tier).toLowerCase()}
+                ·{" "}
+                {hoveredPlace.actionHint ??
+                  `Click to highlight ${formatPlaceTierLabel(hoveredPlace.tier).toLowerCase()}`}
               </span>
             </div>
           </div>
