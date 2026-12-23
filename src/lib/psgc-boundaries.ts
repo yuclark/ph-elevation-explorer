@@ -6,6 +6,16 @@ import type {
   ResolvedPlaceBoundary,
 } from "./place-boundaries";
 import { distancePointToBboxKm, haversineDistanceKm } from "./place-boundaries";
+import {
+  buildSubdivisionOverlay,
+  EMPTY_SUBDIVISION_OVERLAY,
+  formatSubdivisionMapLabel,
+  type BuiltSubdivisionOverlay,
+  type DistrictSchemeKind,
+  type PhilippineDistrictsIndex,
+  type SubdivisionPolygonUnit,
+  type SubdivisionViewMode,
+} from "./subdivision-map";
 
 const PSGC_GEOJSON_BASE =
   "https://raw.githubusercontent.com/faeldon/philippines-json-maps/master/latest/geojson";
@@ -60,6 +70,8 @@ type PsgcCollection = FeatureCollection<Polygon | MultiPolygon, PsgcGeoPropertie
 
 let cachedIndex: PsgcIndex | null = null;
 let inflightIndex: Promise<PsgcIndex> | null = null;
+let cachedDistrictsIndex: PhilippineDistrictsIndex | null = null;
+let inflightDistrictsIndex: Promise<PhilippineDistrictsIndex> | null = null;
 const geojsonCache = new Map<string, PsgcCollection>();
 
 function getCachedGeojson(url: string): PsgcCollection | undefined {
@@ -122,6 +134,31 @@ export async function loadPsgcIndex(signal?: AbortSignal): Promise<PsgcIndex> {
 
 export function setPsgcIndexForTesting(index: PsgcIndex): void {
   cachedIndex = index;
+}
+
+export async function loadDistrictsIndex(
+  signal?: AbortSignal
+): Promise<PhilippineDistrictsIndex> {
+  if (cachedDistrictsIndex) return cachedDistrictsIndex;
+  if (inflightDistrictsIndex) return inflightDistrictsIndex;
+
+  inflightDistrictsIndex = fetchJsonWithTimeout<PhilippineDistrictsIndex>(
+    "/data/ph-districts.json",
+    signal
+  )
+    .then((data) => {
+      cachedDistrictsIndex = data;
+      return data;
+    })
+    .finally(() => {
+      inflightDistrictsIndex = null;
+    });
+
+  return inflightDistrictsIndex;
+}
+
+export function setDistrictsIndexForTesting(index: PhilippineDistrictsIndex | null): void {
+  cachedDistrictsIndex = index;
 }
 
 async function fetchPsgcGeojson(
@@ -337,6 +374,17 @@ export interface SubdivisionItem {
   geometry?: Polygon | MultiPolygon;
 }
 
+export interface DistrictSubdivisionGroup {
+  id: string;
+  name: string;
+  tag: string;
+  independentCity?: boolean;
+  memberItems: SubdivisionItem[];
+  center: [number, number];
+  bounds: [[number, number], [number, number]];
+  geometry?: Polygon | MultiPolygon;
+}
+
 export interface SubdivisionListResult {
   parentCode: string;
   parentName: string;
@@ -344,6 +392,9 @@ export interface SubdivisionListResult {
   parentParents: ParentRegionChip[];
   childLabel: string; // e.g. "Provinces" | "Cities & Municipalities" | "Barangays"
   items: SubdivisionItem[];
+  supportsDistricts?: boolean;
+  districtSchemeKind?: DistrictSchemeKind;
+  districtGroups?: DistrictSubdivisionGroup[];
 }
 
 const naturalCollator = new Intl.Collator("en", {
@@ -812,13 +863,49 @@ function bboxToCenterAndBounds(bbox: [number, number, number, number]): {
   };
 }
 
+const NCR_DISTRICT_LABELS: Record<string, { name: string; mapLabel: string }> = {
+  "1303900000": { name: "1st District (Manila)", mapLabel: "1st District\nManila" },
+  "1307400000": { name: "2nd District (Eastern Manila)", mapLabel: "2nd District\nEastern" },
+  "1307500000": { name: "3rd District (CAMANAVA)", mapLabel: "3rd District\nCAMANAVA" },
+  "1307600000": { name: "4th District (Southern Manila)", mapLabel: "4th District\nSouthern" },
+};
+
+function combineItemBounds(
+  items: ReadonlyArray<{ bounds: [[number, number], [number, number]] }>,
+  fallback: [[number, number], [number, number]]
+): {
+  bounds: [[number, number], [number, number]];
+  center: [number, number];
+} {
+  let minLng = Infinity;
+  let minLat = Infinity;
+  let maxLng = -Infinity;
+  let maxLat = -Infinity;
+  for (const item of items) {
+    if (item.bounds[0][0] < minLng) minLng = item.bounds[0][0];
+    if (item.bounds[0][1] < minLat) minLat = item.bounds[0][1];
+    if (item.bounds[1][0] > maxLng) maxLng = item.bounds[1][0];
+    if (item.bounds[1][1] > maxLat) maxLat = item.bounds[1][1];
+  }
+  const bounds: [[number, number], [number, number]] = Number.isFinite(minLng)
+    ? [
+        [minLng, minLat],
+        [maxLng, maxLat],
+      ]
+    : fallback;
+  return {
+    bounds,
+    center: [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2],
+  };
+}
+
 /**
  * Load child administrative subdivisions for a selected Region, Province, City,
  * or Municipality so users can browse and click through them in the left sidebar:
- * - Region (NCR/Metro Manila) -> all 17 Cities & Municipalities
+ * - Region (NCR/Metro Manila) -> all 17 Cities & Municipalities (+ 4 official NCR Districts)
  * - Region (other) -> all Provinces
- * - Province -> all Cities & Municipalities
- * - City / Municipality -> all official Barangays (with pre-loaded exact polygons)
+ * - Province -> all Cities & Municipalities (+ official Legislative / Provincial Board Districts)
+ * - City / Municipality -> all official Barangays (+ official SubMun Districts for Manila)
  */
 export async function loadSubdivisionsForBoundary(
   boundary: ResolvedPlaceBoundary,
@@ -839,8 +926,8 @@ export async function loadSubdivisionsForBoundary(
 
     const isNcr = reg.code === "1300000000" || /national capital/i.test(reg.name);
     if (isNcr) {
-      const ncrMunis = index.municities
-        .filter((m) => m.regCode === reg.code)
+      const ncrRawMunis = index.municities.filter((m) => m.regCode === reg.code);
+      const ncrMunis = ncrRawMunis
         .map((m): SubdivisionItem => {
           const { center, bounds } = bboxToCenterAndBounds(m.bbox);
           const isCity = m.level === "City" || /\bcity\b/i.test(m.name);
@@ -855,6 +942,28 @@ export async function loadSubdivisionsForBoundary(
         })
         .sort((a, b) => compareSubdivisionNames(a.name, b.name));
 
+      const muniItemByCode = new Map(ncrMunis.map((i) => [i.code, i]));
+      const ncrDistGroups: DistrictSubdivisionGroup[] = index.provdists
+        .filter((p) => p.regCode === reg.code && isNcrDistrict(p))
+        .sort((a, b) => a.code.localeCompare(b.code))
+        .map((dist) => {
+          const memberItems = ncrRawMunis
+            .filter((m) => m.provCode === dist.code)
+            .map((m) => muniItemByCode.get(m.code))
+            .filter((item): item is SubdivisionItem => Boolean(item))
+            .sort((a, b) => compareSubdivisionNames(a.name, b.name));
+          const { center, bounds } = bboxToCenterAndBounds(dist.bbox);
+          const labelInfo = NCR_DISTRICT_LABELS[dist.code];
+          return {
+            id: dist.code,
+            name: labelInfo?.name ?? dist.name.replace(/\s*\(Not a Province\)/i, "").trim(),
+            tag: "NCR Dist.",
+            memberItems,
+            center,
+            bounds,
+          };
+        });
+
       return {
         parentCode: reg.code,
         parentName: "Metro Manila",
@@ -862,6 +971,9 @@ export async function loadSubdivisionsForBoundary(
         parentParents: [],
         childLabel: "Cities & Municipalities",
         items: ncrMunis,
+        supportsDistricts: ncrDistGroups.length > 0,
+        districtSchemeKind: ncrDistGroups.length > 0 ? "ncr" : undefined,
+        districtGroups: ncrDistGroups.length > 0 ? ncrDistGroups : undefined,
       };
     }
 
@@ -887,10 +999,11 @@ export async function loadSubdivisionsForBoundary(
       parentParents: [],
       childLabel: "Provinces",
       items: provs,
+      supportsDistricts: false,
     };
   }
 
-  // PROVINCE -> Cities & Municipalities
+  // PROVINCE -> Cities & Municipalities (+ official Congressional / Provincial Board Districts)
   if (boundary.tier === "province") {
     const prov = findPsgcProvinceForBoundary(index, boundary);
     if (!prov) return null;
@@ -923,6 +1036,44 @@ export async function loadSubdivisionsForBoundary(
       })
       .sort((a, b) => compareSubdivisionNames(a.name, b.name));
 
+    let districtGroups: DistrictSubdivisionGroup[] | undefined;
+    let districtSchemeKind: DistrictSchemeKind | undefined;
+    try {
+      const distIdx = await loadDistrictsIndex(signal);
+      const provDistRec = distIdx.provinces[prov.code];
+      if (provDistRec && provDistRec.districts.length >= 2) {
+        const itemByCode = new Map(munis.map((m) => [m.code, m]));
+        const fallbackBounds = bboxToCenterAndBounds(prov.bbox).bounds;
+        const built = provDistRec.districts
+          .map((d): DistrictSubdivisionGroup | null => {
+            const memberItems = d.muniCodes
+              .map((c) => itemByCode.get(c))
+              .filter((x): x is SubdivisionItem => Boolean(x))
+              .sort((a, b) => compareSubdivisionNames(a.name, b.name));
+            if (memberItems.length === 0) return null;
+            const { bounds, center } = combineItemBounds(memberItems, fallbackBounds);
+            return {
+              id: d.id,
+              name: d.name,
+              tag: d.tag,
+              independentCity: d.independentCity,
+              memberItems,
+              center,
+              bounds,
+            };
+          })
+          .filter((x): x is DistrictSubdivisionGroup => Boolean(x));
+
+        if (built.length >= 2) {
+          districtGroups = built;
+          districtSchemeKind = provDistRec.kind;
+        }
+      }
+    } catch (err) {
+      if ((err as Error).name === "AbortError") throw err;
+      // Non-fatal: continue with standard Cities & Municipalities list
+    }
+
     return {
       parentCode: prov.code,
       parentName: prov.name,
@@ -930,10 +1081,13 @@ export async function loadSubdivisionsForBoundary(
       parentParents,
       childLabel: "Cities & Municipalities",
       items: munis,
+      supportsDistricts: Boolean(districtGroups && districtGroups.length >= 2),
+      districtSchemeKind,
+      districtGroups,
     };
   }
 
-  // CITY / MUNICIPALITY -> Official Barangays (with pre-loaded exact geometries)
+  // CITY / MUNICIPALITY -> Official Barangays (with pre-loaded exact geometries) + SubMun districts if present
   const muni = findPsgcMuniCityForBoundary(index, boundary);
   if (!muni) return null;
 
@@ -969,10 +1123,10 @@ export async function loadSubdivisionsForBoundary(
   ];
 
   const items: SubdivisionItem[] = [];
+  const subMunGroups: DistrictSubdivisionGroup[] = [];
   for (const feat of bgyFc.features) {
     if (!isPolygonal(feat.geometry)) continue;
     const geoLevel = String(feat.properties?.geo_level ?? "");
-    if (geoLevel !== "Bgy") continue;
     const rawName = String(feat.properties?.adm4_en ?? "").trim();
     if (!rawName) continue;
     const code = String(feat.properties?.adm4_psgc ?? rawName);
@@ -981,18 +1135,51 @@ export async function loadSubdivisionsForBoundary(
       (bounds[0][0] + bounds[1][0]) / 2,
       (bounds[0][1] + bounds[1][1]) / 2,
     ];
-    items.push({
-      code,
-      name: rawName,
-      tier: "barangay",
-      levelTag: "BRGY",
-      center,
-      bounds,
-      geometry: feat.geometry,
-    });
+
+    if (geoLevel === "Bgy") {
+      items.push({
+        code,
+        name: rawName,
+        tier: "barangay",
+        levelTag: "BRGY",
+        center,
+        bounds,
+        geometry: feat.geometry,
+      });
+    } else if (geoLevel === "SubMun") {
+      subMunGroups.push({
+        id: code,
+        name: rawName,
+        tag: "Admin Dist.",
+        memberItems: [],
+        center,
+        bounds,
+        geometry: feat.geometry,
+      });
+    }
   }
 
   items.sort((a, b) => compareSubdivisionNames(a.name, b.name));
+  subMunGroups.sort((a, b) => compareSubdivisionNames(a.name, b.name));
+
+  // Assign Manila's barangays to their enclosing SubMun administrative district when available
+  if (subMunGroups.length >= 2) {
+    for (const bgy of items) {
+      for (const dist of subMunGroups) {
+        if (!dist.geometry) continue;
+        if (
+          bgy.center[0] >= dist.bounds[0][0] &&
+          bgy.center[0] <= dist.bounds[1][0] &&
+          bgy.center[1] >= dist.bounds[0][1] &&
+          bgy.center[1] <= dist.bounds[1][1] &&
+          isPointInGeometry(bgy.center[0], bgy.center[1], dist.geometry)
+        ) {
+          dist.memberItems.push(bgy);
+          break;
+        }
+      }
+    }
+  }
 
   const isCity = muni.level === "City" || /\bcity\b/i.test(muni.name);
   return {
@@ -1002,7 +1189,310 @@ export async function loadSubdivisionsForBoundary(
     parentParents,
     childLabel: "Barangays",
     items,
+    supportsDistricts: subMunGroups.length >= 2,
+    districtSchemeKind: subMunGroups.length >= 2 ? "submun" : undefined,
+    districtGroups: subMunGroups.length >= 2 ? subMunGroups : undefined,
   };
+}
+
+/**
+ * Load and color all child subdivision polygons (or grouped Districts) for the active
+ * SubdivisionListResult so the map renders a pastel political subdivision atlas.
+ */
+export async function loadSubdivisionMapOverlay(
+  list: SubdivisionListResult,
+  viewMode: SubdivisionViewMode,
+  signal?: AbortSignal
+): Promise<{
+  overlay: BuiltSubdivisionOverlay;
+  polygonsByItemCode: Map<string, Polygon | MultiPolygon>;
+}> {
+  const polygonsByItemCode = new Map<string, Polygon | MultiPolygon>();
+  const effectiveMode: SubdivisionViewMode =
+    viewMode === "districts" && list.supportsDistricts ? "districts" : "standard";
+
+  // 1. CITY / MUNICIPALITY -> Barangays or SubMun Districts (already in memory!)
+  if (list.parentTier === "city" || list.parentTier === "municipality") {
+    for (const item of list.items) {
+      if (item.geometry) polygonsByItemCode.set(item.code, item.geometry);
+    }
+
+    if (
+      effectiveMode === "districts" &&
+      list.districtSchemeKind === "submun" &&
+      list.districtGroups &&
+      list.districtGroups.length > 0
+    ) {
+      const units: SubdivisionPolygonUnit[] = [];
+      for (const dist of list.districtGroups) {
+        if (!dist.geometry) continue;
+        units.push({
+          code: dist.id,
+          groupCode: dist.id,
+          name: dist.name,
+          groupName: dist.name,
+          mapLabel: formatSubdivisionMapLabel(dist.name),
+          tier: "barangay",
+          geometry: dist.geometry,
+        });
+      }
+      return {
+        overlay: buildSubdivisionOverlay(units, {
+          isDistrictMode: true,
+          dissolveInternalBorders: false,
+        }),
+        polygonsByItemCode,
+      };
+    }
+
+    const units: SubdivisionPolygonUnit[] = [];
+    for (const item of list.items) {
+      if (!item.geometry) continue;
+      units.push({
+        code: item.code,
+        groupCode: item.code,
+        name: item.name,
+        groupName: item.name,
+        mapLabel: formatSubdivisionMapLabel(item.name),
+        tier: item.tier,
+        geometry: item.geometry,
+      });
+    }
+    return {
+      overlay: buildSubdivisionOverlay(units, { isDistrictMode: false }),
+      polygonsByItemCode,
+    };
+  }
+
+  // 2. PROVINCE -> Cities & Municipalities (standard) or Legislative/Board Districts (districts)
+  if (list.parentTier === "province") {
+    const provFc = await fetchPsgcGeojson(
+      `provdists/medres/municities-provdist-${list.parentCode}.0.01.json`,
+      `provdists/lowres/municities-provdist-${list.parentCode}.0.001.json`,
+      signal
+    );
+
+    const itemByCode = new Map(list.items.map((item) => [item.code, item]));
+    const districtByMuniCode = new Map<string, DistrictSubdivisionGroup>();
+    if (effectiveMode === "districts" && list.districtGroups) {
+      for (const group of list.districtGroups) {
+        for (const member of group.memberItems) {
+          districtByMuniCode.set(member.code, group);
+        }
+      }
+    }
+
+    const units: SubdivisionPolygonUnit[] = [];
+    for (const feat of provFc.features) {
+      if (!isPolygonal(feat.geometry)) continue;
+      const code = String(feat.properties?.adm3_psgc ?? "");
+      if (!code) continue;
+      polygonsByItemCode.set(code, feat.geometry);
+
+      const item = itemByCode.get(code);
+      const rawName = String(feat.properties?.adm3_en ?? "").trim();
+      const name = item?.name ?? formatCleanMuniName(rawName);
+      const tier: PlaceTier =
+        item?.tier ??
+        (String(feat.properties?.geo_level ?? "") === "City" ? "city" : "municipality");
+
+      if (effectiveMode === "districts") {
+        const dist = districtByMuniCode.get(code);
+        if (!dist) continue;
+        units.push({
+          code,
+          groupCode: dist.id,
+          name,
+          groupName: dist.name,
+          mapLabel: dist.name,
+          tier,
+          geometry: feat.geometry,
+        });
+      } else {
+        units.push({
+          code,
+          groupCode: code,
+          name,
+          groupName: name,
+          mapLabel: formatSubdivisionMapLabel(name),
+          tier,
+          geometry: feat.geometry,
+        });
+      }
+    }
+
+    return {
+      overlay: buildSubdivisionOverlay(units, {
+        isDistrictMode: effectiveMode === "districts",
+      }),
+      polygonsByItemCode,
+    };
+  }
+
+  // 3. REGION -> Metro Manila (17 cities or 4 NCR Districts) or Regular Region (Provinces)
+  if (list.parentTier === "region") {
+    const isNcr = list.parentCode === "1300000000";
+    if (isNcr && effectiveMode === "districts" && list.districtGroups) {
+      const regFc = await fetchPsgcGeojson(
+        `regions/medres/provdists-region-${list.parentCode}.0.01.json`,
+        `regions/lowres/provdists-region-${list.parentCode}.0.001.json`,
+        signal
+      );
+      const distById = new Map(list.districtGroups.map((d) => [d.id, d]));
+      const units: SubdivisionPolygonUnit[] = [];
+      for (const feat of regFc.features) {
+        if (!isPolygonal(feat.geometry)) continue;
+        const code = String(feat.properties?.adm2_psgc ?? "");
+        const dist = distById.get(code);
+        if (!dist) continue;
+        polygonsByItemCode.set(code, feat.geometry);
+        const labelInfo = NCR_DISTRICT_LABELS[code];
+        units.push({
+          code,
+          groupCode: dist.id,
+          name: dist.name,
+          groupName: dist.name,
+          mapLabel: labelInfo?.mapLabel ?? dist.name,
+          tier: "region",
+          geometry: feat.geometry,
+        });
+      }
+      return {
+        overlay: buildSubdivisionOverlay(units, {
+          isDistrictMode: true,
+          dissolveInternalBorders: false,
+        }),
+        polygonsByItemCode,
+      };
+    }
+
+    if (isNcr) {
+      const ncrDistCodes = ["1303900000", "1307400000", "1307500000", "1307600000"];
+      const fcs = await Promise.all(
+        ncrDistCodes.map((distCode) =>
+          fetchPsgcGeojson(
+            `provdists/medres/municities-provdist-${distCode}.0.01.json`,
+            `provdists/lowres/municities-provdist-${distCode}.0.001.json`,
+            signal
+          )
+        )
+      );
+      const itemByCode = new Map(list.items.map((item) => [item.code, item]));
+      const units: SubdivisionPolygonUnit[] = [];
+      for (const fc of fcs) {
+        for (const feat of fc.features) {
+          if (!isPolygonal(feat.geometry)) continue;
+          const code = String(feat.properties?.adm3_psgc ?? "");
+          if (!code) continue;
+          polygonsByItemCode.set(code, feat.geometry);
+          const item = itemByCode.get(code);
+          const rawName = String(feat.properties?.adm3_en ?? "").trim();
+          const name = item?.name ?? formatCleanMuniName(rawName);
+          const tier: PlaceTier =
+            item?.tier ??
+            (String(feat.properties?.geo_level ?? "") === "City" ? "city" : "municipality");
+          units.push({
+            code,
+            groupCode: code,
+            name,
+            groupName: name,
+            mapLabel: formatSubdivisionMapLabel(name),
+            tier,
+            geometry: feat.geometry,
+          });
+        }
+      }
+      return {
+        overlay: buildSubdivisionOverlay(units, { isDistrictMode: false }),
+        polygonsByItemCode,
+      };
+    }
+
+    const regFc = await fetchPsgcGeojson(
+      `regions/medres/provdists-region-${list.parentCode}.0.01.json`,
+      `regions/lowres/provdists-region-${list.parentCode}.0.001.json`,
+      signal
+    );
+    const itemByCode = new Map(list.items.map((item) => [item.code, item]));
+    const units: SubdivisionPolygonUnit[] = [];
+    for (const feat of regFc.features) {
+      if (!isPolygonal(feat.geometry)) continue;
+      const code = String(feat.properties?.adm2_psgc ?? "");
+      const item = itemByCode.get(code);
+      if (!item) continue;
+      polygonsByItemCode.set(code, feat.geometry);
+      units.push({
+        code,
+        groupCode: code,
+        name: item.name,
+        groupName: item.name,
+        mapLabel: formatSubdivisionMapLabel(item.name),
+        tier: "province",
+        geometry: feat.geometry,
+      });
+    }
+    return {
+      overlay: buildSubdivisionOverlay(units, { isDistrictMode: false }),
+      polygonsByItemCode,
+    };
+  }
+
+  return {
+    overlay: EMPTY_SUBDIVISION_OVERLAY,
+    polygonsByItemCode,
+  };
+}
+
+/**
+ * Build a combined ResolvedPlaceBoundary for a selected District group so the map
+ * can highlight and zoom to the entire district cleanly.
+ */
+export function buildDistrictHighlightBoundary(
+  group: DistrictSubdivisionGroup,
+  list: SubdivisionListResult,
+  polygonsByItemCode: Map<string, Polygon | MultiPolygon>
+): ResolvedPlaceBoundary | null {
+  let geometry: Polygon | MultiPolygon | null =
+    group.geometry ?? polygonsByItemCode.get(group.id) ?? null;
+
+  if (!geometry) {
+    const polyCoords: Position[][][] = [];
+    for (const member of group.memberItems) {
+      const geom = member.geometry ?? polygonsByItemCode.get(member.code);
+      if (!geom) continue;
+      if (geom.type === "Polygon") {
+        polyCoords.push(geom.coordinates);
+      } else {
+        for (const p of geom.coordinates) polyCoords.push(p);
+      }
+    }
+    if (polyCoords.length === 0) return null;
+    geometry =
+      polyCoords.length === 1
+        ? { type: "Polygon", coordinates: polyCoords[0] }
+        : { type: "MultiPolygon", coordinates: polyCoords };
+  }
+
+  const parents: ParentRegionChip[] = [
+    {
+      name: list.parentName,
+      tier: list.parentTier,
+      lng: group.center[0],
+      lat: group.center[1],
+    },
+    ...list.parentParents,
+  ].slice(0, 3);
+
+  return buildResolved({
+    id: `psgc-dist-${group.id}`,
+    psgcCode: group.id,
+    name: `${list.parentName} · ${group.name}`,
+    tier: list.parentTier,
+    geometry,
+    parents,
+    fallbackLng: group.center[0],
+    fallbackLat: group.center[1],
+  });
 }
 
 /**
