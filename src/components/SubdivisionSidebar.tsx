@@ -75,7 +75,12 @@ function formatDistrictSchemeCaption(kind?: DistrictSchemeKind): string {
     case "ncr":
       return "NCR Administrative Districts";
     case "submun":
+    case "city-admin":
       return "City Administrative Districts";
+    case "city-legislative":
+      return "City Legislative Districts";
+    case "city-council":
+      return "City Council Districts";
     default:
       return "Districts";
   }
@@ -568,7 +573,10 @@ export function SubdivisionSidebar({
                               ) : memberCount > 0 ? (
                                 <span>
                                   {memberCount}{" "}
-                                  {list.districtSchemeKind === "submun"
+                                  {list.districtSchemeKind === "submun" ||
+                                  list.districtSchemeKind === "city-admin" ||
+                                  list.districtSchemeKind === "city-legislative" ||
+                                  list.districtSchemeKind === "city-council"
                                     ? memberCount === 1
                                       ? "Brgy"
                                       : "Brgys"

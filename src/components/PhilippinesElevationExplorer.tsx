@@ -2466,7 +2466,7 @@ export function PhilippinesElevationExplorer() {
         }
       }
 
-      // Province / City / Municipality (or fallback Barangay): highlight it on map & keep enclosing parent green border for barangays/cities/municipalities
+      // Province / City / Municipality (or fallback Barangay): highlight it on map & fit camera when drilling into a new parent level
       void selectPlaceTarget(
         {
           name: item.name,
@@ -2476,7 +2476,7 @@ export function PhilippinesElevationExplorer() {
           lat: item.center[1],
         },
         {
-          autoFit: false,
+          autoFit: item.tier !== "barangay",
           parentContextBoundary: keepGreenParentBorder ? currentParentBoundary : null,
         }
       );
