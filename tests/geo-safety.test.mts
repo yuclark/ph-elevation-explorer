@@ -43,6 +43,7 @@ const {
   formatOfficialCityLabel,
   isPointInGeometry,
   loadOfficialBarangaysInBounds,
+  loadSubdivisionMapOverlay,
   loadSubdivisionsForBoundary,
   normalizePsgcName,
   resolvePsgcBoundary,
@@ -56,6 +57,7 @@ const {
 } = await import("../src/lib/subdivision-map.ts");
 const {
   buildPhilippinesMapStyle,
+  CLICKABLE_PLACE_LAYER_IDS,
   getPlaceLayerVisibility,
   LAYER_IDS,
   SUBDIVISION_OVERLAY_LAYER_IDS,
@@ -963,4 +965,118 @@ test("subdivision map toggle controls layer visibility in style and loads provin
   assert.equal(ncrList.supportsDistricts, true);
   assert.equal(ncrList.districtSchemeKind, "ncr");
   assert.equal(ncrList.districtGroups?.length, 4);
+});
+
+test("ph-districts.json cities cover 20 major multi-district cities cleanly and support separate city district color maps", async () => {
+  const baseDir = path.dirname(fileURLToPath(import.meta.url));
+  const psgcIndex = JSON.parse(
+    readFileSync(path.resolve(baseDir, "../public/data/ph-psgc-index.json"), "utf8")
+  );
+  const districtsIndex = JSON.parse(
+    readFileSync(path.resolve(baseDir, "../public/data/ph-districts.json"), "utf8")
+  );
+  setPsgcIndexForTesting(psgcIndex);
+  setDistrictsIndexForTesting(districtsIndex);
+
+  const cities = districtsIndex.cities as Record<
+    string,
+    { name: string; kind: string; districts: Array<{ id: string; name: string; barangayCodes: string[] }> }
+  >;
+  assert.ok(cities, "cities map must exist in ph-districts.json");
+  assert.equal(Object.keys(cities).length, 20);
+
+  let totalCityBgys = 0;
+  for (const [cityCode, rec] of Object.entries(cities)) {
+    assert.ok(rec.districts.length >= 2, `${rec.name} must have >= 2 districts`);
+    const seen = new Set<string>();
+    for (const d of rec.districts) {
+      assert.ok(d.barangayCodes.length >= 1, `Empty district ${d.name} in ${rec.name}`);
+      for (const bgyCode of d.barangayCodes) {
+        assert.equal(seen.has(bgyCode), false, `Duplicate barangay ${bgyCode} in ${rec.name}`);
+        seen.add(bgyCode);
+      }
+    }
+    assert.ok(
+      psgcIndex.municities.some((m: { code: string }) => m.code === cityCode),
+      `Unknown city PSGC code ${cityCode}`
+    );
+    totalCityBgys += seen.size;
+  }
+  assert.equal(totalCityBgys, 1243);
+  assert.equal(cities["730600000"].districts.length, 2); // Cebu City North & South
+  assert.equal(cities["1130700000"].districts.length, 11); // Davao City 11 Admin Districts
+  assert.equal(cities["631000000"].districts.length, 7); // Iloilo City 7 Admin Districts
+  assert.equal(cities["1381300000"].districts.length, 6); // Quezon City 6 Legislative Districts
+
+  // Province labels take priority over OSM island labels so clicking Cebu/Bohol/Palawan opens the province color map
+  assert.ok(
+    CLICKABLE_PLACE_LAYER_IDS.indexOf(LAYER_IDS.placeLabelsProvince) <
+      CLICKABLE_PLACE_LAYER_IDS.indexOf(LAYER_IDS.placeLabelsIsland)
+  );
+
+  // Verify Cebu City builds distinct Barangays vs Districts color maps from its barangay polygons
+  const originalFetch = globalThis.fetch;
+  const cebuDistrict1Sample = cities["730600000"].districts[0].barangayCodes[0];
+  const cebuDistrict2Sample = cities["730600000"].districts[1].barangayCodes[0];
+  const mockCebuBgys = {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        properties: { adm4_psgc: Number(cebuDistrict1Sample), adm4_en: "Apas", geo_level: "Bgy" },
+        geometry: {
+          type: "Polygon",
+          coordinates: [[[123.88, 10.32], [123.90, 10.32], [123.90, 10.34], [123.88, 10.34], [123.88, 10.32]]],
+        },
+      },
+      {
+        type: "Feature",
+        properties: { adm4_psgc: Number(cebuDistrict2Sample), adm4_en: "Guadalupe", geo_level: "Bgy" },
+        geometry: {
+          type: "Polygon",
+          coordinates: [[[123.88, 10.30], [123.90, 10.30], [123.90, 10.32], [123.88, 10.32], [123.88, 10.30]]],
+        },
+      },
+    ],
+  };
+
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify(mockCebuBgys), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    })) as typeof fetch;
+
+  try {
+    const cebuCityList = await loadSubdivisionsForBoundary({
+      id: "psgc-muni-730600000",
+      psgcCode: "730600000",
+      name: "Cebu City",
+      displayName: "Cebu City, Cebu",
+      subtitle: "Cebu",
+      tier: "city",
+      center: [123.89, 10.32],
+      bounds: [[123.76, 10.26], [123.93, 10.49]],
+      geometry: SAMPLE_SQUARE,
+      isApproximate: false,
+      parents: [],
+    });
+    assert.ok(cebuCityList);
+    assert.equal(cebuCityList.supportsDistricts, true);
+    assert.equal(cebuCityList.districtSchemeKind, "city-legislative");
+    assert.equal(cebuCityList.districtGroups?.length, 2);
+
+    const stdMap = await loadSubdivisionMapOverlay(cebuCityList, "standard");
+    assert.equal(stdMap.overlay.labels.features.length, 2);
+    assert.equal(stdMap.overlay.fills.features[0].properties.isDistrict, false);
+
+    const distMap = await loadSubdivisionMapOverlay(cebuCityList, "districts");
+    assert.equal(distMap.overlay.labels.features.length, 2);
+    assert.equal(distMap.overlay.fills.features[0].properties.isDistrict, true);
+    assert.notEqual(
+      distMap.overlay.colorByGroupCode[cebuCityList.districtGroups![0].id],
+      distMap.overlay.colorByGroupCode[cebuCityList.districtGroups![1].id]
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
