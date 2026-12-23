@@ -46,11 +46,20 @@ const {
   loadSubdivisionsForBoundary,
   normalizePsgcName,
   resolvePsgcBoundary,
+  setDistrictsIndexForTesting,
   setPsgcIndexForTesting,
 } = await import("../src/lib/psgc-boundaries.ts");
-const { buildPhilippinesMapStyle, getPlaceLayerVisibility, LAYER_IDS } = await import(
-  "../src/lib/map-style.ts"
-);
+const {
+  assignNonAdjacentColors,
+  buildSubdivisionOverlay,
+  formatSubdivisionMapLabel,
+} = await import("../src/lib/subdivision-map.ts");
+const {
+  buildPhilippinesMapStyle,
+  getPlaceLayerVisibility,
+  LAYER_IDS,
+  SUBDIVISION_OVERLAY_LAYER_IDS,
+} = await import("../src/lib/map-style.ts");
 const {
   buildAccuracyCircleGeoJSON,
   filterAndSmoothLocationFix,
@@ -722,4 +731,236 @@ test("green parent-context boundary layers sit directly beneath selected place l
   assert.ok(parentOutlineIdx >= 0, "selectedParentOutline layer must exist");
   assert.ok(placeFillIdx > parentOutlineIdx, "parent context outline must render beneath selected place");
   assert.equal(parentOutline?.paint?.["line-color"], "#42c987");
+});
+
+test("ph-districts.json covers 100% of all 82 Philippine provinces and all 1,616 provincial LGUs with zero duplicates", () => {
+  const baseDir = path.dirname(fileURLToPath(import.meta.url));
+  const psgcIndex = JSON.parse(
+    readFileSync(path.resolve(baseDir, "../public/data/ph-psgc-index.json"), "utf8")
+  );
+  const districtsIndex = JSON.parse(
+    readFileSync(path.resolve(baseDir, "../public/data/ph-districts.json"), "utf8")
+  );
+
+  const regularProvs = psgcIndex.provdists.filter(
+    (p: { level: string; name: string }) =>
+      p.level === "Prov" && !/Not a Province|Special Geographic/i.test(p.name)
+  );
+  assert.equal(regularProvs.length, 82);
+
+  let totalVerifiedLgus = 0;
+  for (const prov of regularProvs) {
+    const rec = districtsIndex.provinces[prov.code];
+    assert.ok(rec, `Missing province in ph-districts.json: ${prov.name} (${prov.code})`);
+    assert.ok(
+      rec.districts.length >= 2,
+      `Expected at least 2 districts for ${prov.name}, got ${rec.districts.length}`
+    );
+
+    const expectedCodes = new Set(
+      psgcIndex.municities
+        .filter((m: { provCode: string }) => m.provCode === prov.code)
+        .map((m: { code: string }) => m.code)
+    );
+    const seen = new Set<string>();
+    for (const dist of rec.districts) {
+      assert.ok(dist.muniCodes.length >= 1, `Empty district ${dist.name} in ${prov.name}`);
+      for (const c of dist.muniCodes) {
+        assert.equal(seen.has(c), false, `Duplicate LGU ${c} in ${prov.name}`);
+        assert.equal(expectedCodes.has(c), true, `Unknown LGU ${c} in ${prov.name}`);
+        seen.add(c);
+      }
+    }
+    assert.equal(
+      seen.size,
+      expectedCodes.size,
+      `Missing LGUs in ${prov.name}: mapped ${seen.size} vs expected ${expectedCodes.size}`
+    );
+    totalVerifiedLgus += seen.size;
+  }
+
+  assert.equal(totalVerifiedLgus, 1616);
+
+  // Spot check key provinces
+  assert.equal(districtsIndex.provinces["702200000"].districts.length, 10); // Cebu: 7 Leg. + Cebu/Lapu-Lapu/Mandaue
+  assert.equal(districtsIndex.provinces["402100000"].districts.length, 8); // Cavite: 8 Leg.
+  assert.equal(districtsIndex.provinces["401000000"].districts.length, 6); // Batangas: 6 Leg.
+  assert.equal(districtsIndex.provinces["1401100000"].kind, "provincial-board"); // Benguet: 2 Board + Baguio City
+  assert.equal(districtsIndex.provinces["1401100000"].districts.length, 3);
+});
+
+test("subdivision map graph coloring assigns non-adjacent pastel colors and separates district outer/internal borders", () => {
+  const makeSquare = (x0: number, y0: number, x1: number, y1: number) => ({
+    type: "Polygon" as const,
+    coordinates: [
+      [
+        [x0, y0],
+        [x1, y0],
+        [x1, y1],
+        [x0, y1],
+        [x0, y0],
+      ],
+    ],
+  });
+
+  // 2x2 grid of touching polygons: A (NW), B (NE), C (SW), D (SE)
+  const units = [
+    {
+      code: "A",
+      groupCode: "A",
+      name: "Alpha (Pob.)",
+      groupName: "Alpha (Pob.)",
+      mapLabel: formatSubdivisionMapLabel("Alpha (Pob.)"),
+      tier: "municipality" as const,
+      geometry: makeSquare(123.0, 10.1, 123.1, 10.2),
+    },
+    {
+      code: "B",
+      groupCode: "B",
+      name: "Beta",
+      groupName: "Beta",
+      mapLabel: formatSubdivisionMapLabel("Beta"),
+      tier: "municipality" as const,
+      geometry: makeSquare(123.1, 10.1, 123.2, 10.2),
+    },
+    {
+      code: "C",
+      groupCode: "C",
+      name: "Gamma",
+      groupName: "Gamma",
+      mapLabel: formatSubdivisionMapLabel("Gamma"),
+      tier: "municipality" as const,
+      geometry: makeSquare(123.0, 10.0, 123.1, 10.1),
+    },
+    {
+      code: "D",
+      groupCode: "D",
+      name: "Delta",
+      groupName: "Delta",
+      mapLabel: formatSubdivisionMapLabel("Delta"),
+      tier: "municipality" as const,
+      geometry: makeSquare(123.1, 10.0, 123.2, 10.1),
+    },
+  ];
+
+  assert.equal(formatSubdivisionMapLabel("Alpha (Pob.)"), "Alpha");
+  assert.equal(formatSubdivisionMapLabel("Poblacion"), "Poblacion");
+
+  const colors = assignNonAdjacentColors(units);
+  // All 4 share the center vertex (123.1, 10.1), so every pair must get a distinct pastel color
+  assert.equal(new Set(Object.values(colors)).size, 4);
+
+  // District mode: group A+B into 1st District, C+D into 2nd District
+  const districtUnits = units.map((u) => {
+    const isFirst = u.code === "A" || u.code === "B";
+    return {
+      ...u,
+      groupCode: isFirst ? "d1" : "d2",
+      groupName: isFirst ? "1st District" : "2nd District",
+      mapLabel: isFirst ? "1st District" : "2nd District",
+    };
+  });
+
+  const distOverlay = buildSubdivisionOverlay(districtUnits, { isDistrictMode: true });
+  assert.equal(distOverlay.fills.features.length, 4);
+  assert.equal(distOverlay.labels.features.length, 2);
+  assert.notEqual(distOverlay.colorByGroupCode["d1"], distOverlay.colorByGroupCode["d2"]);
+  // Shared edges A|B and C|D must go into internalBorders, while outer perimeter + inter-district boundary go into outerBorders
+  assert.ok(distOverlay.internalBorders.features.length >= 2);
+  assert.ok(distOverlay.outerBorders.features.length >= 2);
+});
+
+test("subdivision map toggle controls layer visibility in style and loads provincial + NCR districts", async () => {
+  const baseDir = path.dirname(fileURLToPath(import.meta.url));
+  setPsgcIndexForTesting(
+    JSON.parse(readFileSync(path.resolve(baseDir, "../public/data/ph-psgc-index.json"), "utf8"))
+  );
+  setDistrictsIndexForTesting(
+    JSON.parse(readFileSync(path.resolve(baseDir, "../public/data/ph-districts.json"), "utf8"))
+  );
+
+  const styleOn = buildPhilippinesMapStyle({
+    contourTileUrl: "https://example.com/{z}/{x}/{y}",
+    basemap: "dark-topo",
+    unit: "m",
+    exaggeration: 1.5,
+    showTerrain: true,
+    showContours: true,
+    showSpotBadges: true,
+    showBuildings: true,
+    showSubdivisionMap: true,
+    clickablePlaces: true,
+  });
+  const styleOff = buildPhilippinesMapStyle({
+    contourTileUrl: "https://example.com/{z}/{x}/{y}",
+    basemap: "dark-topo",
+    unit: "m",
+    exaggeration: 1.5,
+    showTerrain: true,
+    showContours: true,
+    showSpotBadges: true,
+    showBuildings: true,
+    showSubdivisionMap: false,
+    clickablePlaces: true,
+  });
+
+  for (const layerId of SUBDIVISION_OVERLAY_LAYER_IDS) {
+    const onLayer = styleOn.layers.find((l) => l.id === layerId);
+    const offLayer = styleOff.layers.find((l) => l.id === layerId);
+    assert.equal(onLayer?.layout?.visibility, "visible", `${layerId} should be visible when ON`);
+    assert.equal(offLayer?.layout?.visibility, "none", `${layerId} should be hidden when OFF`);
+  }
+
+  // Ensure subdivisionOverlayLabels text-size uses a single top-level zoom interpolate (MapLibre spec requirement)
+  const subLabelLayer = styleOn.layers.find((l) => l.id === LAYER_IDS.subdivisionOverlayLabels) as
+    | { layout?: Record<string, unknown> }
+    | undefined;
+  const textSizeExpr = subLabelLayer?.layout?.["text-size"];
+  assert.ok(Array.isArray(textSizeExpr) && textSizeExpr[0] === "interpolate");
+  const serializedExpr = JSON.stringify(textSizeExpr);
+  assert.equal((serializedExpr.match(/"zoom"/g) ?? []).length, 1);
+
+  // Province (Cebu) exposes Districts toggle with 10 districts
+  const cebuList = await loadSubdivisionsForBoundary({
+    id: "psgc-prov-702200000",
+    psgcCode: "702200000",
+    name: "Cebu",
+    displayName: "Cebu, Central Visayas",
+    subtitle: "Central Visayas",
+    tier: "province",
+    center: [123.85, 10.35],
+    bounds: [
+      [123.29, 9.41],
+      [124.56, 11.52],
+    ],
+    geometry: SAMPLE_SQUARE,
+    isApproximate: false,
+    parents: [],
+  });
+  assert.ok(cebuList);
+  assert.equal(cebuList.supportsDistricts, true);
+  assert.equal(cebuList.districtSchemeKind, "congressional");
+  assert.equal(cebuList.districtGroups?.length, 10);
+
+  // Metro Manila (NCR) exposes 4 official NCR Districts
+  const ncrList = await loadSubdivisionsForBoundary({
+    id: "psgc-reg-1300000000",
+    psgcCode: "1300000000",
+    name: "Metro Manila",
+    displayName: "Metro Manila, Philippines",
+    subtitle: "Philippines",
+    tier: "region",
+    center: [121.02, 14.6],
+    bounds: [
+      [120.9, 14.35],
+      [121.13, 14.78],
+    ],
+    geometry: SAMPLE_SQUARE,
+    isApproximate: false,
+    parents: [],
+  });
+  assert.ok(ncrList);
+  assert.equal(ncrList.supportsDistricts, true);
+  assert.equal(ncrList.districtSchemeKind, "ncr");
+  assert.equal(ncrList.districtGroups?.length, 4);
 });
