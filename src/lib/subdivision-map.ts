@@ -31,7 +31,10 @@ export type DistrictSchemeKind =
   | "congressional"
   | "provincial-board"
   | "ncr"
-  | "submun";
+  | "submun"
+  | "city-legislative"
+  | "city-admin"
+  | "city-council";
 
 export interface DistrictEntry {
   id: string;
@@ -47,9 +50,23 @@ export interface ProvinceDistrictsRecord {
   districts: DistrictEntry[];
 }
 
+export interface CityDistrictEntry {
+  id: string;
+  name: string;
+  tag: string;
+  barangayCodes: string[];
+}
+
+export interface CityDistrictsRecord {
+  name: string;
+  kind: "city-legislative" | "city-admin" | "city-council";
+  districts: CityDistrictEntry[];
+}
+
 export interface PhilippineDistrictsIndex {
   version: string;
   provinces: Record<string, ProvinceDistrictsRecord>;
+  cities?: Record<string, CityDistrictsRecord>;
 }
 
 export interface SubdivisionPolygonUnit {

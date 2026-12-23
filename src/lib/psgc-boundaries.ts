@@ -450,8 +450,6 @@ export async function resolvePsgcBoundary(
   target: ClickedPlaceTarget,
   signal?: AbortSignal
 ): Promise<ResolvedPlaceBoundary | null> {
-  if (target.tier === "island") return null;
-
   if (target.psgcCode && target.tier === "barangay") {
     const cachedBgy = getOfficialBarangayBoundaryByCode(target.psgcCode);
     if (cachedBgy) return cachedBgy;
@@ -498,22 +496,23 @@ export async function resolvePsgcBoundary(
     });
   }
 
-  // 2. PROVINCE
-  if (target.tier === "province") {
+  // 2. PROVINCE (also match island-provinces when OSM island labels overlap e.g. Cebu, Bohol, Palawan)
+  if (target.tier === "province" || target.tier === "island") {
     let bestProv: PsgcProvDistEntry | null = null;
     let bestScore = -Infinity;
 
     for (const p of index.provdists) {
       if (isNcrDistrict(p)) continue;
       const strength = nameMatchStrength(p.name, target.name);
-      if (strength === 0) continue;
+      // For OSM island labels, require an exact province-name match (e.g. "Bohol", "Cebu", "Palawan")
+      if (target.tier === "island" ? strength < 3 : strength === 0) continue;
 
       const edgeKm = distancePointToBboxKm(
         target.lng,
         target.lat,
         toSouthNorthWestEast(p.bbox)
       );
-      if (edgeKm > 80) continue;
+      if (edgeKm > (target.tier === "island" ? 40 : 80)) continue;
 
       const score = strength * 100 - edgeKm;
       if (score > bestScore) {
@@ -1181,6 +1180,48 @@ export async function loadSubdivisionsForBoundary(
     }
   }
 
+  let cityDistrictGroups: DistrictSubdivisionGroup[] | undefined =
+    subMunGroups.length >= 2 ? subMunGroups : undefined;
+  let cityDistrictSchemeKind: DistrictSchemeKind | undefined =
+    subMunGroups.length >= 2 ? "submun" : undefined;
+
+  if (!cityDistrictGroups) {
+    try {
+      const distIdx = await loadDistrictsIndex(signal);
+      const cityDistRec = distIdx.cities?.[muni.code];
+      if (cityDistRec && cityDistRec.districts.length >= 2) {
+        const bgyByCode = new Map(items.map((b) => [b.code, b]));
+        const fallbackBounds = bboxToCenterAndBounds(muni.bbox).bounds;
+        const built = cityDistRec.districts
+          .map((d): DistrictSubdivisionGroup | null => {
+            const memberItems = d.barangayCodes
+              .map((c) => bgyByCode.get(c))
+              .filter((x): x is SubdivisionItem => Boolean(x))
+              .sort((a, b) => compareSubdivisionNames(a.name, b.name));
+            if (memberItems.length === 0) return null;
+            const { bounds, center } = combineItemBounds(memberItems, fallbackBounds);
+            return {
+              id: d.id,
+              name: d.name,
+              tag: d.tag,
+              memberItems,
+              center,
+              bounds,
+            };
+          })
+          .filter((x): x is DistrictSubdivisionGroup => Boolean(x));
+
+        if (built.length >= 2) {
+          cityDistrictGroups = built;
+          cityDistrictSchemeKind = cityDistRec.kind;
+        }
+      }
+    } catch (err) {
+      if ((err as Error).name === "AbortError") throw err;
+      // Non-fatal: continue with Barangays list
+    }
+  }
+
   const isCity = muni.level === "City" || /\bcity\b/i.test(muni.name);
   return {
     parentCode: muni.code,
@@ -1189,9 +1230,9 @@ export async function loadSubdivisionsForBoundary(
     parentParents,
     childLabel: "Barangays",
     items,
-    supportsDistricts: subMunGroups.length >= 2,
-    districtSchemeKind: subMunGroups.length >= 2 ? "submun" : undefined,
-    districtGroups: subMunGroups.length >= 2 ? subMunGroups : undefined,
+    supportsDistricts: Boolean(cityDistrictGroups && cityDistrictGroups.length >= 2),
+    districtSchemeKind: cityDistrictSchemeKind,
+    districtGroups: cityDistrictGroups,
   };
 }
 
@@ -1211,7 +1252,7 @@ export async function loadSubdivisionMapOverlay(
   const effectiveMode: SubdivisionViewMode =
     viewMode === "districts" && list.supportsDistricts ? "districts" : "standard";
 
-  // 1. CITY / MUNICIPALITY -> Barangays or SubMun Districts (already in memory!)
+  // 1. CITY / MUNICIPALITY -> Barangays, SubMun Districts (Manila), or Barangay-Grouped City Districts
   if (list.parentTier === "city" || list.parentTier === "municipality") {
     for (const item of list.items) {
       if (item.geometry) polygonsByItemCode.set(item.code, item.geometry);
@@ -1219,27 +1260,53 @@ export async function loadSubdivisionMapOverlay(
 
     if (
       effectiveMode === "districts" &&
-      list.districtSchemeKind === "submun" &&
       list.districtGroups &&
       list.districtGroups.length > 0
     ) {
+      if (list.districtSchemeKind === "submun") {
+        const units: SubdivisionPolygonUnit[] = [];
+        for (const dist of list.districtGroups) {
+          if (!dist.geometry) continue;
+          units.push({
+            code: dist.id,
+            groupCode: dist.id,
+            name: dist.name,
+            groupName: dist.name,
+            mapLabel: formatSubdivisionMapLabel(dist.name),
+            tier: "barangay",
+            geometry: dist.geometry,
+          });
+        }
+        return {
+          overlay: buildSubdivisionOverlay(units, {
+            isDistrictMode: true,
+            dissolveInternalBorders: false,
+          }),
+          polygonsByItemCode,
+        };
+      }
+
+      // Barangay-grouped City Districts (Cebu City, Davao City, Iloilo City, Quezon City, Makati, Taguig, etc.)
       const units: SubdivisionPolygonUnit[] = [];
       for (const dist of list.districtGroups) {
-        if (!dist.geometry) continue;
-        units.push({
-          code: dist.id,
-          groupCode: dist.id,
-          name: dist.name,
-          groupName: dist.name,
-          mapLabel: formatSubdivisionMapLabel(dist.name),
-          tier: "barangay",
-          geometry: dist.geometry,
-        });
+        for (const member of dist.memberItems) {
+          const geom = member.geometry ?? polygonsByItemCode.get(member.code);
+          if (!geom) continue;
+          units.push({
+            code: member.code,
+            groupCode: dist.id,
+            name: member.name,
+            groupName: dist.name,
+            mapLabel: dist.name,
+            tier: "barangay",
+            geometry: geom,
+          });
+        }
       }
       return {
         overlay: buildSubdivisionOverlay(units, {
           isDistrictMode: true,
-          dissolveInternalBorders: false,
+          dissolveInternalBorders: true,
         }),
         polygonsByItemCode,
       };
