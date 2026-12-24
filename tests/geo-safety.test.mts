@@ -68,7 +68,9 @@ const {
   buildPhilippinesMapStyle,
   CLICKABLE_PLACE_LAYER_IDS,
   getPlaceLayerVisibility,
+  getPlaceTierColor,
   LAYER_IDS,
+  MAP_PLACE_LABEL_COLORS,
   SUBDIVISION_OVERLAY_LAYER_IDS,
 } = await import("../src/lib/map-style.ts");
 const {
@@ -1359,4 +1361,40 @@ test("clicking a district loads encompassing barangays and builds a labeled past
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("map place labels assign distinct color codes for provinces, cities, towns, and barangays, with plain white for landmarks", () => {
+  const style = buildPhilippinesMapStyle({
+    contourTileUrl: "https://example.com/{z}/{x}/{y}",
+    basemap: "dark-topo",
+    unit: "m",
+    exaggeration: 1.5,
+    showTerrain: true,
+    showContours: true,
+    showSpotBadges: true,
+    showBuildings: true,
+    showSubdivisionMap: true,
+    clickablePlaces: true,
+  });
+
+  const getTextColor = (id: string) =>
+    (style.layers.find((l) => l.id === id) as { paint?: Record<string, unknown> } | undefined)
+      ?.paint?.["text-color"];
+
+  assert.equal(getTextColor(LAYER_IDS.placeLabelsProvince), MAP_PLACE_LABEL_COLORS.province);
+  assert.equal(getTextColor(LAYER_IDS.provincesOnlyLabels), MAP_PLACE_LABEL_COLORS.province);
+  assert.equal(getTextColor(LAYER_IDS.placeLabelsCity), MAP_PLACE_LABEL_COLORS.city);
+  assert.equal(getTextColor(LAYER_IDS.officialCityLabels), MAP_PLACE_LABEL_COLORS.city);
+  assert.equal(getTextColor(LAYER_IDS.placeLabelsTown), MAP_PLACE_LABEL_COLORS.municipality);
+  assert.equal(getTextColor(LAYER_IDS.placeLabelsBarangay), MAP_PLACE_LABEL_COLORS.barangay);
+  assert.equal(getTextColor(LAYER_IDS.officialBarangayLabels), MAP_PLACE_LABEL_COLORS.barangay);
+  assert.equal(getTextColor(LAYER_IDS.placeLabelsIsland), "#ffffff");
+
+  // Every administrative tier and landmarks must have a distinct color
+  const uniqueColors = new Set(Object.values(MAP_PLACE_LABEL_COLORS));
+  assert.equal(uniqueColors.size, 5);
+  assert.equal(getPlaceTierColor("city"), MAP_PLACE_LABEL_COLORS.city);
+  assert.equal(getPlaceTierColor("barangay"), MAP_PLACE_LABEL_COLORS.barangay);
+  assert.equal(getPlaceTierColor("island"), "#ffffff");
+  assert.equal(getPlaceTierColor("place"), "#ffffff");
 });
