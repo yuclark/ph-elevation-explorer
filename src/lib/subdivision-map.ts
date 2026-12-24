@@ -25,6 +25,9 @@ export const SUBDIVISION_PASTEL_PALETTE = [
   "#e4d1dc", // Soft dusty mauve (high-degree fallback)
 ] as const;
 
+/** Neutral cartographic stone for special non-barangay enclaves & unsubdivided parent areas */
+export const SUBDIVISION_NEUTRAL_AREA_COLOR = "#d3d5d6";
+
 export type SubdivisionViewMode = "standard" | "districts";
 
 export type DistrictSchemeKind =
@@ -82,6 +85,12 @@ export interface SubdivisionPolygonUnit {
   mapLabel: string;
   tier: PlaceTier;
   geometry: Polygon | MultiPolygon;
+  /** Individual area 2024 PSA population (e.g. barangay or city/municipality total) */
+  population?: number | null;
+  /** Group total 2024 PSA population (e.g. district sum in districts mode) */
+  groupPopulation?: number | null;
+  /** True for special non-barangay enclaves (e.g. Manila North Cemetery, Tutuban Mall) */
+  isSpecialArea?: boolean;
 }
 
 export interface SubdivisionFillProperties {
@@ -92,6 +101,9 @@ export interface SubdivisionFillProperties {
   tier: PlaceTier;
   color: string;
   isDistrict: boolean;
+  isSpecialArea?: boolean;
+  population?: number;
+  groupPopulation?: number;
 }
 
 export interface SubdivisionBorderProperties {
@@ -105,6 +117,7 @@ export interface SubdivisionLabelProperties {
   label: string;
   tier: PlaceTier;
   isDistrict: boolean;
+  isSpecialArea?: boolean;
 }
 
 export type SubdivisionFillCollection = FeatureCollection<
@@ -612,7 +625,13 @@ export function buildSubdivisionOverlay(
   }
 
   const dissolveInternal = options.dissolveInternalBorders ?? options.isDistrictMode;
-  const colorByGroupCode = assignNonAdjacentColors(units);
+  const colorableUnits = units.filter((u) => !u.isSpecialArea);
+  const colorByGroupCode = assignNonAdjacentColors(colorableUnits);
+  for (const unit of units) {
+    if (unit.isSpecialArea) {
+      colorByGroupCode[unit.groupCode] = SUBDIVISION_NEUTRAL_AREA_COLOR;
+    }
+  }
   const { outerBorders, internalBorders } = buildBordersFromUnits(
     units,
     dissolveInternal
@@ -629,36 +648,53 @@ export function buildSubdivisionOverlay(
       tier: PlaceTier;
       point: [number, number];
       area: number;
+      isSpecialArea: boolean;
     }
   >();
 
   for (const unit of units) {
-    const color = colorByGroupCode[unit.groupCode] ?? SUBDIVISION_PASTEL_PALETTE[0];
+    const isSpecial = Boolean(unit.isSpecialArea);
+    const color = isSpecial
+      ? SUBDIVISION_NEUTRAL_AREA_COLOR
+      : colorByGroupCode[unit.groupCode] ?? SUBDIVISION_PASTEL_PALETTE[0];
+    const props: SubdivisionFillProperties = {
+      code: unit.code,
+      groupCode: unit.groupCode,
+      name: unit.name,
+      groupName: unit.groupName,
+      tier: unit.tier,
+      color,
+      isDistrict: options.isDistrictMode && !isSpecial,
+      isSpecialArea: isSpecial,
+    };
+    if (typeof unit.population === "number" && Number.isFinite(unit.population)) {
+      props.population = Math.round(unit.population);
+    }
+    if (
+      typeof unit.groupPopulation === "number" &&
+      Number.isFinite(unit.groupPopulation)
+    ) {
+      props.groupPopulation = Math.round(unit.groupPopulation);
+    }
+
     fillFeatures.push({
       type: "Feature",
       geometry: unit.geometry,
-      properties: {
-        code: unit.code,
-        groupCode: unit.groupCode,
-        name: unit.name,
-        groupName: unit.groupName,
-        tier: unit.tier,
-        color,
-        isDistrict: options.isDistrictMode,
-      },
+      properties: props,
     });
 
     const { point, area } = computeVisualLabelPoint(unit.geometry);
     const existing = bestLabelByGroup.get(unit.groupCode);
     if (!existing || area > existing.area) {
       bestLabelByGroup.set(unit.groupCode, {
-        code: options.isDistrictMode ? unit.groupCode : unit.code,
+        code: options.isDistrictMode && !isSpecial ? unit.groupCode : unit.code,
         groupCode: unit.groupCode,
         name: unit.groupName,
         label: unit.mapLabel,
         tier: unit.tier,
         point,
         area,
+        isSpecialArea: isSpecial,
       });
     }
   }
@@ -677,7 +713,8 @@ export function buildSubdivisionOverlay(
         name: entry.name,
         label: entry.label,
         tier: entry.tier,
-        isDistrict: options.isDistrictMode,
+        isDistrict: options.isDistrictMode && !entry.isSpecialArea,
+        isSpecialArea: entry.isSpecialArea,
       },
     });
   }

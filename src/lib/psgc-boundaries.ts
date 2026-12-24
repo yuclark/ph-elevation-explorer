@@ -16,9 +16,42 @@ import {
   type SubdivisionPolygonUnit,
   type SubdivisionViewMode,
 } from "./subdivision-map";
+import {
+  loadPopulationSummary,
+  loadRegionBarangayPopulations,
+  lookupBarangayPopulation,
+  lookupSummaryPopulation,
+  sumMemberPopulations,
+  type PopulationSummaryData,
+  type RegionBarangayPopulationMap,
+} from "./ph-population";
 
 const PSGC_GEOJSON_BASE =
   "https://raw.githubusercontent.com/faeldon/philippines-json-maps/master/latest/geojson";
+const PSGC_HIRES_GEOJSON_BASE =
+  "https://raw.githubusercontent.com/faeldon/philippines-json-maps/2023-4q/2023/geojson";
+
+const PSGC_2026_TO_2023_PREFIXES: ReadonlyArray<
+  readonly [code2026: string, code2023: string, reg2026: string, reg2023: string]
+> = [
+  ["18045", "6045", "1800000000", "600000000"],
+  ["18302", "6302", "1800000000", "600000000"],
+  ["18046", "7046", "1800000000", "700000000"],
+  ["18061", "7061", "1800000000", "700000000"],
+  ["9066", "19066", "900000000", "1900000000"],
+];
+
+// Regions whose province composition changed between 2023-4q and 2026-3q (NIR creation & Sulu transfer)
+const REGIONS_CHANGED_IN_2026 = new Set([
+  "600000000",
+  "700000000",
+  "900000000",
+  "1800000000",
+  "1900000000",
+]);
+
+// Municipalities with newly created 2024-2026 barangays present only in latest (2026-3q)
+const MUNIS_LATEST_ONLY = new Set(["1903617000", "1206318000"]);
 
 const FETCH_TIMEOUT_MS = 12_000;
 const MAX_GEOJSON_CACHE = 40;
@@ -161,11 +194,123 @@ export function setDistrictsIndexForTesting(index: PhilippineDistrictsIndex | nu
   cachedDistrictsIndex = index;
 }
 
+export function resolveHiresGeojsonSpec(medresRelPath: string): {
+  hiresUrl: string;
+  remap2023To2026?: readonly [code2026: string, code2023: string, reg2026: string, reg2023: string];
+} | null {
+  if (!medresRelPath.includes("/medres/") || !medresRelPath.endsWith(".0.01.json")) {
+    return null;
+  }
+
+  // Keep region-level province collections on latest/medres for regions reorganized in 2024-2026
+  const regMatch = /^regions\/medres\/provdists-region-(\d+)\.0\.01\.json$/.exec(medresRelPath);
+  if (regMatch) {
+    if (REGIONS_CHANGED_IN_2026.has(regMatch[1])) return null;
+    return {
+      hiresUrl: `${PSGC_HIRES_GEOJSON_BASE}/regions/hires/provdists-region-${regMatch[1]}.0.1.json`,
+    };
+  }
+
+  // Province -> Cities/Municipalities
+  const provMatch = /^provdists\/medres\/municities-provdist-(\d+)\.0\.01\.json$/.exec(
+    medresRelPath
+  );
+  if (provMatch) {
+    const code = provMatch[1];
+    // SGA BARMM was reorganized into 8 municipalities in 2024; prefer latest
+    if (code === "1999900000") return null;
+    for (const mapping of PSGC_2026_TO_2023_PREFIXES) {
+      if (code.startsWith(mapping[0])) {
+        const code2023 = mapping[1] + code.slice(mapping[0].length);
+        return {
+          hiresUrl: `${PSGC_HIRES_GEOJSON_BASE}/provdists/hires/municities-provdist-${code2023}.0.1.json`,
+          remap2023To2026: mapping,
+        };
+      }
+    }
+    return {
+      hiresUrl: `${PSGC_HIRES_GEOJSON_BASE}/provdists/hires/municities-provdist-${code}.0.1.json`,
+    };
+  }
+
+  // City/Municipality -> Barangays
+  const muniMatch = /^municities\/medres\/bgysubmuns-municity-(\d+)\.0\.01\.json$/.exec(
+    medresRelPath
+  );
+  if (muniMatch) {
+    const code = muniMatch[1];
+    if (MUNIS_LATEST_ONLY.has(code) || code.startsWith("19999")) return null;
+    for (const mapping of PSGC_2026_TO_2023_PREFIXES) {
+      if (code.startsWith(mapping[0])) {
+        const code2023 = mapping[1] + code.slice(mapping[0].length);
+        return {
+          hiresUrl: `${PSGC_HIRES_GEOJSON_BASE}/municities/hires/bgysubmuns-municity-${code2023}.0.1.json`,
+          remap2023To2026: mapping,
+        };
+      }
+    }
+    return {
+      hiresUrl: `${PSGC_HIRES_GEOJSON_BASE}/municities/hires/bgysubmuns-municity-${code}.0.1.json`,
+    };
+  }
+
+  return null;
+}
+
+function remap2023CollectionTo2026(
+  fc: PsgcCollection,
+  mapping: readonly [code2026: string, code2023: string, reg2026: string, reg2023: string]
+): PsgcCollection {
+  const [prefix2026, prefix2023, reg2026, reg2023] = mapping;
+  const rewrite = (val: number | string | undefined): number | string | undefined => {
+    if (val === undefined || val === null) return val;
+    const s = String(val);
+    if (s === reg2023) return reg2026;
+    if (s.startsWith(prefix2023)) return prefix2026 + s.slice(prefix2023.length);
+    return val;
+  };
+  return {
+    type: "FeatureCollection",
+    features: fc.features.map((feat) => ({
+      ...feat,
+      properties: {
+        ...feat.properties,
+        adm1_psgc: rewrite(feat.properties?.adm1_psgc),
+        adm2_psgc: rewrite(feat.properties?.adm2_psgc),
+        adm3_psgc: rewrite(feat.properties?.adm3_psgc),
+        adm4_psgc: rewrite(feat.properties?.adm4_psgc),
+      },
+    })),
+  };
+}
+
 async function fetchPsgcGeojson(
   primaryRelPath: string,
   fallbackRelPath?: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: { preferHires?: boolean }
 ): Promise<PsgcCollection> {
+  const preferHires = options?.preferHires ?? true;
+  const hiresSpec = preferHires ? resolveHiresGeojsonSpec(primaryRelPath) : null;
+
+  if (hiresSpec) {
+    const cacheKey = `hires:${primaryRelPath}`;
+    const cachedHires = getCachedGeojson(cacheKey);
+    if (cachedHires) return cachedHires;
+
+    try {
+      const raw = await fetchJsonWithTimeout<PsgcCollection>(hiresSpec.hiresUrl, signal);
+      const data = hiresSpec.remap2023To2026
+        ? remap2023CollectionTo2026(raw, hiresSpec.remap2023To2026)
+        : raw;
+      setCachedGeojson(cacheKey, data);
+      return data;
+    } catch (err) {
+      if ((err as Error).name === "AbortError") throw err;
+      // Fall through cleanly to latest/medres
+    }
+  }
+
   const primaryUrl = `${PSGC_GEOJSON_BASE}/${primaryRelPath}`;
   const cached = getCachedGeojson(primaryUrl);
   if (cached) return cached;
@@ -368,10 +513,12 @@ export interface SubdivisionItem {
   code: string;
   name: string;
   tier: PlaceTier;
-  levelTag: string; // "PROV" | "CITY" | "MUN" | "BRGY"
+  levelTag: string; // "PROV" | "CITY" | "MUN" | "BRGY" | "AREA"
   center: [number, number]; // [lng, lat]
   bounds: [[number, number], [number, number]];
   geometry?: Polygon | MultiPolygon;
+  population?: number | null;
+  isSpecialArea?: boolean;
 }
 
 export interface DistrictSubdivisionGroup {
@@ -383,6 +530,7 @@ export interface DistrictSubdivisionGroup {
   center: [number, number];
   bounds: [[number, number], [number, number]];
   geometry?: Polygon | MultiPolygon;
+  population?: number | null;
 }
 
 export interface SubdivisionListResult {
@@ -390,8 +538,10 @@ export interface SubdivisionListResult {
   parentName: string;
   parentTier: PlaceTier;
   parentParents: ParentRegionChip[];
+  parentPopulation?: number | null;
   childLabel: string; // e.g. "Provinces" | "Cities & Municipalities" | "Barangays"
   items: SubdivisionItem[];
+  specialAreas?: SubdivisionItem[];
   supportsDistricts?: boolean;
   districtSchemeKind?: DistrictSchemeKind;
   districtGroups?: DistrictSubdivisionGroup[];
@@ -917,6 +1067,12 @@ export async function loadSubdivisionsForBoundary(
   const index = await loadPsgcIndex(signal);
   const regionByCode = new Map(index.regions.map((r) => [r.code, r]));
   const provByCode = new Map(index.provdists.map((p) => [p.code, p]));
+  let popSummary: PopulationSummaryData | null = null;
+  try {
+    popSummary = await loadPopulationSummary(signal);
+  } catch (err) {
+    if ((err as Error).name === "AbortError") throw err;
+  }
 
   // REGION -> Provinces (or directly Cities & Municipalities for Metro Manila / NCR)
   if (boundary.tier === "region") {
@@ -937,6 +1093,11 @@ export async function loadSubdivisionsForBoundary(
             levelTag: isCity ? "CITY" : "MUN",
             center,
             bounds,
+            population: lookupSummaryPopulation(
+              popSummary,
+              isCity ? "city" : "municipality",
+              m.code
+            ),
           };
         })
         .sort((a, b) => compareSubdivisionNames(a.name, b.name));
@@ -960,6 +1121,9 @@ export async function loadSubdivisionsForBoundary(
             memberItems,
             center,
             bounds,
+            population:
+              sumMemberPopulations(memberItems) ??
+              lookupSummaryPopulation(popSummary, "province", dist.code),
           };
         });
 
@@ -968,6 +1132,9 @@ export async function loadSubdivisionsForBoundary(
         parentName: "Metro Manila",
         parentTier: "region",
         parentParents: [],
+        parentPopulation:
+          lookupSummaryPopulation(popSummary, "region", reg.code) ??
+          sumMemberPopulations(ncrMunis),
         childLabel: "Cities & Municipalities",
         items: ncrMunis,
         supportsDistricts: ncrDistGroups.length > 0,
@@ -980,6 +1147,14 @@ export async function loadSubdivisionsForBoundary(
       .filter((p) => p.regCode === reg.code && !isNcrDistrict(p))
       .map((p): SubdivisionItem => {
         const { center, bounds } = bboxToCenterAndBounds(p.bbox);
+        const childMuniPop = sumMemberPopulations(
+          index.municities
+            .filter((m) => m.provCode === p.code)
+            .map((m) => ({
+              population: lookupSummaryPopulation(popSummary, "municipality", m.code),
+            }))
+        );
+        const directProvPop = lookupSummaryPopulation(popSummary, "province", p.code);
         return {
           code: p.code,
           name: p.name,
@@ -987,6 +1162,10 @@ export async function loadSubdivisionsForBoundary(
           levelTag: "PROV",
           center,
           bounds,
+          population:
+            childMuniPop !== null && (directProvPop === null || childMuniPop > directProvPop)
+              ? childMuniPop
+              : directProvPop,
         };
       })
       .sort((a, b) => compareSubdivisionNames(a.name, b.name));
@@ -996,6 +1175,9 @@ export async function loadSubdivisionsForBoundary(
       parentName: formatCleanRegionName(reg.name),
       parentTier: "region",
       parentParents: [],
+      parentPopulation:
+        lookupSummaryPopulation(popSummary, "region", reg.code) ??
+        sumMemberPopulations(provs),
       childLabel: "Provinces",
       items: provs,
       supportsDistricts: false,
@@ -1031,6 +1213,11 @@ export async function loadSubdivisionsForBoundary(
           levelTag: isCity ? "CITY" : "MUN",
           center,
           bounds,
+          population: lookupSummaryPopulation(
+            popSummary,
+            isCity ? "city" : "municipality",
+            m.code
+          ),
         };
       })
       .sort((a, b) => compareSubdivisionNames(a.name, b.name));
@@ -1059,6 +1246,7 @@ export async function loadSubdivisionsForBoundary(
               memberItems,
               center,
               bounds,
+              population: sumMemberPopulations(memberItems),
             };
           })
           .filter((x): x is DistrictSubdivisionGroup => Boolean(x));
@@ -1073,11 +1261,18 @@ export async function loadSubdivisionsForBoundary(
       // Non-fatal: continue with standard Cities & Municipalities list
     }
 
+    const directProvPop = lookupSummaryPopulation(popSummary, "province", prov.code);
+    const sumMuniPop = sumMemberPopulations(munis);
+
     return {
       parentCode: prov.code,
       parentName: prov.name,
       parentTier: "province",
       parentParents,
+      parentPopulation:
+        sumMuniPop !== null && (directProvPop === null || sumMuniPop > directProvPop)
+          ? sumMuniPop
+          : directProvPop,
       childLabel: "Cities & Municipalities",
       items: munis,
       supportsDistricts: Boolean(districtGroups && districtGroups.length >= 2),
@@ -1090,11 +1285,38 @@ export async function loadSubdivisionsForBoundary(
   const muni = findPsgcMuniCityForBoundary(index, boundary);
   if (!muni) return null;
 
-  const bgyFc = await fetchPsgcGeojson(
-    `municities/medres/bgysubmuns-municity-${muni.code}.0.01.json`,
-    `municities/lowres/bgysubmuns-municity-${muni.code}.0.001.json`,
-    signal
-  );
+  const [bgyFc, regBgyPops] = await Promise.all([
+    fetchPsgcGeojson(
+      `municities/medres/bgysubmuns-municity-${muni.code}.0.01.json`,
+      `municities/lowres/bgysubmuns-municity-${muni.code}.0.001.json`,
+      signal
+    ),
+    loadRegionBarangayPopulations(muni.regCode, signal).catch((err): RegionBarangayPopulationMap => {
+      if ((err as Error).name === "AbortError") throw err;
+      return {};
+    }),
+  ]);
+
+  // City of Manila's 14 SubMun district polygons live in latest/medres while 2023-4q hires has sharper barangays
+  let extraSubMunFeatures: PsgcFeature[] = [];
+  if (
+    muni.code === "1380600000" &&
+    !bgyFc.features.some((f) => String(f.properties?.geo_level ?? "") === "SubMun")
+  ) {
+    try {
+      const latestManila = await fetchPsgcGeojson(
+        `municities/medres/bgysubmuns-municity-${muni.code}.0.01.json`,
+        undefined,
+        signal,
+        { preferHires: false }
+      );
+      extraSubMunFeatures = latestManila.features.filter(
+        (f) => String(f.properties?.geo_level ?? "") === "SubMun"
+      );
+    } catch (err) {
+      if ((err as Error).name === "AbortError") throw err;
+    }
+  }
 
   const prov = provByCode.get(muni.provCode);
   const reg = regionByCode.get(muni.regCode);
@@ -1122,10 +1344,16 @@ export async function loadSubdivisionsForBoundary(
   ];
 
   const items: SubdivisionItem[] = [];
+  const specialAreas: SubdivisionItem[] = [];
   const subMunGroups: DistrictSubdivisionGroup[] = [];
-  for (const feat of bgyFc.features) {
+  const combinedFeatures =
+    extraSubMunFeatures.length > 0
+      ? [...bgyFc.features, ...extraSubMunFeatures]
+      : bgyFc.features;
+
+  for (const feat of combinedFeatures) {
     if (!isPolygonal(feat.geometry)) continue;
-    const geoLevel = String(feat.properties?.geo_level ?? "");
+    const geoLevel = String(feat.properties?.geo_level ?? "").trim();
     const rawName = String(feat.properties?.adm4_en ?? "").trim();
     if (!rawName) continue;
     const code = String(feat.properties?.adm4_psgc ?? rawName);
@@ -1144,6 +1372,7 @@ export async function loadSubdivisionsForBoundary(
         center,
         bounds,
         geometry: feat.geometry,
+        population: lookupBarangayPopulation(regBgyPops, code),
       });
     } else if (geoLevel === "SubMun") {
       subMunGroups.push({
@@ -1154,6 +1383,20 @@ export async function loadSubdivisionsForBoundary(
         center,
         bounds,
         geometry: feat.geometry,
+      });
+    } else {
+      // Non-barangay special enclaves inside city boundaries (e.g., Manila North Cemetery, Tutuban Mall)
+      const shortName = rawName.replace(/\s*\(Claimed by[^)]*\)\s*/i, "").trim() || rawName;
+      specialAreas.push({
+        code,
+        name: shortName,
+        tier: "place",
+        levelTag: "AREA",
+        center,
+        bounds,
+        geometry: feat.geometry,
+        population: lookupBarangayPopulation(regBgyPops, code),
+        isSpecialArea: true,
       });
     }
   }
@@ -1177,6 +1420,9 @@ export async function loadSubdivisionsForBoundary(
           break;
         }
       }
+    }
+    for (const dist of subMunGroups) {
+      dist.population = sumMemberPopulations(dist.memberItems);
     }
   }
 
@@ -1207,6 +1453,7 @@ export async function loadSubdivisionsForBoundary(
               memberItems,
               center,
               bounds,
+              population: sumMemberPopulations(memberItems),
             };
           })
           .filter((x): x is DistrictSubdivisionGroup => Boolean(x));
@@ -1228,8 +1475,12 @@ export async function loadSubdivisionsForBoundary(
     parentName: formatCleanMuniName(muni.name),
     parentTier: isCity ? "city" : "municipality",
     parentParents,
+    parentPopulation:
+      lookupSummaryPopulation(popSummary, isCity ? "city" : "municipality", muni.code) ??
+      sumMemberPopulations(items),
     childLabel: "Barangays",
     items,
+    specialAreas: specialAreas.length > 0 ? specialAreas : undefined,
     supportsDistricts: Boolean(cityDistrictGroups && cityDistrictGroups.length >= 2),
     districtSchemeKind: cityDistrictSchemeKind,
     districtGroups: cityDistrictGroups,
@@ -1275,6 +1526,8 @@ export async function loadSubdivisionMapOverlay(
             mapLabel: formatSubdivisionMapLabel(dist.name),
             tier: "barangay",
             geometry: dist.geometry,
+            population: dist.population,
+            groupPopulation: dist.population,
           });
         }
         return {
@@ -1300,6 +1553,24 @@ export async function loadSubdivisionMapOverlay(
             mapLabel: dist.name,
             tier: "barangay",
             geometry: geom,
+            population: member.population,
+            groupPopulation: dist.population,
+          });
+        }
+      }
+      if (list.specialAreas) {
+        for (const area of list.specialAreas) {
+          if (!area.geometry) continue;
+          units.push({
+            code: area.code,
+            groupCode: area.code,
+            name: area.name,
+            groupName: area.name,
+            mapLabel: area.name,
+            tier: "place",
+            geometry: area.geometry,
+            population: area.population,
+            isSpecialArea: true,
           });
         }
       }
@@ -1323,7 +1594,25 @@ export async function loadSubdivisionMapOverlay(
         mapLabel: formatSubdivisionMapLabel(item.name),
         tier: item.tier,
         geometry: item.geometry,
+        population: item.population,
+        groupPopulation: item.population,
       });
+    }
+    if (list.specialAreas) {
+      for (const area of list.specialAreas) {
+        if (!area.geometry) continue;
+        units.push({
+          code: area.code,
+          groupCode: area.code,
+          name: area.name,
+          groupName: area.name,
+          mapLabel: area.name,
+          tier: "place",
+          geometry: area.geometry,
+          population: area.population,
+          isSpecialArea: true,
+        });
+      }
     }
     return {
       overlay: buildSubdivisionOverlay(units, { isDistrictMode: false }),
@@ -1374,6 +1663,8 @@ export async function loadSubdivisionMapOverlay(
           mapLabel: dist.name,
           tier,
           geometry: feat.geometry,
+          population: item?.population,
+          groupPopulation: dist.population,
         });
       } else {
         units.push({
@@ -1384,6 +1675,8 @@ export async function loadSubdivisionMapOverlay(
           mapLabel: formatSubdivisionMapLabel(name),
           tier,
           geometry: feat.geometry,
+          population: item?.population,
+          groupPopulation: item?.population,
         });
       }
     }
@@ -1422,6 +1715,8 @@ export async function loadSubdivisionMapOverlay(
           mapLabel: labelInfo?.mapLabel ?? dist.name,
           tier: "region",
           geometry: feat.geometry,
+          population: dist.population,
+          groupPopulation: dist.population,
         });
       }
       return {
@@ -1466,6 +1761,8 @@ export async function loadSubdivisionMapOverlay(
             mapLabel: formatSubdivisionMapLabel(name),
             tier,
             geometry: feat.geometry,
+            population: item?.population,
+            groupPopulation: item?.population,
           });
         }
       }
@@ -1496,6 +1793,8 @@ export async function loadSubdivisionMapOverlay(
         mapLabel: formatSubdivisionMapLabel(item.name),
         tier: "province",
         geometry: feat.geometry,
+        population: item.population,
+        groupPopulation: item.population,
       });
     }
     return {
