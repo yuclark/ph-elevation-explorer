@@ -87,6 +87,7 @@ import {
   type BuiltSubdivisionOverlay,
   type SubdivisionViewMode,
 } from "@/lib/subdivision-map";
+import { formatPopulation } from "@/lib/ph-population";
 import {
   buildAccuracyCircleGeoJSON,
   buildUserLocationGeoJSON,
@@ -230,6 +231,14 @@ export function PhilippinesElevationExplorer() {
     name: string;
     tier: PlaceTier;
     actionHint?: string;
+    population?: number | null;
+    subName?: string;
+    subPopulation?: number | null;
+    swatchColor?: string;
+    isSpecialArea?: boolean;
+    isSubdivisionHover?: boolean;
+    screenX?: number;
+    screenY?: number;
   } | null>(null);
   const [locationMode, setLocationMode] = useState<LocationTrackerMode>("off");
   const [locationFix, setLocationFix] = useState<TrackedLocationFix | null>(null);
@@ -412,25 +421,40 @@ export function PhilippinesElevationExplorer() {
     );
   }, []);
 
-  const setMapSubdivisionOverlayData = useCallback((overlay: BuiltSubdivisionOverlay) => {
-    const map = mapRef.current;
-    const hasFeatures = overlay.fills.features.length > 0;
-    hasSubdivisionOverlayRef.current = hasFeatures;
-    setHasSubdivisionOverlay(hasFeatures);
-    if (!map || !isLoadedRef.current) return;
-    (map.getSource(SOURCE_IDS.subdivisionOverlayFills) as GeoJSONSource | undefined)?.setData(
-      overlay.fills
-    );
+  const setMapSubdivisionOverlayData = useCallback(
     (
-      map.getSource(SOURCE_IDS.subdivisionOverlayOuterBorders) as GeoJSONSource | undefined
-    )?.setData(overlay.outerBorders);
-    (
-      map.getSource(SOURCE_IDS.subdivisionOverlayInternalBorders) as GeoJSONSource | undefined
-    )?.setData(overlay.internalBorders);
-    (map.getSource(SOURCE_IDS.subdivisionOverlayLabels) as GeoJSONSource | undefined)?.setData(
-      overlay.labels
-    );
-  }, []);
+      overlay: BuiltSubdivisionOverlay,
+      parentBoundary: ResolvedPlaceBoundary | null = null
+    ) => {
+      const map = mapRef.current;
+      const hasFeatures = overlay.fills.features.length > 0;
+      hasSubdivisionOverlayRef.current = hasFeatures;
+      setHasSubdivisionOverlay(hasFeatures);
+      if (!map || !isLoadedRef.current) return;
+      (
+        map.getSource(SOURCE_IDS.subdivisionParentBackdrop) as GeoJSONSource | undefined
+      )?.setData(
+        hasFeatures && parentBoundary
+          ? buildBoundaryFeatureCollection(parentBoundary)
+          : EMPTY_BOUNDARY_COLLECTION
+      );
+      (map.getSource(SOURCE_IDS.subdivisionOverlayFills) as GeoJSONSource | undefined)?.setData(
+        overlay.fills
+      );
+      (
+        map.getSource(SOURCE_IDS.subdivisionOverlayOuterBorders) as GeoJSONSource | undefined
+      )?.setData(overlay.outerBorders);
+      (
+        map.getSource(SOURCE_IDS.subdivisionOverlayInternalBorders) as
+          | GeoJSONSource
+          | undefined
+      )?.setData(overlay.internalBorders);
+      (
+        map.getSource(SOURCE_IDS.subdivisionOverlayLabels) as GeoJSONSource | undefined
+      )?.setData(overlay.labels);
+    },
+    []
+  );
 
   const setMapUserLocationData = useCallback((fix: TrackedLocationFix | null) => {
     const map = mapRef.current;
@@ -1480,23 +1504,81 @@ export function PhilippinesElevationExplorer() {
             if (subHits.length > 0) {
               const p = (subHits[0].properties ?? {}) as Record<string, unknown>;
               const isDist = p.isDistrict === true || p.isDistrict === "true";
-              const hoverName = String(isDist ? p.groupName ?? p.name ?? "" : p.name ?? "").trim();
+              const isSpecial = p.isSpecialArea === true || p.isSpecialArea === "true";
+              const hoverName = String(
+                isDist ? p.groupName ?? p.name ?? "" : p.name ?? ""
+              ).trim();
               const subLguName = String(p.name ?? "").trim();
               const tier = (p.tier as PlaceTier) || "place";
+              const rawPop = p.population;
+              const rawGroupPop = p.groupPopulation;
+              const itemPop =
+                typeof rawPop === "number" && Number.isFinite(rawPop)
+                  ? rawPop
+                  : typeof rawPop === "string" && rawPop !== "" && Number.isFinite(Number(rawPop))
+                  ? Number(rawPop)
+                  : null;
+              const groupPop =
+                typeof rawGroupPop === "number" && Number.isFinite(rawGroupPop)
+                  ? rawGroupPop
+                  : typeof rawGroupPop === "string" &&
+                    rawGroupPop !== "" &&
+                    Number.isFinite(Number(rawGroupPop))
+                  ? Number(rawGroupPop)
+                  : null;
+              const swatchColor = typeof p.color === "string" ? p.color : undefined;
+
               if (hoverName) {
-                setMapCursor(mapRef.current, "pointer");
-                const displayName =
-                  isDist && subLguName && subLguName !== hoverName
-                    ? `${hoverName} · ${subLguName}`
-                    : hoverName;
-                const actionHint = isDist
+                setMapCursor(mapRef.current, isSpecial ? "" : "pointer");
+                const actionHint = isSpecial
+                  ? "Special non-barangay area"
+                  : isDist
                   ? "Click to highlight district"
                   : `Click to view ${formatPlaceTierLabel(tier).toLowerCase()}`;
-                setHoveredPlace((prev) =>
-                  prev && prev.name === displayName && prev.actionHint === actionHint
-                    ? prev
-                    : { name: displayName, tier, actionHint }
-                );
+                const nextX = pendingMouseEvent.point.x;
+                const nextY = pendingMouseEvent.point.y;
+                setHoveredPlace({
+                  name: hoverName,
+                  tier,
+                  actionHint,
+                  population: isDist ? groupPop : itemPop,
+                  subName:
+                    isDist && subLguName && subLguName !== hoverName
+                      ? subLguName
+                      : undefined,
+                  subPopulation:
+                    isDist && subLguName && subLguName !== hoverName
+                      ? itemPop
+                      : null,
+                  swatchColor,
+                  isSpecialArea: isSpecial,
+                  isSubdivisionHover: true,
+                  screenX: nextX,
+                  screenY: nextY,
+                });
+                return;
+              }
+            }
+
+            // Check unsubdivided backdrop (e.g. Mt. Apo Natural Park inside Davao City)
+            if (mapRef.current.getLayer(LAYER_IDS.subdivisionParentBackdrop)) {
+              const backdropHits = mapRef.current.queryRenderedFeatures(
+                [pendingMouseEvent.point.x, pendingMouseEvent.point.y],
+                { layers: [LAYER_IDS.subdivisionParentBackdrop] }
+              );
+              if (backdropHits.length > 0 && subdivisionPanelRef.current?.parentBoundary) {
+                const parentName = subdivisionPanelRef.current.parentBoundary.name;
+                setMapCursor(mapRef.current, "");
+                setHoveredPlace({
+                  name: `${parentName} · Protected / Unsubdivided Area`,
+                  tier: "place",
+                  actionHint: "Outside mapped barangay polygons",
+                  swatchColor: "#d3d5d6",
+                  isSpecialArea: true,
+                  isSubdivisionHover: true,
+                  screenX: pendingMouseEvent.point.x,
+                  screenY: pendingMouseEvent.point.y,
+                });
                 return;
               }
             }
@@ -1587,6 +1669,10 @@ export function PhilippinesElevationExplorer() {
         if (subHits.length > 0) {
           const p = (subHits[0].properties ?? {}) as Record<string, unknown>;
           const list = subdivisionPanelRef.current.list;
+          const isSpecial = p.isSpecialArea === true || p.isSpecialArea === "true";
+          if (isSpecial) {
+            return;
+          }
           const isDist = p.isDistrict === true || p.isDistrict === "true";
           if (isDist) {
             const groupCode = String(p.groupCode ?? "");
@@ -1818,6 +1904,13 @@ export function PhilippinesElevationExplorer() {
       "fill-extrusion-opacity",
       isSatellite ? 0.8 : 0.88
     );
+    if (map.getLayer(LAYER_IDS.subdivisionParentBackdrop)) {
+      map.setPaintProperty(
+        LAYER_IDS.subdivisionParentBackdrop,
+        "fill-opacity",
+        isSatellite ? 0.62 : 0.78
+      );
+    }
     map.setPaintProperty(
       LAYER_IDS.subdivisionOverlayFill,
       "fill-opacity",
@@ -1954,6 +2047,8 @@ export function PhilippinesElevationExplorer() {
   // Load & color child subdivision polygons (Cities/Towns, Barangays, Provinces, or Districts)
   const activeSubdivisionList =
     subdivisionPanel?.status === "ready" ? subdivisionPanel.list : null;
+  const activeSubdivisionParentBoundary =
+    subdivisionPanel?.status === "ready" ? subdivisionPanel.parentBoundary : null;
   useEffect(() => {
     if (!mapReady) return;
 
@@ -1963,7 +2058,7 @@ export function PhilippinesElevationExplorer() {
       subdivisionPolygonsRef.current = new Map();
       setSubdivisionColorMap({});
       setSubdivisionMapLoading(false);
-      setMapSubdivisionOverlayData(EMPTY_SUBDIVISION_OVERLAY);
+      setMapSubdivisionOverlayData(EMPTY_SUBDIVISION_OVERLAY, null);
       return;
     }
 
@@ -1977,20 +2072,26 @@ export function PhilippinesElevationExplorer() {
         if (controller.signal.aborted) return;
         subdivisionPolygonsRef.current = polygonsByItemCode;
         setSubdivisionColorMap(overlay.colorByGroupCode);
-        setMapSubdivisionOverlayData(overlay);
+        setMapSubdivisionOverlayData(overlay, activeSubdivisionParentBoundary);
         setSubdivisionMapLoading(false);
       })
       .catch((err) => {
         if ((err as Error).name === "AbortError" || controller.signal.aborted) return;
         setSubdivisionMapLoading(false);
         setSubdivisionColorMap({});
-        setMapSubdivisionOverlayData(EMPTY_SUBDIVISION_OVERLAY);
+        setMapSubdivisionOverlayData(EMPTY_SUBDIVISION_OVERLAY, null);
       });
 
     return () => {
       controller.abort();
     };
-  }, [activeSubdivisionList, subdivisionViewMode, mapReady, setMapSubdivisionOverlayData]);
+  }, [
+    activeSubdivisionList,
+    activeSubdivisionParentBoundary,
+    subdivisionViewMode,
+    mapReady,
+    setMapSubdivisionOverlayData,
+  ]);
 
   // Sync mutually exclusive Environmental Analysis overlay visibility & opacity
   useEffect(() => {
@@ -2450,6 +2551,7 @@ export function PhilippinesElevationExplorer() {
                   activeChildCode: item.code,
                   activeChildName: item.name,
                   activeChildIsDistrict: false,
+                  activeChildPopulation: item.population ?? null,
                 }
               : prev
           );
@@ -2527,6 +2629,7 @@ export function PhilippinesElevationExplorer() {
               activeChildCode: group.id,
               activeChildName: group.name,
               activeChildIsDistrict: true,
+              activeChildPopulation: group.population ?? null,
             }
           : prev
       );
@@ -2569,6 +2672,7 @@ export function PhilippinesElevationExplorer() {
                 activeChildCode: null,
                 activeChildName: null,
                 activeChildIsDistrict: false,
+                activeChildPopulation: null,
               }
             : prev
         );
@@ -2601,6 +2705,7 @@ export function PhilippinesElevationExplorer() {
               activeChildCode: null,
               activeChildName: null,
               activeChildIsDistrict: false,
+              activeChildPopulation: null,
             }
           : prev
       );
@@ -3230,6 +3335,59 @@ export function PhilippinesElevationExplorer() {
               >
                 Zoom in
               </button>
+            </div>
+          </div>
+        ) : hoveredPlace && hoveredPlace.isSubdivisionHover && hoveredPlace.screenX !== undefined && hoveredPlace.screenY !== undefined ? (
+          <div
+            className="pointer-events-none fixed z-30 hidden sm:block"
+            style={{
+              left: `${Math.min(
+                Math.max(16, hoveredPlace.screenX + 16),
+                typeof window !== "undefined" ? window.innerWidth - 270 : hoveredPlace.screenX + 16
+              )}px`,
+              top: `${Math.min(
+                Math.max(16, hoveredPlace.screenY - 12),
+                typeof window !== "undefined" ? window.innerHeight - 110 : hoveredPlace.screenY - 12
+              )}px`,
+            }}
+          >
+            <div className="atlas-panel min-w-[196px] max-w-[264px] rounded-[4px] border-[#ede7db]/20 px-3 py-2 text-[#f3ede1] shadow-xl">
+              <div className="flex items-center gap-2">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-[2px] border border-black/40"
+                  style={{ backgroundColor: hoveredPlace.swatchColor ?? "#f26b55" }}
+                  aria-hidden="true"
+                />
+                <span className="truncate text-[12.5px] font-semibold leading-tight">
+                  {hoveredPlace.name}
+                </span>
+              </div>
+
+              {typeof hoveredPlace.population === "number" && (
+                <div className="mt-1.5 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/10 pt-1.5 tabular-nums">
+                  <span className="text-[12px] font-semibold text-[#d4955a]">
+                    Pop. {formatPopulation(hoveredPlace.population)}
+                  </span>
+                  <span className="font-mono text-[9.5px] text-[#8c877c]">2024 PSA</span>
+                </div>
+              )}
+
+              {hoveredPlace.subName && (
+                <div className="mt-1 flex items-baseline justify-between gap-2 text-[11px] tabular-nums text-[#cfc8ba]">
+                  <span className="truncate">{hoveredPlace.subName}</span>
+                  {typeof hoveredPlace.subPopulation === "number" && (
+                    <span className="shrink-0 font-medium text-[#ede7db]">
+                      {formatPopulation(hoveredPlace.subPopulation)}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {hoveredPlace.actionHint && (
+                <div className="mt-1 font-mono text-[9.5px] text-[#8c877c]">
+                  {hoveredPlace.actionHint}
+                </div>
+              )}
             </div>
           </div>
         ) : hoveredPlace ? (

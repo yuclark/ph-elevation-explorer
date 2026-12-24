@@ -31,6 +31,7 @@ import type {
   SubdivisionListResult,
 } from "@/lib/psgc-boundaries";
 import type { DistrictSchemeKind, SubdivisionViewMode } from "@/lib/subdivision-map";
+import { formatPopulation } from "@/lib/ph-population";
 import { copyCurrentUrlToClipboard } from "@/lib/url-state";
 
 export interface SubdivisionPanelState {
@@ -40,6 +41,7 @@ export interface SubdivisionPanelState {
   activeChildCode: string | null;
   activeChildName: string | null;
   activeChildIsDistrict?: boolean;
+  activeChildPopulation?: number | null;
   errorMessage?: string;
 }
 
@@ -115,11 +117,13 @@ export function SubdivisionSidebar({
     activeChildCode,
     activeChildName,
     activeChildIsDistrict = false,
+    activeChildPopulation = null,
     errorMessage,
   } = panel;
 
   const [filterText, setFilterText] = useState("");
   const [mobileCollapsed, setMobileCollapsed] = useState(false);
+  const [hoveredRowCode, setHoveredRowCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const copiedTimerRef = useRef<number | null>(null);
 
@@ -127,6 +131,7 @@ export function SubdivisionSidebar({
   useEffect(() => {
     setFilterText("");
     setMobileCollapsed(false);
+    setHoveredRowCode(null);
   }, [parentBoundary.id]);
 
   useEffect(() => {
@@ -307,9 +312,14 @@ export function SubdivisionSidebar({
               {parentTitle}
             </button>
             <div className="mt-0.5 flex items-baseline justify-between gap-2 text-[11.5px]">
-              <span className="flex items-center gap-1.5 font-medium text-[#d4955a]">
+              <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#d4955a]">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#f26b55]" aria-hidden="true" />
-                {formatPlaceTierLabel(parentTier)}
+                <span>{formatPlaceTierLabel(parentTier)}</span>
+                {status === "ready" && typeof list?.parentPopulation === "number" && (
+                  <span className="truncate font-normal tabular-nums text-[#b4aea2]">
+                    · Pop. {formatPopulation(list.parentPopulation)}
+                  </span>
+                )}
               </span>
               {status === "ready" && list && (
                 <span className="shrink-0 tabular-nums text-[#9c968b]">
@@ -397,36 +407,46 @@ export function SubdivisionSidebar({
             </div>
           )}
 
-          {/* Active child indicator with explicit place type */}
+          {/* Active child indicator with explicit place type & population */}
           {activeChildName && (
-            <div className="mt-2 flex items-center justify-between gap-2 rounded-[4px] border border-[#f26b55]/30 bg-[#f26b55]/10 px-2.5 py-1.5">
-              <span className="flex min-w-0 items-baseline gap-1.5 text-[12px] text-[#f3ede1]">
-                <span className="h-1.5 w-1.5 shrink-0 self-center rounded-full bg-[#f26b55]" />
-                <span className="truncate font-medium">{activeChildName}</span>
-                <span className="shrink-0 text-[10.5px] font-medium text-[#d4955a]">
-                  {activeChildIsDistrict
-                    ? "District"
-                    : formatPlaceTierLabel(activeBoundary?.tier ?? "barangay")}
+            <div className="mt-2 space-y-1 rounded-[4px] border border-[#f26b55]/30 bg-[#f26b55]/10 px-2.5 py-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-baseline gap-1.5 text-[12px] text-[#f3ede1]">
+                  <span className="h-1.5 w-1.5 shrink-0 self-center rounded-full bg-[#f26b55]" />
+                  <span className="truncate font-medium">{activeChildName}</span>
+                  <span className="shrink-0 text-[10.5px] font-medium text-[#d4955a]">
+                    {activeChildIsDistrict
+                      ? "District"
+                      : formatPlaceTierLabel(activeBoundary?.tier ?? "barangay")}
+                  </span>
                 </span>
-              </span>
-              <div className="flex shrink-0 items-center gap-2 text-[11px] font-medium">
-                {activeBoundary && (
+                <div className="flex shrink-0 items-center gap-2 text-[11px] font-medium">
+                  {activeBoundary && (
+                    <button
+                      type="button"
+                      onClick={() => onFitBoundary(activeBoundary)}
+                      className="text-[#cfc8ba] hover:text-[#f3ede1] hover:underline"
+                    >
+                      Zoom
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => onFitBoundary(activeBoundary)}
-                    className="text-[#cfc8ba] hover:text-[#f3ede1] hover:underline"
+                    onClick={() => onFocusParent(parentBoundary)}
+                    className="text-[#d4955a] hover:underline"
                   >
-                    Zoom
+                    Show all
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onFocusParent(parentBoundary)}
-                  className="text-[#d4955a] hover:underline"
-                >
-                  Show all
-                </button>
+                </div>
               </div>
+              {typeof activeChildPopulation === "number" && (
+                <div className="flex items-baseline justify-between gap-2 pl-3 text-[11px] tabular-nums">
+                  <span className="font-medium text-[#f3ede1]">
+                    Pop. {formatPopulation(activeChildPopulation)}
+                  </span>
+                  <span className="text-[10px] text-[#9c968b]">2024 PSA Census</span>
+                </div>
+              )}
             </div>
           )}
 
@@ -539,6 +559,9 @@ export function SubdivisionSidebar({
                 <ul className="divide-y divide-[#ede7db]/[0.06]">
                   {filteredDistricts.map((group) => {
                     const isActive = activeChildIsDistrict && group.id === activeChildCode;
+                    const isHovered = hoveredRowCode === group.id;
+                    const showPop =
+                      (isHovered || isActive) && typeof group.population === "number";
                     const swatch = showSubdivisionMap ? colorByGroupCode[group.id] : undefined;
                     const memberCount = group.memberItems.length;
                     const previewNames = group.memberItems.map((m) => m.name).join(", ");
@@ -548,6 +571,14 @@ export function SubdivisionSidebar({
                         <button
                           type="button"
                           onClick={() => handleDistrictClick(group)}
+                          onMouseEnter={() => setHoveredRowCode(group.id)}
+                          onMouseLeave={() =>
+                            setHoveredRowCode((prev) => (prev === group.id ? null : prev))
+                          }
+                          onFocus={() => setHoveredRowCode(group.id)}
+                          onBlur={() =>
+                            setHoveredRowCode((prev) => (prev === group.id ? null : prev))
+                          }
                           className={`flex w-full flex-col gap-1 px-3 py-2 text-left transition-colors ${
                             isActive
                               ? "border-l-2 border-[#f26b55] bg-[#f26b55]/14 text-[#f7f2e8]"
@@ -567,8 +598,12 @@ export function SubdivisionSidebar({
                                 {group.name}
                               </span>
                             </span>
-                            <span className="flex shrink-0 items-center gap-1.5 text-[10.5px] font-medium text-[#8c877c]">
-                              {group.independentCity ? (
+                            <span className="flex shrink-0 items-center gap-1.5 text-[10.5px] font-medium tabular-nums text-[#8c877c]">
+                              {showPop ? (
+                                <span className="text-[#d4955a]">
+                                  Pop. {formatPopulation(group.population)}
+                                </span>
+                              ) : group.independentCity ? (
                                 <span className="text-[#d4955a]">{group.tag}</span>
                               ) : memberCount > 0 ? (
                                 <span>
@@ -641,6 +676,9 @@ export function SubdivisionSidebar({
                 <ul className="divide-y divide-[#ede7db]/[0.06]">
                   {filteredItems.map((item) => {
                     const isActive = !activeChildIsDistrict && item.code === activeChildCode;
+                    const isHovered = hoveredRowCode === item.code;
+                    const showPop =
+                      (isHovered || isActive) && typeof item.population === "number";
                     const isDrillable = item.tier !== "barangay";
                     const swatch = showSubdivisionMap ? colorByGroupCode[item.code] : undefined;
                     return (
@@ -648,6 +686,14 @@ export function SubdivisionSidebar({
                         <button
                           type="button"
                           onClick={() => handleItemClick(item)}
+                          onMouseEnter={() => setHoveredRowCode(item.code)}
+                          onMouseLeave={() =>
+                            setHoveredRowCode((prev) => (prev === item.code ? null : prev))
+                          }
+                          onFocus={() => setHoveredRowCode(item.code)}
+                          onBlur={() =>
+                            setHoveredRowCode((prev) => (prev === item.code ? null : prev))
+                          }
                           className={`flex min-h-[38px] w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors sm:min-h-0 sm:py-1.5 ${
                             isActive
                               ? "border-l-2 border-[#f26b55] bg-[#f26b55]/14 text-[#f7f2e8]"
@@ -666,14 +712,20 @@ export function SubdivisionSidebar({
                               {item.name}
                             </span>
                           </span>
-                          <span className="flex shrink-0 items-center gap-1.5">
-                            <span
-                              className={`text-[11px] font-medium ${
-                                isActive ? "text-[#f26b55]" : "text-[#7c776d]"
-                              }`}
-                            >
-                              {formatPlaceTierLabel(item.tier)}
-                            </span>
+                          <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
+                            {showPop ? (
+                              <span className="text-[11px] font-medium text-[#d4955a]">
+                                Pop. {formatPopulation(item.population)}
+                              </span>
+                            ) : (
+                              <span
+                                className={`text-[11px] font-medium ${
+                                  isActive ? "text-[#f26b55]" : "text-[#7c776d]"
+                                }`}
+                              >
+                                {formatPlaceTierLabel(item.tier)}
+                              </span>
+                            )}
                             {isDrillable ? (
                               <ChevronRight className="h-3 w-3 text-[#7c776d]" />
                             ) : isActive ? (
