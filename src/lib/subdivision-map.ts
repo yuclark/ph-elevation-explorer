@@ -89,6 +89,8 @@ export interface SubdivisionPolygonUnit {
   population?: number | null;
   /** Group total 2024 PSA population (e.g. district sum in districts mode) */
   groupPopulation?: number | null;
+  /** Optional parent subtitle (e.g. city/municipality name when showing barangays inside a provincial district) */
+  parentLabel?: string;
   /** True for special non-barangay enclaves (e.g. Manila North Cemetery, Tutuban Mall) */
   isSpecialArea?: boolean;
 }
@@ -102,6 +104,7 @@ export interface SubdivisionFillProperties {
   color: string;
   isDistrict: boolean;
   isSpecialArea?: boolean;
+  parentLabel?: string;
   population?: number;
   groupPopulation?: number;
 }
@@ -667,6 +670,9 @@ export function buildSubdivisionOverlay(
       isDistrict: options.isDistrictMode && !isSpecial,
       isSpecialArea: isSpecial,
     };
+    if (unit.parentLabel) {
+      props.parentLabel = unit.parentLabel;
+    }
     if (typeof unit.population === "number" && Number.isFinite(unit.population)) {
       props.population = Math.round(unit.population);
     }
