@@ -46,14 +46,21 @@ const {
   loadSubdivisionMapOverlay,
   loadSubdivisionsForBoundary,
   normalizePsgcName,
+  resolveHiresGeojsonSpec,
   resolvePsgcBoundary,
   setDistrictsIndexForTesting,
   setPsgcIndexForTesting,
 } = await import("../src/lib/psgc-boundaries.ts");
 const {
+  formatPopulation,
+  setPopulationSummaryForTesting,
+  setRegionBarangayPopulationsForTesting,
+} = await import("../src/lib/ph-population.ts");
+const {
   assignNonAdjacentColors,
   buildSubdivisionOverlay,
   formatSubdivisionMapLabel,
+  SUBDIVISION_NEUTRAL_AREA_COLOR,
 } = await import("../src/lib/subdivision-map.ts");
 const {
   buildPhilippinesMapStyle,
@@ -1079,4 +1086,150 @@ test("ph-districts.json cities cover 20 major multi-district cities cleanly and 
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("PSA 2024 population dataset covers all 18 regions, 88 provdists, 1642 LGUs, and 42k+ barangays", async () => {
+  const baseDir = path.dirname(fileURLToPath(import.meta.url));
+  const psgcIndex = JSON.parse(
+    readFileSync(path.resolve(baseDir, "../public/data/ph-psgc-index.json"), "utf8")
+  );
+  const popSummary = JSON.parse(
+    readFileSync(path.resolve(baseDir, "../public/data/ph-population-summary.json"), "utf8")
+  );
+  const reg7Pops = JSON.parse(
+    readFileSync(path.resolve(baseDir, "../public/data/population/reg-700000000.json"), "utf8")
+  );
+
+  assert.equal(popSummary.censusYear, 2024);
+  for (const r of psgcIndex.regions) {
+    assert.ok(
+      typeof popSummary.regions[r.code] === "number" && popSummary.regions[r.code] > 0,
+      `Missing 2024 population for region ${r.name} (${r.code})`
+    );
+  }
+  for (const p of psgcIndex.provdists) {
+    assert.ok(
+      typeof popSummary.provdists[p.code] === "number" && popSummary.provdists[p.code] > 0,
+      `Missing 2024 population for provdist ${p.name} (${p.code})`
+    );
+  }
+  for (const m of psgcIndex.municities) {
+    assert.ok(
+      typeof popSummary.municities[m.code] === "number" && popSummary.municities[m.code] > 0,
+      `Missing 2024 population for municity ${m.name} (${m.code})`
+    );
+  }
+
+  let totalBarangays = 0;
+  for (const r of psgcIndex.regions) {
+    const file = path.resolve(baseDir, `../public/data/population/reg-${r.code}.json`);
+    assert.equal(existsSync(file), true, `Missing barangay population file for region ${r.code}`);
+    const bgyMap = JSON.parse(readFileSync(file, "utf8")) as Record<string, number>;
+    totalBarangays += Object.keys(bgyMap).length;
+  }
+  assert.ok(totalBarangays >= 42_000, `Expected >= 42,000 barangays, got ${totalBarangays}`);
+
+  // Spot check key places from user screenshots
+  assert.equal(popSummary.municities["702222000"], 75937); // Dalaguete
+  assert.equal(reg7Pops["702222029"], 6612); // Dalaguete Poblacion
+  assert.equal(popSummary.municities["701226000"], 33485); // Getafe
+  assert.equal(reg7Pops["701226014"], 1658); // Getafe Mahanay
+  assert.equal(popSummary.municities["1130700000"], 1848947); // Davao City
+  assert.equal(popSummary.municities["1380600000"], 1902590); // City of Manila
+  assert.equal(formatPopulation(1848947), "1,848,947");
+
+  // Verify Province -> City/Municipality population propagation
+  setPsgcIndexForTesting(psgcIndex);
+  setPopulationSummaryForTesting(popSummary);
+  setRegionBarangayPopulationsForTesting("700000000", reg7Pops);
+
+  const cebuList = await loadSubdivisionsForBoundary({
+    id: "psgc-prov-702200000",
+    psgcCode: "702200000",
+    name: "Cebu",
+    displayName: "Cebu, Central Visayas",
+    subtitle: "Central Visayas",
+    tier: "province",
+    center: [123.85, 10.35],
+    bounds: [[123.29, 9.41], [124.56, 11.52]],
+    geometry: SAMPLE_SQUARE,
+    isApproximate: false,
+    parents: [],
+  });
+  assert.ok(cebuList);
+  const dalagueteItem = cebuList.items.find((i) => i.code === "702222000");
+  assert.equal(dalagueteItem?.population, 75937);
+  assert.ok((cebuList.parentPopulation ?? 0) > 5_000_000);
+});
+
+test("hires GeoJSON resolution maps moved NIR/Sulu codes, includes special areas like Manila North Cemetery, and renders parent backdrop beneath fills", async () => {
+  // High-res path resolution for standard + NIR/Sulu 2026->2023 code translation
+  const dalSpec = resolveHiresGeojsonSpec("municities/medres/bgysubmuns-municity-702222000.0.01.json");
+  assert.ok(dalSpec?.hiresUrl.endsWith("/municities/hires/bgysubmuns-municity-702222000.0.1.json"));
+
+  const bacolodSpec = resolveHiresGeojsonSpec("municities/medres/bgysubmuns-municity-1830200000.0.01.json");
+  assert.ok(bacolodSpec?.hiresUrl.endsWith("/municities/hires/bgysubmuns-municity-630200000.0.1.json"));
+  assert.equal(bacolodSpec?.remap2023To2026?.[0], "18302");
+
+  const suluSpec = resolveHiresGeojsonSpec("provdists/medres/municities-provdist-906600000.0.01.json");
+  assert.ok(suluSpec?.hiresUrl.endsWith("/provdists/hires/municities-provdist-1906600000.0.1.json"));
+
+  // Changed regions (NIR) & 2024-new-barangay municipalities (Marawi) stay on latest/medres
+  assert.equal(resolveHiresGeojsonSpec("regions/medres/provdists-region-1800000000.0.01.json"), null);
+  assert.equal(resolveHiresGeojsonSpec("municities/medres/bgysubmuns-municity-1903617000.0.01.json"), null);
+
+  // Special non-barangay enclaves (geo_level: null) render in neutral stone color without inflating barangay count
+  const overlay = buildSubdivisionOverlay(
+    [
+      {
+        code: "1380603063",
+        groupCode: "1380603063",
+        name: "Barangay 372",
+        groupName: "Barangay 372",
+        mapLabel: "Barangay 372",
+        tier: "barangay",
+        geometry: SAMPLE_SQUARE,
+        population: 2150,
+        groupPopulation: 2150,
+      },
+      {
+        code: "1303901906",
+        groupCode: "1303901906",
+        name: "Manila North Cemetery",
+        groupName: "Manila North Cemetery",
+        mapLabel: "Manila North Cemetery",
+        tier: "place",
+        geometry: {
+          type: "Polygon",
+          coordinates: [[[120.99, 14.62], [121.0, 14.62], [121.0, 14.63], [120.99, 14.63], [120.99, 14.62]]],
+        },
+        isSpecialArea: true,
+      },
+    ],
+    { isDistrictMode: false }
+  );
+
+  const bgyFeat = overlay.fills.features.find((f) => f.properties.code === "1380603063");
+  const cemFeat = overlay.fills.features.find((f) => f.properties.code === "1303901906");
+  assert.equal(bgyFeat?.properties.population, 2150);
+  assert.equal(cemFeat?.properties.isSpecialArea, true);
+  assert.equal(cemFeat?.properties.color, SUBDIVISION_NEUTRAL_AREA_COLOR);
+  assert.equal(cemFeat?.properties.population, undefined);
+
+  // Parent backdrop layer sits directly beneath subdivisionOverlayFill
+  const style = buildPhilippinesMapStyle({
+    contourTileUrl: "https://example.com/{z}/{x}/{y}",
+    basemap: "dark-topo",
+    unit: "m",
+    exaggeration: 1.5,
+    showTerrain: true,
+    showContours: true,
+    showSpotBadges: true,
+    showBuildings: true,
+    showSubdivisionMap: true,
+    clickablePlaces: true,
+  });
+  const backdropIdx = style.layers.findIndex((l) => l.id === LAYER_IDS.subdivisionParentBackdrop);
+  const fillIdx = style.layers.findIndex((l) => l.id === LAYER_IDS.subdivisionOverlayFill);
+  assert.ok(backdropIdx > 0 && backdropIdx < fillIdx);
 });
