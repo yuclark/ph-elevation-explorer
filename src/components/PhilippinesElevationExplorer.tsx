@@ -47,6 +47,7 @@ import {
   getBuildingsColorExpression,
   getContourLabelExpression,
   getPlaceLayerVisibility,
+  getPlaceTierColor,
   getSpotLabelExpression,
   LAYER_IDS,
   NON_BARANGAY_PLACE_LAYER_IDS,
@@ -1945,12 +1946,12 @@ export function PhilippinesElevationExplorer() {
     map.setPaintProperty(
       LAYER_IDS.waterLabels,
       "text-color",
-      isSatellite ? "rgba(216, 232, 240, 0.72)" : "rgba(154, 174, 186, 0.62)"
+      isSatellite ? "rgba(255, 255, 255, 0.8)" : "rgba(255, 255, 255, 0.72)"
     );
     map.setPaintProperty(
       LAYER_IDS.roadLabels,
       "text-color",
-      isSatellite ? "rgba(243, 237, 225, 0.78)" : "rgba(196, 189, 177, 0.72)"
+      isSatellite ? "rgba(255, 255, 255, 0.92)" : "rgba(255, 255, 255, 0.86)"
     );
   }, [basemap, mapReady]);
 
@@ -3600,7 +3601,11 @@ export function PhilippinesElevationExplorer() {
         ) : hoveredPlace ? (
           <div className="pointer-events-none absolute top-4 left-1/2 hidden -translate-x-1/2 sm:block">
             <div className="atlas-panel flex items-center gap-2 rounded-[3px] border-[#f26b55]/45 px-3 py-1.5 font-mono text-[10.5px] text-[#f3ede1]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#f26b55]" aria-hidden="true" />
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: getPlaceTierColor(hoveredPlace.tier) }}
+                aria-hidden="true"
+              />
               <span className="max-w-[220px] truncate font-medium">{hoveredPlace.name}</span>
               <span className="text-[#9c968b]">
                 ·{" "}

@@ -27,6 +27,7 @@ import {
   UP_NOAH_URL,
 } from "@/lib/flood-overlay";
 import { formatTemperature } from "@/lib/urban-heat";
+import { MAP_PLACE_LABEL_COLORS } from "@/lib/map-style";
 
 export type { PlaceLabelsMode };
 
@@ -668,6 +669,26 @@ export function ControlsPanel({
               ) : (
                 <span>Click any name to highlight its boundary</span>
               )}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-[#ede7db]/8 pt-2 text-[10px] text-[#9c968b]">
+              {(
+                [
+                  { label: "Province", color: MAP_PLACE_LABEL_COLORS.province },
+                  { label: "City", color: MAP_PLACE_LABEL_COLORS.city },
+                  { label: "Town", color: MAP_PLACE_LABEL_COLORS.municipality },
+                  { label: "Barangay", color: MAP_PLACE_LABEL_COLORS.barangay },
+                  { label: "Landmarks", color: MAP_PLACE_LABEL_COLORS.landmark },
+                ] as const
+              ).map((entry) => (
+                <span key={entry.label} className="inline-flex items-center gap-1">
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: entry.color }}
+                    aria-hidden="true"
+                  />
+                  <span>{entry.label}</span>
+                </span>
+              ))}
             </div>
           </div>
 
