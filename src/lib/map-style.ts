@@ -48,6 +48,7 @@ export const LAYER_IDS = {
   officialBarangayBorders: "official-barangay-borders",
   contoursMinor: "contours-minor",
   contoursMajor: "contours-major",
+  subdivisionParentBackdrop: "subdivision-parent-backdrop",
   subdivisionOverlayFill: "subdivision-overlay-fill",
   subdivisionOverlayInternalBorder: "subdivision-overlay-internal-border",
   subdivisionOverlayOuterBorder: "subdivision-overlay-outer-border",
@@ -104,6 +105,7 @@ export const OFFICIAL_BARANGAY_ONLY_LAYER_IDS = [
 ] as const;
 
 export const SUBDIVISION_OVERLAY_LAYER_IDS = [
+  LAYER_IDS.subdivisionParentBackdrop,
   LAYER_IDS.subdivisionOverlayFill,
   LAYER_IDS.subdivisionOverlayInternalBorder,
   LAYER_IDS.subdivisionOverlayOuterBorder,
@@ -154,6 +156,7 @@ export const SOURCE_IDS = {
   officialBarangayLabels: "official-barangay-labels",
   selectedParentBoundary: "selected-parent-boundary",
   selectedPlaceBoundary: "selected-place-boundary",
+  subdivisionParentBackdrop: "subdivision-parent-backdrop",
   subdivisionOverlayFills: "subdivision-overlay-fills",
   subdivisionOverlayOuterBorders: "subdivision-overlay-outer-borders",
   subdivisionOverlayInternalBorders: "subdivision-overlay-internal-borders",
@@ -412,6 +415,10 @@ export function buildPhilippinesMapStyle({
         type: "geojson",
         data: EMPTY_BOUNDARY_COLLECTION,
       },
+      [SOURCE_IDS.subdivisionParentBackdrop]: {
+        type: "geojson",
+        data: EMPTY_BOUNDARY_COLLECTION,
+      },
       [SOURCE_IDS.subdivisionOverlayFills]: {
         type: "geojson",
         data: EMPTY_SUBDIVISION_FILLS,
@@ -620,6 +627,19 @@ export function buildPhilippinesMapStyle({
             ? "rgba(242, 198, 118, 0.88)"
             : "rgba(216, 154, 94, 0.76)",
           "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.0, 13, 1.45, 15, 1.75],
+        },
+      },
+      // Neutral cartographic backdrop filling any unsubdivided park/forestland/reclaimed area inside the parent boundary
+      {
+        id: LAYER_IDS.subdivisionParentBackdrop,
+        type: "fill",
+        source: SOURCE_IDS.subdivisionParentBackdrop,
+        layout: {
+          visibility: subdivisionOverlayVisibility,
+        },
+        paint: {
+          "fill-color": "#d3d5d6",
+          "fill-opacity": isSatellite ? 0.62 : 0.78,
         },
       },
       // Pastel political subdivision choropleth overlay (draped over 3D terrain)
@@ -1129,17 +1149,17 @@ export function buildPhilippinesMapStyle({
             ["linear"],
             ["zoom"],
             6,
-            ["case", ["get", "isDistrict"], 10.5, 8.5],
+            ["case", ["get", "isDistrict"], 10.5, 8],
             9,
-            ["case", ["get", "isDistrict"], 12.5, 10],
+            ["case", ["get", "isDistrict"], 12.5, 9.5],
             12,
-            ["case", ["get", "isDistrict"], 14, 11.5],
+            ["case", ["get", "isDistrict"], 14, 11],
             15,
-            ["case", ["get", "isDistrict"], 15, 13],
+            ["case", ["get", "isDistrict"], 15, 12.5],
           ],
           "text-letter-spacing": 0.04,
-          "text-max-width": 7.5,
-          "text-padding": 2,
+          "text-max-width": 7,
+          "text-padding": 1,
         },
         paint: {
           "text-color": "#141413",
