@@ -21,7 +21,7 @@ import {
 } from "./urban-heat";
 import { EMPTY_SPOT_COLLECTION } from "./spot-elevation";
 import { PH_PROVINCE_LABELS_GEOJSON } from "./ph-provinces";
-import { EMPTY_BOUNDARY_COLLECTION } from "./place-boundaries";
+import { EMPTY_BOUNDARY_COLLECTION, type PlaceTier } from "./place-boundaries";
 import {
   EMPTY_OFFICIAL_BARANGAY_BORDERS,
   EMPTY_OFFICIAL_BARANGAY_LABELS,
@@ -36,6 +36,34 @@ import {
   EMPTY_USER_ACCURACY_CIRCLE,
   EMPTY_USER_LOCATION_POINT,
 } from "./location-tracker";
+
+/**
+ * Distinct cartographic label color codes by administrative tier,
+ * with plain white reserved for islands, roads, landmarks, and non-admin labels.
+ */
+export const MAP_PLACE_LABEL_COLORS = {
+  province: "#f0b86e", // Warm amber gold
+  city: "#67d4f2", // Crisp sky cyan
+  municipality: "#a9e39b", // Soft sage mint
+  barangay: "#f5a3b7", // Soft coral rose
+  landmark: "#ffffff", // Plain white for landmarks, islands, roads, etc.
+} as const;
+
+export function getPlaceTierColor(tier: PlaceTier): string {
+  switch (tier) {
+    case "region":
+    case "province":
+      return MAP_PLACE_LABEL_COLORS.province;
+    case "city":
+      return MAP_PLACE_LABEL_COLORS.city;
+    case "municipality":
+      return MAP_PLACE_LABEL_COLORS.municipality;
+    case "barangay":
+      return MAP_PLACE_LABEL_COLORS.barangay;
+    default:
+      return MAP_PLACE_LABEL_COLORS.landmark;
+  }
+}
 
 export const LAYER_IDS = {
   darkTopo: "basemap-dark-topo",
@@ -883,9 +911,9 @@ export function buildPhilippinesMapStyle({
         },
         paint: {
           "text-color": isSatellite
-            ? "rgba(216, 232, 240, 0.72)"
-            : "rgba(154, 174, 186, 0.62)",
-          "text-halo-color": "rgba(12, 13, 14, 0.85)",
+            ? "rgba(255, 255, 255, 0.8)"
+            : "rgba(255, 255, 255, 0.72)",
+          "text-halo-color": "rgba(12, 13, 14, 0.88)",
           "text-halo-width": 1.3,
         },
       },
@@ -906,13 +934,13 @@ export function buildPhilippinesMapStyle({
         },
         paint: {
           "text-color": isSatellite
-            ? "rgba(243, 237, 225, 0.78)"
-            : "rgba(196, 189, 177, 0.72)",
-          "text-halo-color": "rgba(14, 14, 12, 0.9)",
+            ? "rgba(255, 255, 255, 0.92)"
+            : "rgba(255, 255, 255, 0.86)",
+          "text-halo-color": "rgba(14, 14, 12, 0.92)",
           "text-halo-width": 1.4,
         },
       },
-      // Clickable Islands
+      // Clickable Islands & Landmarks (plain white)
       {
         id: LAYER_IDS.placeLabelsIsland,
         type: "symbol",
@@ -931,7 +959,7 @@ export function buildPhilippinesMapStyle({
           "text-padding": 5,
         },
         paint: {
-          "text-color": "#d8ceb9",
+          "text-color": MAP_PLACE_LABEL_COLORS.landmark,
           "text-halo-color": "rgba(14, 14, 12, 0.92)",
           "text-halo-width": 1.6,
           "text-halo-blur": 0.3,
@@ -955,7 +983,7 @@ export function buildPhilippinesMapStyle({
           "text-padding": 6,
         },
         paint: {
-          "text-color": "#e5be91",
+          "text-color": MAP_PLACE_LABEL_COLORS.province,
           "text-halo-color": "rgba(13, 13, 11, 0.94)",
           "text-halo-width": 1.8,
           "text-halo-blur": 0.35,
@@ -980,7 +1008,7 @@ export function buildPhilippinesMapStyle({
           "text-padding": 5,
         },
         paint: {
-          "text-color": "#ede7db",
+          "text-color": MAP_PLACE_LABEL_COLORS.municipality,
           "text-halo-color": "rgba(13, 13, 11, 0.94)",
           "text-halo-width": 1.7,
           "text-halo-blur": 0.3,
@@ -1005,7 +1033,7 @@ export function buildPhilippinesMapStyle({
           "text-padding": 6,
         },
         paint: {
-          "text-color": "#f7f2e8",
+          "text-color": MAP_PLACE_LABEL_COLORS.city,
           "text-halo-color": "rgba(12, 12, 10, 0.95)",
           "text-halo-width": 1.9,
           "text-halo-blur": 0.3,
@@ -1035,7 +1063,7 @@ export function buildPhilippinesMapStyle({
           "text-padding": 7,
         },
         paint: {
-          "text-color": "#f3e5cf",
+          "text-color": MAP_PLACE_LABEL_COLORS.barangay,
           "text-halo-color": "rgba(13, 13, 11, 0.94)",
           "text-halo-width": 1.7,
           "text-halo-blur": 0.25,
@@ -1061,7 +1089,7 @@ export function buildPhilippinesMapStyle({
           "text-optional": false,
         },
         paint: {
-          "text-color": "#efd0a8",
+          "text-color": MAP_PLACE_LABEL_COLORS.province,
           "text-halo-color": "rgba(11, 11, 10, 0.96)",
           "text-halo-width": 1.6,
           "text-halo-blur": 0.25,
@@ -1082,7 +1110,7 @@ export function buildPhilippinesMapStyle({
           "text-padding": 4,
         },
         paint: {
-          "text-color": "#f7f2e8",
+          "text-color": MAP_PLACE_LABEL_COLORS.city,
           "text-halo-color": "rgba(12, 12, 10, 0.96)",
           "text-halo-width": 1.85,
           "text-halo-blur": 0.3,
@@ -1103,7 +1131,7 @@ export function buildPhilippinesMapStyle({
           "text-padding": 8,
         },
         paint: {
-          "text-color": "#f7ebd5",
+          "text-color": MAP_PLACE_LABEL_COLORS.barangay,
           "text-halo-color": "rgba(13, 13, 11, 0.96)",
           "text-halo-width": 1.85,
           "text-halo-blur": 0.25,
