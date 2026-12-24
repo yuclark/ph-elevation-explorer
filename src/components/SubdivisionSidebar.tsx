@@ -42,6 +42,11 @@ export interface SubdivisionPanelState {
   activeChildName: string | null;
   activeChildIsDistrict?: boolean;
   activeChildPopulation?: number | null;
+  activeDistrictGroup?: DistrictSubdivisionGroup | null;
+  activeDistrictBoundary?: ResolvedPlaceBoundary | null;
+  districtBarangaysStatus?: "idle" | "loading" | "ready" | "error";
+  districtBarangays?: SubdivisionItem[];
+  districtSpecialAreas?: SubdivisionItem[];
   errorMessage?: string;
 }
 
@@ -56,6 +61,8 @@ interface SubdivisionSidebarProps {
   colorByGroupCode: Record<string, string>;
   onSelectItem: (item: SubdivisionItem, list: SubdivisionListResult) => void;
   onSelectDistrict: (group: DistrictSubdivisionGroup, list: SubdivisionListResult) => void;
+  onClearDistrict: () => void;
+  onFocusDistrict: () => void;
   onSelectParent: (chip: ParentRegionChip) => void;
   onFocusParent: (boundary: ResolvedPlaceBoundary) => void;
   onFitBoundary: (boundary: ResolvedPlaceBoundary) => void;
@@ -99,6 +106,8 @@ export function SubdivisionSidebar({
   colorByGroupCode,
   onSelectItem,
   onSelectDistrict,
+  onClearDistrict,
+  onFocusDistrict,
   onSelectParent,
   onFocusParent,
   onFitBoundary,
@@ -118,12 +127,17 @@ export function SubdivisionSidebar({
     activeChildName,
     activeChildIsDistrict = false,
     activeChildPopulation = null,
+    activeDistrictGroup = null,
+    activeDistrictBoundary = null,
+    districtBarangaysStatus = "idle",
+    districtBarangays = [],
     errorMessage,
   } = panel;
 
   const [filterText, setFilterText] = useState("");
   const [mobileCollapsed, setMobileCollapsed] = useState(false);
   const [hoveredRowCode, setHoveredRowCode] = useState<string | null>(null);
+  const [districtDetailTab, setDistrictDetailTab] = useState<"barangays" | "lgus">("barangays");
   const [copied, setCopied] = useState(false);
   const copiedTimerRef = useRef<number | null>(null);
 
@@ -132,7 +146,15 @@ export function SubdivisionSidebar({
     setFilterText("");
     setMobileCollapsed(false);
     setHoveredRowCode(null);
+    setDistrictDetailTab("barangays");
   }, [parentBoundary.id]);
+
+  // Reset district filter and default to Barangays whenever a different district is selected
+  useEffect(() => {
+    setFilterText("");
+    setHoveredRowCode(null);
+    setDistrictDetailTab("barangays");
+  }, [activeDistrictGroup?.id]);
 
   useEffect(() => {
     return () => {
@@ -166,6 +188,33 @@ export function SubdivisionSidebar({
         group.memberItems.some((m) => m.name.toLowerCase().includes(q))
     );
   }, [list, filterText]);
+
+  const isDistrictDrilldown = Boolean(
+    effectiveViewMode === "districts" && activeDistrictGroup
+  );
+  const districtHasLguMembers = Boolean(
+    list && (list.parentTier === "province" || list.parentTier === "region")
+  );
+
+  const filteredDistrictBarangays = useMemo(() => {
+    if (!isDistrictDrilldown) return [];
+    const q = filterText.trim().toLowerCase();
+    if (!q) return districtBarangays;
+    return districtBarangays.filter(
+      (bgy) =>
+        bgy.name.toLowerCase().includes(q) ||
+        (bgy.parentMuniName ? bgy.parentMuniName.toLowerCase().includes(q) : false)
+    );
+  }, [isDistrictDrilldown, districtBarangays, filterText]);
+
+  const filteredDistrictLgus = useMemo(() => {
+    if (!isDistrictDrilldown || !activeDistrictGroup) return [];
+    const q = filterText.trim().toLowerCase();
+    if (!q) return activeDistrictGroup.memberItems;
+    return activeDistrictGroup.memberItems.filter((m) =>
+      m.name.toLowerCase().includes(q)
+    );
+  }, [isDistrictDrilldown, activeDistrictGroup, filterText]);
 
   const handleCopyLink = async () => {
     const ok = await copyCurrentUrlToClipboard();
@@ -408,7 +457,7 @@ export function SubdivisionSidebar({
           )}
 
           {/* Active child indicator with explicit place type & population */}
-          {activeChildName && (
+          {activeChildName && (!isDistrictDrilldown || !activeChildIsDistrict) && (
             <div className="mt-2 space-y-1 rounded-[4px] border border-[#f26b55]/30 bg-[#f26b55]/10 px-2.5 py-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-baseline gap-1.5 text-[12px] text-[#f3ede1]">
@@ -432,10 +481,12 @@ export function SubdivisionSidebar({
                   )}
                   <button
                     type="button"
-                    onClick={() => onFocusParent(parentBoundary)}
+                    onClick={() =>
+                      isDistrictDrilldown ? onFocusDistrict() : onFocusParent(parentBoundary)
+                    }
                     className="text-[#d4955a] hover:underline"
                   >
-                    Show all
+                    {isDistrictDrilldown ? "District" : "Show all"}
                   </button>
                 </div>
               </div>
@@ -491,11 +542,97 @@ export function SubdivisionSidebar({
         <div
           className={`flex min-h-0 flex-1 flex-col ${mobileCollapsed ? "hidden sm:flex" : "flex"}`}
         >
-          {/* Filter box when list has more than 5 entries (or in Districts mode with > 3 districts) */}
+          {/* District drill-down header showing all encompassing barangays */}
+          {status === "ready" && list && isDistrictDrilldown && activeDistrictGroup && (
+            <div className="shrink-0 space-y-1.5 border-b border-[#ede7db]/10 bg-[#151513]/85 px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={onClearDistrict}
+                  className="inline-flex items-center gap-1 rounded-[4px] border border-[#ede7db]/14 bg-[#ede7db]/[0.05] px-2 py-0.5 text-[11px] font-medium text-[#cfc8ba] transition-colors hover:border-[#f26b55]/60 hover:text-[#f3ede1]"
+                >
+                  <ArrowLeft className="h-3 w-3 text-[#f26b55]" />
+                  <span>All Districts</span>
+                </button>
+                {activeDistrictBoundary && (
+                  <button
+                    type="button"
+                    onClick={() => onFitBoundary(activeDistrictBoundary)}
+                    className="text-[11px] font-medium text-[#d4955a] hover:underline"
+                  >
+                    Fit district
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <div className="truncate text-[13px] font-semibold text-[#f3ede1]">
+                  {activeDistrictGroup.name}
+                </div>
+                <div className="mt-0.5 flex items-baseline justify-between gap-2 text-[11px] tabular-nums">
+                  <span className="text-[#b4aea2]">
+                    {typeof activeDistrictGroup.population === "number"
+                      ? `Pop. ${formatPopulation(activeDistrictGroup.population)}`
+                      : activeDistrictGroup.tag}
+                  </span>
+                  <span className="text-[#9c968b]">
+                    {districtBarangaysStatus === "loading"
+                      ? "Loading barangays…"
+                      : `${districtBarangays.length} ${
+                          districtBarangays.length === 1 ? "Barangay" : "Barangays"
+                        }`}
+                  </span>
+                </div>
+              </div>
+
+              {districtHasLguMembers && (
+                <div
+                  role="tablist"
+                  aria-label="District contents"
+                  className="grid grid-cols-2 gap-0.5 rounded-[4px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={districtDetailTab === "barangays"}
+                    onClick={() => setDistrictDetailTab("barangays")}
+                    className={`rounded-[3px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                      districtDetailTab === "barangays"
+                        ? "bg-[#d4955a]/22 text-[#f3ede1]"
+                        : "text-[#8c877c] hover:text-[#ede7db]"
+                    }`}
+                  >
+                    Barangays ({districtBarangays.length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={districtDetailTab === "lgus"}
+                    onClick={() => setDistrictDetailTab("lgus")}
+                    className={`rounded-[3px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                      districtDetailTab === "lgus"
+                        ? "bg-[#d4955a]/22 text-[#f3ede1]"
+                        : "text-[#8c877c] hover:text-[#ede7db]"
+                    }`}
+                  >
+                    Cities & Towns ({activeDistrictGroup.memberItems.length})
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Filter box when list has more than 6 entries (or in Districts / District barangay drill-down) */}
           {status === "ready" &&
             list &&
             ((effectiveViewMode === "standard" && list.items.length > 6) ||
-              (effectiveViewMode === "districts" && (list.districtGroups?.length ?? 0) > 3)) && (
+              (effectiveViewMode === "districts" &&
+                !isDistrictDrilldown &&
+                (list.districtGroups?.length ?? 0) > 3) ||
+              (isDistrictDrilldown &&
+                ((districtDetailTab === "barangays" && districtBarangays.length > 6) ||
+                  (districtDetailTab === "lgus" &&
+                    (activeDistrictGroup?.memberItems.length ?? 0) > 6)))) && (
               <div className="shrink-0 border-b border-[#ede7db]/10 bg-[#0d0d0c]/60 px-2.5 py-1.5">
                 <div className="flex items-center gap-2 rounded-[2px] border border-[#ede7db]/14 bg-[#111110]/90 px-2 py-1 focus-within:border-[#d4955a]/60">
                   <Search className="h-3 w-3 shrink-0 text-[#7c776d]" />
@@ -504,7 +641,13 @@ export function SubdivisionSidebar({
                     value={filterText}
                     onChange={(e) => setFilterText(e.target.value)}
                     placeholder={
-                      effectiveViewMode === "districts"
+                      isDistrictDrilldown
+                        ? districtDetailTab === "lgus"
+                          ? "Filter cities & towns…"
+                          : districtHasLguMembers
+                          ? `Filter ${districtBarangays.length} barangays or towns…`
+                          : `Filter ${districtBarangays.length} barangays…`
+                        : effectiveViewMode === "districts"
                         ? "Filter districts or places…"
                         : `Filter ${list.items.length} ${childLabel.toLowerCase()}…`
                     }
@@ -549,7 +692,141 @@ export function SubdivisionSidebar({
             </div>
           )}
 
-          {status === "ready" && list && effectiveViewMode === "districts" && (
+          {status === "ready" && list && isDistrictDrilldown && activeDistrictGroup && (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              {districtHasLguMembers && districtDetailTab === "lgus" ? (
+                filteredDistrictLgus.length === 0 ? (
+                  <div className="px-3 py-4 font-mono text-[11px] text-[#7c776d]">
+                    No matches for &ldquo;{filterText.trim()}&rdquo;
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-[#ede7db]/[0.06]">
+                    {filteredDistrictLgus.map((item) => {
+                      const isHovered = hoveredRowCode === item.code;
+                      const showPop = isHovered && typeof item.population === "number";
+                      return (
+                        <li key={item.code}>
+                          <button
+                            type="button"
+                            onClick={() => handleItemClick(item)}
+                            onMouseEnter={() => setHoveredRowCode(item.code)}
+                            onMouseLeave={() =>
+                              setHoveredRowCode((prev) => (prev === item.code ? null : prev))
+                            }
+                            onFocus={() => setHoveredRowCode(item.code)}
+                            onBlur={() =>
+                              setHoveredRowCode((prev) => (prev === item.code ? null : prev))
+                            }
+                            className="flex min-h-[38px] w-full items-center justify-between gap-2 border-l-2 border-transparent px-3 py-2 text-left text-[#d8d2c6] transition-colors hover:bg-[#ede7db]/[0.06] hover:text-[#f3ede1] sm:min-h-0 sm:py-1.5"
+                          >
+                            <span className="truncate text-[12.5px] font-medium">
+                              {item.name}
+                            </span>
+                            <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
+                              {showPop ? (
+                                <span className="text-[11px] font-medium text-[#d4955a]">
+                                  Pop. {formatPopulation(item.population)}
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-medium text-[#7c776d]">
+                                  {formatPlaceTierLabel(item.tier)}
+                                </span>
+                              )}
+                              <ChevronRight className="h-3 w-3 text-[#7c776d]" />
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )
+              ) : districtBarangaysStatus === "loading" ? (
+                <div className="flex items-center gap-2 px-3 py-4 font-mono text-[11px] text-[#9c968b]">
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#d4955a]" />
+                  <span>
+                    Loading barangays in {activeDistrictGroup.name}…
+                  </span>
+                </div>
+              ) : filteredDistrictBarangays.length === 0 ? (
+                <div className="px-3 py-4 font-mono text-[11px] text-[#7c776d]">
+                  {filterText.trim()
+                    ? `No matches for "${filterText.trim()}"`
+                    : "No barangays found for this district."}
+                </div>
+              ) : (
+                <ul className="divide-y divide-[#ede7db]/[0.06]">
+                  {filteredDistrictBarangays.map((bgy) => {
+                    const isActive = !activeChildIsDistrict && bgy.code === activeChildCode;
+                    const isHovered = hoveredRowCode === bgy.code;
+                    const showPop =
+                      (isHovered || isActive) && typeof bgy.population === "number";
+                    const swatch = showSubdivisionMap ? colorByGroupCode[bgy.code] : undefined;
+                    return (
+                      <li key={bgy.code}>
+                        <button
+                          type="button"
+                          onClick={() => handleItemClick(bgy)}
+                          onMouseEnter={() => setHoveredRowCode(bgy.code)}
+                          onMouseLeave={() =>
+                            setHoveredRowCode((prev) => (prev === bgy.code ? null : prev))
+                          }
+                          onFocus={() => setHoveredRowCode(bgy.code)}
+                          onBlur={() =>
+                            setHoveredRowCode((prev) => (prev === bgy.code ? null : prev))
+                          }
+                          className={`flex min-h-[38px] w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors sm:min-h-0 sm:py-1.5 ${
+                            isActive
+                              ? "border-l-2 border-[#f26b55] bg-[#f26b55]/14 text-[#f7f2e8]"
+                              : "border-l-2 border-transparent text-[#d8d2c6] hover:bg-[#ede7db]/[0.06] hover:text-[#f3ede1] active:bg-[#ede7db]/12"
+                          }`}
+                        >
+                          <span className="flex min-w-0 flex-1 items-center gap-2">
+                            {swatch && (
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-[2px] border border-black/35"
+                                style={{ backgroundColor: swatch }}
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[12.5px] font-medium">
+                                {bgy.name}
+                              </span>
+                              {bgy.parentMuniName && (
+                                <span className="block truncate text-[10px] text-[#8c877c]">
+                                  {bgy.parentMuniName}
+                                </span>
+                              )}
+                            </span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
+                            {showPop ? (
+                              <span className="text-[11px] font-medium text-[#d4955a]">
+                                Pop. {formatPopulation(bgy.population)}
+                              </span>
+                            ) : (
+                              <span
+                                className={`text-[11px] font-medium ${
+                                  isActive ? "text-[#f26b55]" : "text-[#7c776d]"
+                                }`}
+                              >
+                                Barangay
+                              </span>
+                            )}
+                            {isActive && (
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#f26b55]" />
+                            )}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {status === "ready" && list && effectiveViewMode === "districts" && !isDistrictDrilldown && (
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
               {filteredDistricts.length === 0 ? (
                 <div className="px-3 py-4 font-mono text-[11px] text-[#7c776d]">

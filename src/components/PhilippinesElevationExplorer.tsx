@@ -70,10 +70,12 @@ import {
 } from "@/lib/place-boundaries";
 import {
   buildBoundaryFromSubdivisionItem,
+  buildDistrictBarangaysOverlay,
   buildDistrictHighlightBoundary,
   EMPTY_OFFICIAL_BARANGAY_BORDERS,
   EMPTY_OFFICIAL_BARANGAY_LABELS,
   findOfficialBarangayAtPoint,
+  loadBarangaysForDistrict,
   loadOfficialBarangaysInBounds,
   loadOfficialCityLabels,
   loadSubdivisionMapOverlay,
@@ -150,6 +152,7 @@ import {
 } from "./SubdivisionSidebar";
 
 let singletonDemSource: InstanceType<typeof mlcontour.DemSource> | null = null;
+const EMPTY_SUBDIVISION_ITEMS: SubdivisionItem[] = [];
 
 function getSharedDemSource() {
   if (!singletonDemSource) {
@@ -181,6 +184,7 @@ export function PhilippinesElevationExplorer() {
   const boundaryAbortRef = useRef<AbortController | null>(null);
   const subdivisionAbortRef = useRef<AbortController | null>(null);
   const subdivisionOverlayAbortRef = useRef<AbortController | null>(null);
+  const districtBarangaysAbortRef = useRef<AbortController | null>(null);
   const subdivisionPolygonsRef = useRef<Map<string, Polygon | MultiPolygon>>(new Map());
   const hasSubdivisionOverlayRef = useRef<boolean>(false);
   const geoWatchIdRef = useRef<number | null>(null);
@@ -232,6 +236,7 @@ export function PhilippinesElevationExplorer() {
     tier: PlaceTier;
     actionHint?: string;
     population?: number | null;
+    parentLabel?: string;
     subName?: string;
     subPopulation?: number | null;
     swatchColor?: string;
@@ -758,6 +763,8 @@ export function PhilippinesElevationExplorer() {
     subdivisionAbortRef.current = null;
     subdivisionOverlayAbortRef.current?.abort();
     subdivisionOverlayAbortRef.current = null;
+    districtBarangaysAbortRef.current?.abort();
+    districtBarangaysAbortRef.current = null;
     subdivisionPolygonsRef.current = new Map();
     setSubdivisionPanel(null);
     setSubdivisionColorMap({});
@@ -1527,13 +1534,17 @@ export function PhilippinesElevationExplorer() {
                   ? Number(rawGroupPop)
                   : null;
               const swatchColor = typeof p.color === "string" ? p.color : undefined;
+              const parentLabel =
+                typeof p.parentLabel === "string" && p.parentLabel.trim()
+                  ? p.parentLabel.trim()
+                  : undefined;
 
               if (hoverName) {
                 setMapCursor(mapRef.current, isSpecial ? "" : "pointer");
                 const actionHint = isSpecial
                   ? "Special non-barangay area"
                   : isDist
-                  ? "Click to highlight district"
+                  ? "Click to view barangays in district"
                   : `Click to view ${formatPlaceTierLabel(tier).toLowerCase()}`;
                 const nextX = pendingMouseEvent.point.x;
                 const nextY = pendingMouseEvent.point.y;
@@ -1542,6 +1553,7 @@ export function PhilippinesElevationExplorer() {
                   tier,
                   actionHint,
                   population: isDist ? groupPop : itemPop,
+                  parentLabel,
                   subName:
                     isDist && subLguName && subLguName !== hoverName
                       ? subLguName
@@ -1683,7 +1695,9 @@ export function PhilippinesElevationExplorer() {
             }
           } else {
             const code = String(p.code ?? "");
-            const item = list.items.find((it) => it.code === code);
+            const item =
+              subdivisionPanelRef.current?.districtBarangays?.find((b) => b.code === code) ??
+              list.items.find((it) => it.code === code);
             if (item) {
               handleSelectSubdivisionItemRef.current(item, list);
               return;
@@ -1812,6 +1826,8 @@ export function PhilippinesElevationExplorer() {
       subdivisionAbortRef.current = null;
       subdivisionOverlayAbortRef.current?.abort();
       subdivisionOverlayAbortRef.current = null;
+      districtBarangaysAbortRef.current?.abort();
+      districtBarangaysAbortRef.current = null;
       if (weatherTimerRef.current !== null) {
         window.clearTimeout(weatherTimerRef.current);
         weatherTimerRef.current = null;
@@ -2016,7 +2032,13 @@ export function PhilippinesElevationExplorer() {
   }, [showBuildings, mapReady]);
 
   // Sync Colored Subdivision Map layer visibility & parent coral fill suppression
-  const hasActiveChild = Boolean(subdivisionPanel?.activeChildCode);
+  const hasActiveChild = Boolean(
+    subdivisionPanel?.activeChildCode &&
+      !(
+        subdivisionPanel?.activeChildIsDistrict &&
+        subdivisionPanel?.districtBarangaysStatus === "ready"
+      )
+  );
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -2044,11 +2066,30 @@ export function PhilippinesElevationExplorer() {
     }
   }, [showSubdivisionMap, hasSubdivisionOverlay, hasActiveChild, basemap, mapReady]);
 
-  // Load & color child subdivision polygons (Cities/Towns, Barangays, Provinces, or Districts)
+  // Load & color child subdivision polygons (Cities/Towns, Barangays, Provinces, Districts, or Clicked District Barangays)
   const activeSubdivisionList =
     subdivisionPanel?.status === "ready" ? subdivisionPanel.list : null;
   const activeSubdivisionParentBoundary =
     subdivisionPanel?.status === "ready" ? subdivisionPanel.parentBoundary : null;
+  const activeDistrictGroup =
+    subdivisionPanel?.status === "ready" ? subdivisionPanel.activeDistrictGroup ?? null : null;
+  const activeDistrictBoundary =
+    subdivisionPanel?.status === "ready"
+      ? subdivisionPanel.activeDistrictBoundary ?? null
+      : null;
+  const districtBarangaysStatus =
+    subdivisionPanel?.status === "ready"
+      ? subdivisionPanel.districtBarangaysStatus ?? "idle"
+      : "idle";
+  const districtBarangays =
+    subdivisionPanel?.status === "ready"
+      ? subdivisionPanel.districtBarangays ?? EMPTY_SUBDIVISION_ITEMS
+      : EMPTY_SUBDIVISION_ITEMS;
+  const districtSpecialAreas =
+    subdivisionPanel?.status === "ready"
+      ? subdivisionPanel.districtSpecialAreas ?? EMPTY_SUBDIVISION_ITEMS
+      : EMPTY_SUBDIVISION_ITEMS;
+
   useEffect(() => {
     if (!mapReady) return;
 
@@ -2059,6 +2100,26 @@ export function PhilippinesElevationExplorer() {
       setSubdivisionColorMap({});
       setSubdivisionMapLoading(false);
       setMapSubdivisionOverlayData(EMPTY_SUBDIVISION_OVERLAY, null);
+      return;
+    }
+
+    // When a specific District is drilled into, render all Barangays encompassing that District
+    if (subdivisionViewMode === "districts" && activeDistrictGroup) {
+      if (districtBarangaysStatus === "ready") {
+        const { overlay } = buildDistrictBarangaysOverlay(
+          activeDistrictGroup,
+          districtBarangays,
+          districtSpecialAreas
+        );
+        setSubdivisionColorMap(overlay.colorByGroupCode);
+        setMapSubdivisionOverlayData(
+          overlay,
+          activeDistrictBoundary ?? activeSubdivisionParentBoundary
+        );
+        setSubdivisionMapLoading(false);
+      } else if (districtBarangaysStatus === "loading") {
+        setSubdivisionMapLoading(true);
+      }
       return;
     }
 
@@ -2088,6 +2149,11 @@ export function PhilippinesElevationExplorer() {
   }, [
     activeSubdivisionList,
     activeSubdivisionParentBoundary,
+    activeDistrictGroup,
+    activeDistrictBoundary,
+    districtBarangaysStatus,
+    districtBarangays,
+    districtSpecialAreas,
     subdivisionViewMode,
     mapReady,
     setMapSubdivisionOverlayData,
@@ -2517,10 +2583,11 @@ export function PhilippinesElevationExplorer() {
   const handleSelectSubdivisionItem = useCallback(
     (item: SubdivisionItem, list: SubdivisionListResult) => {
       const currentParentBoundary = subdivisionPanelRef.current?.parentBoundary ?? null;
+      const activeDistBoundary = subdivisionPanelRef.current?.activeDistrictBoundary ?? null;
       const keepGreenParentBorder =
         item.tier === "barangay" || item.tier === "city" || item.tier === "municipality";
 
-      // Barangay with pre-loaded official polygon: highlight instantaneously & keep enclosing city/muni green border
+      // Barangay with pre-loaded official polygon: highlight instantaneously & keep enclosing district/city green border
       if (item.tier === "barangay" && item.geometry) {
         const bgyBoundary = buildBoundaryFromSubdivisionItem(item, list);
         if (bgyBoundary) {
@@ -2528,10 +2595,9 @@ export function PhilippinesElevationExplorer() {
           boundaryAbortRef.current = null;
           clearSearchMarker();
           setMapBoundaryData(bgyBoundary);
+          const greenContext = activeDistBoundary ?? currentParentBoundary;
           setMapParentBoundaryData(
-            currentParentBoundary && currentParentBoundary.id !== bgyBoundary.id
-              ? currentParentBoundary
-              : null
+            greenContext && greenContext.id !== bgyBoundary.id ? greenContext : null
           );
           setSelectedPlace({
             target: {
@@ -2604,6 +2670,10 @@ export function PhilippinesElevationExplorer() {
 
       boundaryAbortRef.current?.abort();
       boundaryAbortRef.current = null;
+      districtBarangaysAbortRef.current?.abort();
+      const controller = new AbortController();
+      districtBarangaysAbortRef.current = controller;
+
       clearSearchMarker();
       setMapBoundaryData(distBoundary);
       setMapParentBoundaryData(
@@ -2630,14 +2700,125 @@ export function PhilippinesElevationExplorer() {
               activeChildName: group.name,
               activeChildIsDistrict: true,
               activeChildPopulation: group.population ?? null,
+              activeDistrictGroup: group,
+              activeDistrictBoundary: distBoundary,
+              districtBarangaysStatus: "loading",
+              districtBarangays: EMPTY_SUBDIVISION_ITEMS,
+              districtSpecialAreas: EMPTY_SUBDIVISION_ITEMS,
             }
           : prev
       );
       setActiveLabel(`${list.parentName} • ${group.name}`);
-      revealBoundaryWithoutZoom(distBoundary);
+      fitBoundaryOnMap(distBoundary);
+
+      void loadBarangaysForDistrict(group, list, controller.signal)
+        .then(({ barangays, specialAreas }) => {
+          if (controller.signal.aborted) return;
+          setSubdivisionPanel((prev) =>
+            prev && prev.activeDistrictGroup?.id === group.id
+              ? {
+                  ...prev,
+                  districtBarangaysStatus: "ready",
+                  districtBarangays: barangays,
+                  districtSpecialAreas: specialAreas,
+                }
+              : prev
+          );
+        })
+        .catch((err) => {
+          if ((err as Error).name === "AbortError" || controller.signal.aborted) return;
+          setSubdivisionPanel((prev) =>
+            prev && prev.activeDistrictGroup?.id === group.id
+              ? {
+                  ...prev,
+                  districtBarangaysStatus: "error",
+                  districtBarangays: EMPTY_SUBDIVISION_ITEMS,
+                  districtSpecialAreas: EMPTY_SUBDIVISION_ITEMS,
+                }
+              : prev
+          );
+        });
     },
-    [clearSearchMarker, revealBoundaryWithoutZoom, setMapBoundaryData, setMapParentBoundaryData]
+    [clearSearchMarker, fitBoundaryOnMap, setMapBoundaryData, setMapParentBoundaryData]
   );
+
+  const handleClearDistrict = useCallback(() => {
+    districtBarangaysAbortRef.current?.abort();
+    districtBarangaysAbortRef.current = null;
+    const currentParent = subdivisionPanelRef.current?.parentBoundary ?? null;
+    if (!currentParent) return;
+
+    setMapBoundaryData(currentParent);
+    setMapParentBoundaryData(null);
+    setSelectedPlace({
+      target: {
+        name: currentParent.name,
+        tier: currentParent.tier,
+        osmClass: currentParent.tier,
+        lng: currentParent.center[0],
+        lat: currentParent.center[1],
+      },
+      status: "ready",
+      boundary: currentParent,
+    });
+    setSubdivisionPanel((prev) =>
+      prev
+        ? {
+            ...prev,
+            activeChildCode: null,
+            activeChildName: null,
+            activeChildIsDistrict: false,
+            activeChildPopulation: null,
+            activeDistrictGroup: null,
+            activeDistrictBoundary: null,
+            districtBarangaysStatus: "idle",
+            districtBarangays: EMPTY_SUBDIVISION_ITEMS,
+            districtSpecialAreas: EMPTY_SUBDIVISION_ITEMS,
+          }
+        : prev
+    );
+    setActiveLabel(`${currentParent.name} • ${currentParent.subtitle}`);
+    fitBoundaryOnMap(currentParent);
+  }, [fitBoundaryOnMap, setMapBoundaryData, setMapParentBoundaryData]);
+
+  const handleFocusDistrict = useCallback(() => {
+    const panel = subdivisionPanelRef.current;
+    if (!panel?.activeDistrictGroup || !panel.activeDistrictBoundary || !panel.list) return;
+    const group = panel.activeDistrictGroup;
+    const distBoundary = panel.activeDistrictBoundary;
+    const currentParentBoundary = panel.parentBoundary;
+
+    setMapBoundaryData(distBoundary);
+    setMapParentBoundaryData(
+      currentParentBoundary && currentParentBoundary.id !== distBoundary.id
+        ? currentParentBoundary
+        : null
+    );
+    setSelectedPlace({
+      target: {
+        name: distBoundary.name,
+        tier: panel.list.parentTier,
+        osmClass: "district",
+        lng: distBoundary.center[0],
+        lat: distBoundary.center[1],
+      },
+      status: "ready",
+      boundary: distBoundary,
+    });
+    setSubdivisionPanel((prev) =>
+      prev
+        ? {
+            ...prev,
+            activeChildCode: group.id,
+            activeChildName: group.name,
+            activeChildIsDistrict: true,
+            activeChildPopulation: group.population ?? null,
+          }
+        : prev
+    );
+    setActiveLabel(`${panel.list.parentName} • ${group.name}`);
+    fitBoundaryOnMap(distBoundary);
+  }, [fitBoundaryOnMap, setMapBoundaryData, setMapParentBoundaryData]);
 
   useEffect(() => {
     handleSelectSubdivisionItemRef.current = handleSelectSubdivisionItem;
@@ -2649,9 +2830,15 @@ export function PhilippinesElevationExplorer() {
 
   const handleChangeSubdivisionViewMode = useCallback(
     (nextMode: SubdivisionViewMode) => {
+      districtBarangaysAbortRef.current?.abort();
+      districtBarangaysAbortRef.current = null;
       setSubdivisionViewMode(nextMode);
       const currentParent = subdivisionPanelRef.current?.parentBoundary ?? null;
-      if (currentParent && subdivisionPanelRef.current?.activeChildCode) {
+      if (
+        currentParent &&
+        (subdivisionPanelRef.current?.activeChildCode ||
+          subdivisionPanelRef.current?.activeDistrictGroup)
+      ) {
         setMapBoundaryData(currentParent);
         setMapParentBoundaryData(null);
         setSelectedPlace({
@@ -2673,6 +2860,11 @@ export function PhilippinesElevationExplorer() {
                 activeChildName: null,
                 activeChildIsDistrict: false,
                 activeChildPopulation: null,
+                activeDistrictGroup: null,
+                activeDistrictBoundary: null,
+                districtBarangaysStatus: "idle",
+                districtBarangays: EMPTY_SUBDIVISION_ITEMS,
+                districtSpecialAreas: EMPTY_SUBDIVISION_ITEMS,
               }
             : prev
         );
@@ -2684,6 +2876,8 @@ export function PhilippinesElevationExplorer() {
 
   const handleFocusSubdivisionParent = useCallback(
     (boundary: ResolvedPlaceBoundary) => {
+      districtBarangaysAbortRef.current?.abort();
+      districtBarangaysAbortRef.current = null;
       clearSearchMarker();
       setMapBoundaryData(boundary);
       setMapParentBoundaryData(null);
@@ -2706,6 +2900,11 @@ export function PhilippinesElevationExplorer() {
               activeChildName: null,
               activeChildIsDistrict: false,
               activeChildPopulation: null,
+              activeDistrictGroup: null,
+              activeDistrictBoundary: null,
+              districtBarangaysStatus: "idle",
+              districtBarangays: EMPTY_SUBDIVISION_ITEMS,
+              districtSpecialAreas: EMPTY_SUBDIVISION_ITEMS,
             }
           : prev
       );
@@ -3047,6 +3246,8 @@ export function PhilippinesElevationExplorer() {
                 colorByGroupCode={subdivisionColorMap}
                 onSelectItem={handleSelectSubdivisionItem}
                 onSelectDistrict={handleSelectDistrict}
+                onClearDistrict={handleClearDistrict}
+                onFocusDistrict={handleFocusDistrict}
                 onSelectParent={handleSelectParentChip}
                 onFocusParent={handleFocusSubdivisionParent}
                 onFitBoundary={fitBoundaryOnMap}
@@ -3362,6 +3563,12 @@ export function PhilippinesElevationExplorer() {
                   {hoveredPlace.name}
                 </span>
               </div>
+
+              {hoveredPlace.parentLabel && (
+                <div className="mt-0.5 truncate pl-[18px] text-[10.5px] text-[#9c968b]">
+                  {hoveredPlace.parentLabel}
+                </div>
+              )}
 
               {typeof hoveredPlace.population === "number" && (
                 <div className="mt-1.5 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/10 pt-1.5 tabular-nums">
