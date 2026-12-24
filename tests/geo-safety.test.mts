@@ -36,12 +36,14 @@ const {
   queryNearestCoastDistance,
 } = await import("../src/lib/coast-distance.ts");
 const {
+  buildDistrictBarangaysOverlay,
   buildOfficialCityLabelsFromIndex,
   compareSubdivisionNames,
   computePolygonLabelPoint,
   findMunisIntersectingBounds,
   formatOfficialCityLabel,
   isPointInGeometry,
+  loadBarangaysForDistrict,
   loadOfficialBarangaysInBounds,
   loadSubdivisionMapOverlay,
   loadSubdivisionsForBoundary,
@@ -1232,4 +1234,129 @@ test("hires GeoJSON resolution maps moved NIR/Sulu codes, includes special areas
   const backdropIdx = style.layers.findIndex((l) => l.id === LAYER_IDS.subdivisionParentBackdrop);
   const fillIdx = style.layers.findIndex((l) => l.id === LAYER_IDS.subdivisionOverlayFill);
   assert.ok(backdropIdx > 0 && backdropIdx < fillIdx);
+});
+
+test("clicking a district loads encompassing barangays and builds a labeled pastel barangay overlay for both city and provincial districts", async () => {
+  const baseDir = path.dirname(fileURLToPath(import.meta.url));
+  const psgcIndex = JSON.parse(
+    readFileSync(path.resolve(baseDir, "../public/data/ph-psgc-index.json"), "utf8")
+  );
+  const popSummary = JSON.parse(
+    readFileSync(path.resolve(baseDir, "../public/data/ph-population-summary.json"), "utf8")
+  );
+  const reg7Pops = JSON.parse(
+    readFileSync(path.resolve(baseDir, "../public/data/population/reg-700000000.json"), "utf8")
+  );
+  setPsgcIndexForTesting(psgcIndex);
+  setPopulationSummaryForTesting(popSummary);
+  setRegionBarangayPopulationsForTesting("700000000", reg7Pops);
+
+  // 1. City District: returns already-loaded barangays instantaneously
+  const cityGroup = {
+    id: "cebu-city-d1",
+    name: "North District (1st)",
+    tag: "1st Dist.",
+    memberItems: [
+      {
+        code: "730600004",
+        name: "Apas",
+        tier: "barangay" as const,
+        levelTag: "BRGY",
+        center: [123.9, 10.34] as [number, number],
+        bounds: [[123.89, 10.33], [123.91, 10.35]] as [[number, number], [number, number]],
+        geometry: SAMPLE_SQUARE,
+        population: 26866,
+      },
+    ],
+    center: [123.9, 10.34] as [number, number],
+    bounds: [[123.89, 10.33], [123.91, 10.35]] as [[number, number], [number, number]],
+    population: 26866,
+  };
+  const cityList = {
+    parentCode: "730600000",
+    parentName: "Cebu City",
+    parentTier: "city" as const,
+    parentParents: [],
+    childLabel: "Barangays",
+    items: cityGroup.memberItems,
+    supportsDistricts: true,
+    districtGroups: [cityGroup],
+  };
+
+  const cityRes = await loadBarangaysForDistrict(cityGroup, cityList);
+  assert.equal(cityRes.barangays.length, 1);
+  assert.equal(cityRes.barangays[0].name, "Apas");
+  const cityOverlay = buildDistrictBarangaysOverlay(cityGroup, cityRes.barangays);
+  assert.equal(cityOverlay.overlay.fills.features.length, 1);
+  assert.equal(cityOverlay.overlay.fills.features[0].properties.isDistrict, false);
+  assert.equal(cityOverlay.overlay.fills.features[0].properties.parentLabel, "North District (1st)");
+  assert.equal(cityOverlay.overlay.fills.features[0].properties.population, 26866);
+
+  // 2. Provincial District: fetches barangays across constituent municipalities with parentMuniName & 2024 PSA pop
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            properties: {
+              adm4_psgc: 702222029,
+              adm4_en: "Poblacion",
+              geo_level: "Bgy",
+            },
+            geometry: SAMPLE_SQUARE,
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    )) as typeof fetch;
+
+  try {
+    const provGroup = {
+      id: "cebu-2nd",
+      name: "2nd District",
+      tag: "2nd Dist.",
+      memberItems: [
+        {
+          code: "702222000",
+          name: "Dalaguete",
+          tier: "municipality" as const,
+          levelTag: "MUN",
+          center: [123.53, 9.76] as [number, number],
+          bounds: [[123.45, 9.7], [123.55, 9.85]] as [[number, number], [number, number]],
+          population: 75937,
+        },
+      ],
+      center: [123.53, 9.76] as [number, number],
+      bounds: [[123.45, 9.7], [123.55, 9.85]] as [[number, number], [number, number]],
+      population: 75937,
+    };
+    const provList = {
+      parentCode: "702200000",
+      parentName: "Cebu",
+      parentTier: "province" as const,
+      parentParents: [],
+      childLabel: "Cities & Municipalities",
+      items: provGroup.memberItems,
+      supportsDistricts: true,
+      districtGroups: [provGroup],
+    };
+
+    const provRes = await loadBarangaysForDistrict(provGroup, provList);
+    assert.equal(provRes.barangays.length, 1);
+    assert.equal(provRes.barangays[0].name, "Poblacion");
+    assert.equal(provRes.barangays[0].parentMuniName, "Dalaguete");
+    assert.equal(provRes.barangays[0].population, 6612);
+
+    const provOverlay = buildDistrictBarangaysOverlay(provGroup, provRes.barangays);
+    assert.equal(
+      provOverlay.overlay.fills.features[0].properties.parentLabel,
+      "Dalaguete · 2nd District"
+    );
+    assert.equal(provOverlay.overlay.fills.features[0].properties.population, 6612);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
