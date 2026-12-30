@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Compass, Loader2, Mountain, Search, SlidersHorizontal, X } from "lucide-react";
-import { searchPhilippinesLocations, type NominatimResult } from "@/lib/geocoder";
-import { NominatimError } from "@/lib/nominatim-client";
+import type { NominatimResult } from "@/lib/geocoder";
 import {
   formatElevation,
   PH_TERRAIN_PRESETS,
@@ -21,7 +20,7 @@ interface SearchBarProps {
   onToggleMobileControls?: () => void;
 }
 
-export function SearchBar({
+export const SearchBar = memo(function SearchBar({
   onSelectLocation,
   onSelectPreset,
   onResetOverview,
@@ -106,6 +105,8 @@ export function SearchBar({
       setError(null);
 
       try {
+        const { searchPhilippinesLocations } = await import("@/lib/geocoder");
+        if (controller.signal.aborted) return;
         const items = await searchPhilippinesLocations(trimmed, controller.signal);
         if (controller.signal.aborted) return;
         setResults(items);
@@ -114,7 +115,7 @@ export function SearchBar({
       } catch (err) {
         if ((err as Error).name !== "AbortError" && !controller.signal.aborted) {
           const message =
-            err instanceof NominatimError
+            err instanceof Error && err.name === "NominatimError"
               ? err.message
               : "Geocoder unavailable. Try again.";
           setError(message);
@@ -428,4 +429,4 @@ export function SearchBar({
       )}
     </div>
   );
-}
+});

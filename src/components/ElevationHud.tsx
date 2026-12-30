@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Check, Eye, Link2, X } from "lucide-react";
 import {
   formatElevation,
@@ -18,10 +18,8 @@ import {
   formatTemperature,
   type PagasaHeatCategory,
 } from "@/lib/urban-heat";
-import {
-  formatWeatherObservedTime,
-  type WeatherSnapshot,
-} from "@/lib/weather-client";
+import { formatWeatherObservedTime } from "@/lib/geo-math";
+import type { WeatherSnapshot } from "@/lib/weather-client";
 import { copyCurrentUrlToClipboard } from "@/lib/url-state";
 
 export interface CursorTelemetry {
@@ -64,7 +62,7 @@ interface ElevationHudProps {
   heatSummary?: HudHeatSummary | null;
 }
 
-export function ElevationHud({
+export const ElevationHud = memo(function ElevationHud({
   cursor,
   zoom,
   pitch,
@@ -371,4 +369,4 @@ export function ElevationHud({
       </div>
     </div>
   );
-}
+});

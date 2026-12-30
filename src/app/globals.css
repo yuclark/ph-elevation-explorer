@@ -8,8 +8,8 @@
 
 :root {
   --ink-bg: #111110;
-  --ink-surface: rgba(18, 18, 16, 0.9);
-  --ink-surface-strong: rgba(15, 15, 13, 0.95);
+  --ink-surface: rgba(16, 16, 14, 0.93);
+  --ink-surface-strong: rgba(15, 15, 13, 0.96);
   --ink-hairline: rgba(237, 231, 219, 0.14);
   --ink-hairline-strong: rgba(237, 231, 219, 0.24);
   --bone: #ede7db;
@@ -68,9 +68,19 @@ body {
 .atlas-panel {
   background: var(--ink-surface);
   border: 1px solid var(--ink-hairline);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+  contain: layout style;
+}
+
+@media (pointer: coarse) {
+  .atlas-panel,
+  .maplibregl-ctrl-group,
+  .maplibregl-ctrl-attrib {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
 }
 
 /* Precision hairline range slider */
@@ -197,9 +207,9 @@ body {
 }
 
 .maplibregl-ctrl-group {
-  background: rgba(18, 18, 16, 0.9) !important;
+  background: rgba(16, 16, 14, 0.93) !important;
   border: 1px solid rgba(237, 231, 219, 0.14) !important;
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(6px);
   border-radius: 3px !important;
   overflow: hidden;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38) !important;
@@ -228,11 +238,11 @@ body {
 }
 
 .maplibregl-ctrl-attrib {
-  background: rgba(18, 18, 16, 0.8) !important;
+  background: rgba(16, 16, 14, 0.88) !important;
   color: #938d82 !important;
   border: 1px solid rgba(237, 231, 219, 0.12) !important;
   border-radius: 2px !important;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(4px);
   font-size: 9.5px !important;
   font-family: var(--font-mono), monospace !important;
 }

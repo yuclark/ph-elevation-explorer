@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { Loader2, LocateFixed, Navigation, RotateCcw } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
 import type {
@@ -10,16 +11,13 @@ import type {
   RasterTileSource,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import mlcontour from "maplibre-contour";
 import {
   PH_ALL_PROVINCES_BOUNDS,
   PH_CAMERA_MAX_BOUNDS,
-  PH_CONTOUR_THRESHOLDS,
   PH_INITIAL_VIEW,
   PH_MAX_ZOOM,
   PH_MIN_ZOOM,
   PH_TERRAIN_PRESETS,
-  TERRARIUM_DEM_URL,
   type AnalysisMode,
   type BasemapId,
   type ElevationUnit,
@@ -28,18 +26,14 @@ import {
   type TemperatureUnit,
   type TerrainPreset,
 } from "@/lib/ph-presets";
-import {
-  getCameraForSearchResult,
-  isGeographicZoneResult,
-  type NominatimResult,
-} from "@/lib/geocoder";
+import type { NominatimResult } from "@/lib/geocoder";
 import {
   parseUrlAnalysisState,
   parseUrlLocationState,
   replaceUrlAnalysisState,
   replaceUrlLocationState,
 } from "@/lib/url-state";
-import type { MultiPolygon, Polygon } from "geojson";
+import type { Feature, FeatureCollection, MultiPolygon, Polygon } from "geojson";
 import {
   buildPhilippinesMapStyle,
   CLICKABLE_PLACE_LAYER_IDS,
@@ -57,54 +51,28 @@ import {
   SUBDIVISION_OVERLAY_LAYER_IDS,
 } from "@/lib/map-style";
 import {
-  buildBoundaryFeatureCollection,
-  buildBoundaryFromSearchResult,
-  EMPTY_BOUNDARY_COLLECTION,
   formatPlaceTierLabel,
   mapOsmClassToTier,
-  resolveBoundaryForSearchResult,
-  resolvePlaceBoundary,
-  type ClickedPlaceTarget,
-  type ParentRegionChip,
   type PlaceTier,
-  type ResolvedPlaceBoundary,
+} from "@/lib/place-tier";
+import type {
+  ClickedPlaceTarget,
+  ParentRegionChip,
+  ResolvedPlaceBoundary,
+  SelectedBoundaryCollection,
 } from "@/lib/place-boundaries";
-import {
-  buildBoundaryFromSubdivisionItem,
-  buildDistrictBarangaysOverlay,
-  buildDistrictHighlightBoundary,
-  EMPTY_OFFICIAL_BARANGAY_BORDERS,
-  EMPTY_OFFICIAL_BARANGAY_LABELS,
-  findOfficialBarangayAtPoint,
-  loadBarangaysForDistrict,
-  loadOfficialBarangaysInBounds,
-  loadOfficialCityLabels,
-  loadSubdivisionMapOverlay,
-  loadSubdivisionsForBoundary,
-  type DistrictSubdivisionGroup,
-  type SubdivisionItem,
-  type SubdivisionListResult,
+import type {
+  DistrictSubdivisionGroup,
+  SubdivisionItem,
+  SubdivisionListResult,
 } from "@/lib/psgc-boundaries";
-import {
-  EMPTY_SUBDIVISION_OVERLAY,
-  type BuiltSubdivisionOverlay,
-  type SubdivisionViewMode,
+import type {
+  BuiltSubdivisionOverlay,
+  SubdivisionViewMode,
 } from "@/lib/subdivision-map";
-import { formatPopulation } from "@/lib/ph-population";
-import {
-  buildAccuracyCircleGeoJSON,
-  buildUserLocationGeoJSON,
-  clearSavedCalibratedPin,
-  EMPTY_USER_ACCURACY_CIRCLE,
-  EMPTY_USER_LOCATION_POINT,
-  filterAndSmoothLocationFix,
-  formatGeolocationError,
-  getZoomForLocationAccuracy,
-  isWithinPhilippinesBounds,
-  loadSavedCalibratedPin,
-  saveCalibratedPin,
-  type LocationTrackerMode,
-  type TrackedLocationFix,
+import type {
+  LocationTrackerMode,
+  TrackedLocationFix,
 } from "@/lib/location-tracker";
 import {
   getLoadedCoastlineIndex,
@@ -122,6 +90,10 @@ import {
   type DemPointMetrics,
 } from "@/lib/smooth-terrarium";
 import {
+  PH_CONTOUR_TILE_URL,
+  registerLazyContourProtocol,
+} from "@/lib/lazy-contour";
+import {
   assessFloodExposure,
   buildFloodOverlayTileUrl,
   DEFAULT_FLOOD_DEPTH_M,
@@ -136,38 +108,126 @@ import {
   DEFAULT_BASELINE_TEMP_C,
   registerUrbanHeatProtocol,
 } from "@/lib/urban-heat";
-import {
-  fetchOpenMeteoWeather,
-  getCachedWeatherSnapshot,
-  type WeatherSnapshot,
-} from "@/lib/weather-client";
+import type { WeatherSnapshot } from "@/lib/weather-client";
 import { SearchBar } from "./SearchBar";
 import { ControlsPanel } from "./ControlsPanel";
 import { ElevationHud, type CursorTelemetry, type HudHeatSummary } from "./ElevationHud";
-import { StreetViewCard, type StreetViewPoint } from "./StreetViewCard";
-import { PlaceRegionCard, type SelectedPlaceState } from "./PlaceRegionCard";
-import { LocationTrackerCard } from "./LocationTrackerCard";
-import {
-  SubdivisionSidebar,
-  type SubdivisionPanelState,
-} from "./SubdivisionSidebar";
+import type { StreetViewPoint } from "./StreetViewCard";
+import type { SelectedPlaceState } from "./PlaceRegionCard";
+import type { SubdivisionPanelState } from "./SubdivisionSidebar";
 
-let singletonDemSource: InstanceType<typeof mlcontour.DemSource> | null = null;
+const StreetViewCard = dynamic(
+  () => import("./StreetViewCard").then((m) => m.StreetViewCard),
+  { ssr: false }
+);
+const PlaceRegionCard = dynamic(
+  () => import("./PlaceRegionCard").then((m) => m.PlaceRegionCard),
+  { ssr: false }
+);
+const LocationTrackerCard = dynamic(
+  () => import("./LocationTrackerCard").then((m) => m.LocationTrackerCard),
+  { ssr: false }
+);
+const SubdivisionSidebar = dynamic(
+  () => import("./SubdivisionSidebar").then((m) => m.SubdivisionSidebar),
+  { ssr: false }
+);
+
 const EMPTY_SUBDIVISION_ITEMS: SubdivisionItem[] = [];
+const EMPTY_GEOJSON: FeatureCollection = { type: "FeatureCollection", features: [] };
+const EMPTY_OVERLAY: BuiltSubdivisionOverlay = {
+  fills: { type: "FeatureCollection", features: [] },
+  outerBorders: { type: "FeatureCollection", features: [] },
+  internalBorders: { type: "FeatureCollection", features: [] },
+  labels: { type: "FeatureCollection", features: [] },
+  colorByGroupCode: {},
+};
+const POP_FORMAT = new Intl.NumberFormat("en-US");
+function formatPop(pop: number | null | undefined): string {
+  if (typeof pop !== "number" || !Number.isFinite(pop) || pop < 0) return "";
+  return POP_FORMAT.format(Math.round(pop));
+}
 
-function getSharedDemSource() {
-  if (!singletonDemSource) {
-    singletonDemSource = new mlcontour.DemSource({
-      url: TERRARIUM_DEM_URL,
-      encoding: "terrarium",
-      maxzoom: 12,
-      worker: false,
-      cacheSize: 120,
-      timeoutMs: 12000,
+function buildBoundaryGeoJSON(
+  boundary: ResolvedPlaceBoundary | null
+): SelectedBoundaryCollection {
+  if (!boundary) return { type: "FeatureCollection", features: [] };
+  const feature: Feature<
+    Polygon | MultiPolygon,
+    { name: string; tier: PlaceTier; approximate: boolean }
+  > = {
+    type: "Feature",
+    geometry: boundary.geometry,
+    properties: {
+      name: boundary.name,
+      tier: boundary.tier,
+      approximate: boundary.isApproximate,
+    },
+  };
+  return { type: "FeatureCollection", features: [feature] };
+}
+
+let psgcModPromise: Promise<typeof import("@/lib/psgc-boundaries")> | null = null;
+let psgcModCache: typeof import("@/lib/psgc-boundaries") | null = null;
+function loadPsgcBoundaries() {
+  if (!psgcModPromise) {
+    psgcModPromise = import("@/lib/psgc-boundaries").then((m) => {
+      psgcModCache = m;
+      return m;
     });
-    singletonDemSource.setupMaplibre(maplibregl);
   }
-  return singletonDemSource;
+  return psgcModPromise;
+}
+
+let placeModPromise: Promise<typeof import("@/lib/place-boundaries")> | null = null;
+function loadPlaceBoundaries() {
+  if (!placeModPromise) {
+    placeModPromise = import("@/lib/place-boundaries");
+  }
+  return placeModPromise;
+}
+
+let geocoderModPromise: Promise<typeof import("@/lib/geocoder")> | null = null;
+function loadGeocoder() {
+  if (!geocoderModPromise) {
+    geocoderModPromise = import("@/lib/geocoder");
+  }
+  return geocoderModPromise;
+}
+
+let locationModPromise: Promise<typeof import("@/lib/location-tracker")> | null = null;
+let locationModCache: typeof import("@/lib/location-tracker") | null = null;
+function loadLocationTracker() {
+  if (!locationModPromise) {
+    locationModPromise = import("@/lib/location-tracker").then((m) => {
+      locationModCache = m;
+      return m;
+    });
+  }
+  return locationModPromise;
+}
+
+let weatherModPromise: Promise<typeof import("@/lib/weather-client")> | null = null;
+let weatherModCache: typeof import("@/lib/weather-client") | null = null;
+function loadWeatherClient() {
+  if (!weatherModPromise) {
+    weatherModPromise = import("@/lib/weather-client").then((m) => {
+      weatherModCache = m;
+      return m;
+    });
+  }
+  return weatherModPromise;
+}
+
+function getZoomUiBucket(z: number): number {
+  if (z < 9) return 0;
+  if (z < 10.5) return 1;
+  if (z < 11) return 2;
+  if (z < 12) return 3;
+  if (z < 13) return 4;
+  if (z < 13.5) return 5;
+  if (z < 14) return 6;
+  return 7;
 }
 
 export function PhilippinesElevationExplorer() {
@@ -324,7 +384,7 @@ export function PhilippinesElevationExplorer() {
   }, [calibratingLocation]);
   useEffect(() => {
     showCoastDistanceRef.current = showCoastDistance;
-    if (!showCoastDistance) return;
+    if (!showCoastDistance || !mapReady) return;
 
     let cancelled = false;
     const existing = getLoadedCoastlineIndex();
@@ -349,35 +409,62 @@ export function PhilippinesElevationExplorer() {
       return;
     }
 
-    void loadPhilippineCoastlineIndex()
-      .then((index) => {
-        if (cancelled) return;
-        setCoastIndexReady(true);
-        setCursor((prev) =>
-          prev
-            ? {
-                ...prev,
-                coast: queryNearestCoastDistance(index, prev.lng, prev.lat),
-              }
-            : prev
-        );
-        setLockedTelemetry((prev) =>
-          prev
-            ? {
-                ...prev,
-                coast: queryNearestCoastDistance(index, prev.lng, prev.lat),
-              }
-            : prev
-        );
-      })
-      .catch(() => {
-        // Keep elevation HUD usable if coastline dataset fails to load
-      });
+    const startCoastLoad = () => {
+      if (cancelled) return;
+      void loadPhilippineCoastlineIndex()
+        .then((index) => {
+          if (cancelled) return;
+          setCoastIndexReady(true);
+          setCursor((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  coast: queryNearestCoastDistance(index, prev.lng, prev.lat),
+                }
+              : prev
+          );
+          setLockedTelemetry((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  coast: queryNearestCoastDistance(index, prev.lng, prev.lat),
+                }
+              : prev
+          );
+        })
+        .catch(() => {
+          // Keep elevation HUD usable if coastline dataset fails to load
+        });
+    };
+
+    // Defer 270 KB coastline download + spatial index build until after initial map paint
+    let idleHandle: number | null = null;
+    let timeoutHandle: number | null = null;
+    const win =
+      typeof window !== "undefined"
+        ? (window as unknown as {
+            requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+            cancelIdleCallback?: (id: number) => void;
+            setTimeout: typeof window.setTimeout;
+            clearTimeout: typeof window.clearTimeout;
+          })
+        : null;
+    if (win?.requestIdleCallback) {
+      idleHandle = win.requestIdleCallback(startCoastLoad, { timeout: 1200 });
+    } else if (win) {
+      timeoutHandle = win.setTimeout(startCoastLoad, 150);
+    }
 
     return () => {
       cancelled = true;
+      if (idleHandle !== null && win?.cancelIdleCallback) {
+        win.cancelIdleCallback(idleHandle);
+      }
+      if (timeoutHandle !== null && win) {
+        win.clearTimeout(timeoutHandle);
+      }
     };
-  }, [showCoastDistance]);
+  }, [showCoastDistance, mapReady]);
 
   const computeCoastTelemetry = useCallback((lng: number, lat: number) => {
     if (!showCoastDistanceRef.current) return null;
@@ -411,9 +498,7 @@ export function PhilippinesElevationExplorer() {
     const source = map.getSource(SOURCE_IDS.selectedPlaceBoundary) as
       | GeoJSONSource
       | undefined;
-    source?.setData(
-      boundary ? buildBoundaryFeatureCollection(boundary) : EMPTY_BOUNDARY_COLLECTION
-    );
+    source?.setData(buildBoundaryGeoJSON(boundary));
   }, []);
 
   const setMapParentBoundaryData = useCallback((boundary: ResolvedPlaceBoundary | null) => {
@@ -422,9 +507,7 @@ export function PhilippinesElevationExplorer() {
     const source = map.getSource(SOURCE_IDS.selectedParentBoundary) as
       | GeoJSONSource
       | undefined;
-    source?.setData(
-      boundary ? buildBoundaryFeatureCollection(boundary) : EMPTY_BOUNDARY_COLLECTION
-    );
+    source?.setData(buildBoundaryGeoJSON(boundary));
   }, []);
 
   const setMapSubdivisionOverlayData = useCallback(
@@ -439,11 +522,7 @@ export function PhilippinesElevationExplorer() {
       if (!map || !isLoadedRef.current) return;
       (
         map.getSource(SOURCE_IDS.subdivisionParentBackdrop) as GeoJSONSource | undefined
-      )?.setData(
-        hasFeatures && parentBoundary
-          ? buildBoundaryFeatureCollection(parentBoundary)
-          : EMPTY_BOUNDARY_COLLECTION
-      );
+      )?.setData(hasFeatures && parentBoundary ? buildBoundaryGeoJSON(parentBoundary) : EMPTY_GEOJSON);
       (map.getSource(SOURCE_IDS.subdivisionOverlayFills) as GeoJSONSource | undefined)?.setData(
         overlay.fills
       );
@@ -472,16 +551,23 @@ export function PhilippinesElevationExplorer() {
       | GeoJSONSource
       | undefined;
     if (!fix) {
-      pointSource?.setData(EMPTY_USER_LOCATION_POINT);
-      accSource?.setData(EMPTY_USER_ACCURACY_CIRCLE);
+      pointSource?.setData(EMPTY_GEOJSON);
+      accSource?.setData(EMPTY_GEOJSON);
       return;
     }
-    pointSource?.setData(
-      buildUserLocationGeoJSON(fix.lng, fix.lat, fix.accuracyMeters, fix.heading)
-    );
-    accSource?.setData(
-      buildAccuracyCircleGeoJSON(fix.lng, fix.lat, fix.accuracyMeters)
-    );
+    const applyGeo = (mod: typeof import("@/lib/location-tracker")) => {
+      pointSource?.setData(
+        mod.buildUserLocationGeoJSON(fix.lng, fix.lat, fix.accuracyMeters, fix.heading)
+      );
+      accSource?.setData(
+        mod.buildAccuracyCircleGeoJSON(fix.lng, fix.lat, fix.accuracyMeters)
+      );
+    };
+    if (locationModCache) {
+      applyGeo(locationModCache);
+    } else {
+      void loadLocationTracker().then(applyGeo);
+    }
   }, []);
 
   const stopLocationTracking = useCallback(() => {
@@ -509,7 +595,9 @@ export function PhilippinesElevationExplorer() {
       setMapUserLocationData(nextFix);
 
       const map = mapRef.current;
-      const targetZoom = getZoomForLocationAccuracy(nextFix.accuracyMeters, nextFix.source);
+      const targetZoom = locationModCache
+        ? locationModCache.getZoomForLocationAccuracy(nextFix.accuracyMeters, nextFix.source)
+        : 15;
       if (map) {
         const elevationMeters = queryTrueElevationMeters(map, [lng, lat]);
         setCursor({
@@ -558,7 +646,10 @@ export function PhilippinesElevationExplorer() {
         geoBarangayAbortRef.current?.abort();
         const controller = new AbortController();
         geoBarangayAbortRef.current = controller;
-        void findOfficialBarangayAtPoint(lng, lat, controller.signal)
+        void loadPsgcBoundaries()
+          .then(({ findOfficialBarangayAtPoint }) =>
+            findOfficialBarangayAtPoint(lng, lat, controller.signal)
+          )
           .then((bgy) => {
             if (!controller.signal.aborted) {
               setLocationBarangay(bgy);
@@ -582,98 +673,102 @@ export function PhilippinesElevationExplorer() {
       setCalibratingLocation(false);
       setLocationError(null);
 
-      // On PC / desktop, reuse the user's saved calibrated pin unless they explicitly asked for fresh GPS
-      if (!ignoreSavedPin) {
-        const savedPin = loadSavedCalibratedPin();
-        if (savedPin) {
-          applyLocationFix(savedPin, true);
-          return;
-        }
-      } else {
-        clearSavedCalibratedPin();
-        locationFixRef.current = null;
-      }
-
-      if (typeof navigator === "undefined" || !navigator.geolocation) {
-        setLocationMode("error");
-        setLocationError("Geolocation is not supported in this browser.");
-        return;
-      }
-
-      setLocationMode("acquiring");
-      let hasInitialFly = false;
-
-      const watchId = navigator.geolocation.watchPosition(
-        (position) => {
-          const { longitude: lng, latitude: lat, accuracy, heading, speed } = position.coords;
-
-          if (!isWithinPhilippinesBounds(lng, lat)) {
-            navigator.geolocation.clearWatch(watchId);
-            if (geoWatchIdRef.current === watchId) {
-              geoWatchIdRef.current = null;
-            }
-            setLocationFix(null);
-            setLocationBarangay(null);
-            setMapUserLocationData(null);
-            setLocationMode("error");
-            setLocationError("Your GPS location is outside the Philippine archipelago bounds.");
+      void loadLocationTracker().then((locMod) => {
+        // On PC / desktop, reuse the user's saved calibrated pin unless they explicitly asked for fresh GPS
+        if (!ignoreSavedPin) {
+          const savedPin = locMod.loadSavedCalibratedPin();
+          if (savedPin) {
+            applyLocationFix(savedPin, true);
             return;
           }
-
-          const rawFix: TrackedLocationFix = {
-            lng,
-            lat,
-            accuracyMeters: Number.isFinite(accuracy) ? accuracy : 25,
-            heading: heading !== null && Number.isFinite(heading) ? heading : null,
-            speedMps: speed !== null && Number.isFinite(speed) ? speed : null,
-            timestamp: position.timestamp,
-            source: "gps",
-          };
-
-          const smoothedFix = filterAndSmoothLocationFix(locationFixRef.current, rawFix);
-          const shouldFly = !hasInitialFly;
-          hasInitialFly = true;
-          applyLocationFix(smoothedFix, shouldFly);
-        },
-        (err) => {
-          if (geoWatchIdRef.current === watchId) {
-            navigator.geolocation.clearWatch(watchId);
-            geoWatchIdRef.current = null;
-          }
-          setLocationMode("error");
-          setLocationError(formatGeolocationError(err.code));
-        },
-        {
-          enableHighAccuracy: true,
-          maximumAge: 0,
-          timeout: 20000,
+        } else {
+          locMod.clearSavedCalibratedPin();
+          locationFixRef.current = null;
         }
-      );
 
-      geoWatchIdRef.current = watchId;
+        if (typeof navigator === "undefined" || !navigator.geolocation) {
+          setLocationMode("error");
+          setLocationError("Geolocation is not supported in this browser.");
+          return;
+        }
+
+        setLocationMode("acquiring");
+        let hasInitialFly = false;
+
+        const watchId = navigator.geolocation.watchPosition(
+          (position) => {
+            const { longitude: lng, latitude: lat, accuracy, heading, speed } = position.coords;
+
+            if (!locMod.isWithinPhilippinesBounds(lng, lat)) {
+              navigator.geolocation.clearWatch(watchId);
+              if (geoWatchIdRef.current === watchId) {
+                geoWatchIdRef.current = null;
+              }
+              setLocationFix(null);
+              setLocationBarangay(null);
+              setMapUserLocationData(null);
+              setLocationMode("error");
+              setLocationError("Your GPS location is outside the Philippine archipelago bounds.");
+              return;
+            }
+
+            const rawFix: TrackedLocationFix = {
+              lng,
+              lat,
+              accuracyMeters: Number.isFinite(accuracy) ? accuracy : 25,
+              heading: heading !== null && Number.isFinite(heading) ? heading : null,
+              speedMps: speed !== null && Number.isFinite(speed) ? speed : null,
+              timestamp: position.timestamp,
+              source: "gps",
+            };
+
+            const smoothedFix = locMod.filterAndSmoothLocationFix(locationFixRef.current, rawFix);
+            const shouldFly = !hasInitialFly;
+            hasInitialFly = true;
+            applyLocationFix(smoothedFix, shouldFly);
+          },
+          (err) => {
+            if (geoWatchIdRef.current === watchId) {
+              navigator.geolocation.clearWatch(watchId);
+              geoWatchIdRef.current = null;
+            }
+            setLocationMode("error");
+            setLocationError(locMod.formatGeolocationError(err.code));
+          },
+          {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 20000,
+          }
+        );
+
+        geoWatchIdRef.current = watchId;
+      });
     },
     [applyLocationFix, setMapUserLocationData]
   );
 
   const setCalibratedLocationAt = useCallback(
     (lng: number, lat: number) => {
-      if (!isWithinPhilippinesBounds(lng, lat)) return;
-      if (geoWatchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
-        navigator.geolocation.clearWatch(geoWatchIdRef.current);
-        geoWatchIdRef.current = null;
-      }
-      saveCalibratedPin(lng, lat);
-      setCalibratingLocation(false);
-      const calibratedFix: TrackedLocationFix = {
-        lng,
-        lat,
-        accuracyMeters: 8,
-        heading: null,
-        speedMps: null,
-        timestamp: Date.now(),
-        source: "manual",
-      };
-      applyLocationFix(calibratedFix, true);
+      void loadLocationTracker().then((locMod) => {
+        if (!locMod.isWithinPhilippinesBounds(lng, lat)) return;
+        if (geoWatchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+          navigator.geolocation.clearWatch(geoWatchIdRef.current);
+          geoWatchIdRef.current = null;
+        }
+        locMod.saveCalibratedPin(lng, lat);
+        setCalibratingLocation(false);
+        const calibratedFix: TrackedLocationFix = {
+          lng,
+          lat,
+          accuracyMeters: 8,
+          heading: null,
+          speedMps: null,
+          timestamp: Date.now(),
+          source: "manual",
+        };
+        applyLocationFix(calibratedFix, true);
+      });
     },
     [applyLocationFix]
   );
@@ -685,12 +780,15 @@ export function PhilippinesElevationExplorer() {
     }
     if (locationMode === "locating" && locationFix) {
       setLocationMode("following");
+      const targetZoom = locationModCache
+        ? locationModCache.getZoomForLocationAccuracy(
+            locationFix.accuracyMeters,
+            locationFix.source
+          )
+        : 15;
       mapRef.current?.flyTo({
         center: [locationFix.lng, locationFix.lat],
-        zoom: Math.max(
-          mapRef.current.getZoom(),
-          getZoomForLocationAccuracy(locationFix.accuracyMeters, locationFix.source)
-        ),
+        zoom: Math.max(mapRef.current.getZoom(), targetZoom),
         duration: 900,
         essential: true,
       });
@@ -705,12 +803,15 @@ export function PhilippinesElevationExplorer() {
       return;
     }
     setLocationMode("following");
+    const targetZoom = locationModCache
+      ? locationModCache.getZoomForLocationAccuracy(
+          locationFix.accuracyMeters,
+          locationFix.source
+        )
+      : 15;
     mapRef.current?.flyTo({
       center: [locationFix.lng, locationFix.lat],
-      zoom: Math.max(
-        mapRef.current.getZoom(),
-        getZoomForLocationAccuracy(locationFix.accuracyMeters, locationFix.source)
-      ),
+      zoom: Math.max(mapRef.current.getZoom(), targetZoom),
       duration: 900,
       essential: true,
     });
@@ -770,7 +871,7 @@ export function PhilippinesElevationExplorer() {
     setSubdivisionPanel(null);
     setSubdivisionColorMap({});
     setSubdivisionMapLoading(false);
-    setMapSubdivisionOverlayData(EMPTY_SUBDIVISION_OVERLAY);
+    setMapSubdivisionOverlayData(EMPTY_OVERLAY);
   }, [setMapSubdivisionOverlayData]);
 
   const openSubdivisionsForBoundary = useCallback(
@@ -798,6 +899,8 @@ export function PhilippinesElevationExplorer() {
       });
 
       try {
+        const { loadSubdivisionsForBoundary } = await loadPsgcBoundaries();
+        if (controller.signal.aborted) return;
         const list = await loadSubdivisionsForBoundary(boundary, controller.signal);
         if (controller.signal.aborted) return;
 
@@ -895,6 +998,8 @@ export function PhilippinesElevationExplorer() {
       });
 
       try {
+        const { resolvePlaceBoundary } = await loadPlaceBoundaries();
+        if (controller.signal.aborted) return;
         const resolved = await resolvePlaceBoundary(target, controller.signal);
         if (controller.signal.aborted) return;
 
@@ -1206,8 +1311,8 @@ export function PhilippinesElevationExplorer() {
     if (!clickablePlacesRef.current || !barangaysOnlyRef.current || map.getZoom() < 10.5) {
       officialBarangayAbortRef.current?.abort();
       officialBarangayAbortRef.current = null;
-      labelSource.setData(EMPTY_OFFICIAL_BARANGAY_LABELS);
-      borderSource.setData(EMPTY_OFFICIAL_BARANGAY_BORDERS);
+      labelSource.setData(EMPTY_GEOJSON);
+      borderSource.setData(EMPTY_GEOJSON);
       setOfficialBarangayCount(0);
       setOfficialBarangaysLoading(false);
       return;
@@ -1219,6 +1324,8 @@ export function PhilippinesElevationExplorer() {
     setOfficialBarangaysLoading(true);
 
     try {
+      const { loadOfficialBarangaysInBounds } = await loadPsgcBoundaries();
+      if (controller.signal.aborted || !isLoadedRef.current) return;
       const b = map.getBounds();
       const { labels, borders } = await loadOfficialBarangaysInBounds(
         {
@@ -1263,6 +1370,7 @@ export function PhilippinesElevationExplorer() {
 
     maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
     registerSmoothTerrariumProtocol(maplibregl);
+    registerLazyContourProtocol(maplibregl);
     registerFloodOverlayProtocol(maplibregl);
     registerUrbanHeatProtocol(maplibregl);
 
@@ -1272,17 +1380,6 @@ export function PhilippinesElevationExplorer() {
     setFloodDepthMeters(initialAnalysis.floodDepth);
     analysisModeRef.current = initialAnalysis.mode;
     analysisUrlHydratedRef.current = true;
-
-    const demSource = getSharedDemSource();
-    const contourTileUrl = demSource.contourProtocolUrl({
-      thresholds: PH_CONTOUR_THRESHOLDS,
-      contourLayer: "contours",
-      elevationKey: "ele",
-      levelKey: "level",
-      overzoom: 1,
-      buffer: 1,
-      subsampleBelow: 100,
-    });
 
     const initialFloodUrl = buildFloodOverlayTileUrl(
       initialAnalysis.floodMode,
@@ -1296,7 +1393,7 @@ export function PhilippinesElevationExplorer() {
     lastHeatTileUrlRef.current = initialHeatUrl;
 
     const initialStyle = buildPhilippinesMapStyle({
-      contourTileUrl,
+      contourTileUrl: PH_CONTOUR_TILE_URL,
       basemap: "dark-topo",
       unit: "m",
       exaggeration: 1.5,
@@ -1314,6 +1411,7 @@ export function PhilippinesElevationExplorer() {
     });
 
     const isNarrowMobile = window.innerWidth < 640;
+    const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
     const initialUrlState = parseUrlLocationState(window.location.search);
     const matchedPreset =
       initialUrlState?.kind === "preset"
@@ -1361,8 +1459,10 @@ export function PhilippinesElevationExplorer() {
       touchPitch: true,
       touchZoomRotate: true,
       attributionControl: false,
+      fadeDuration: 150,
+      pixelRatio: Math.min(window.devicePixelRatio || 1, isNarrowMobile ? 1.75 : 2),
       canvasContextAttributes: {
-        antialias: true,
+        antialias: !isNarrowMobile,
       },
     });
 
@@ -1398,7 +1498,7 @@ export function PhilippinesElevationExplorer() {
       if (clickablePlacesRef.current && barangaysOnlyRef.current && map.getZoom() >= 10.5) {
         scheduleOfficialBarangaysRefresh(150);
       }
-      if (window.matchMedia("(pointer: coarse)").matches) {
+      if (isCoarsePointer) {
         sampleCenterTelemetry(map);
       }
 
@@ -1434,27 +1534,42 @@ export function PhilippinesElevationExplorer() {
       }
     };
 
+    let lastUiZoomBucket = getZoomUiBucket(initialZoom);
+    let lastUiTilted3D = initialPitch > 15;
+
     const handleMove = () => {
-      setCamera({
-        zoom: map.getZoom(),
-        pitch: map.getPitch(),
-        bearing: map.getBearing(),
-      });
+      const z = map.getZoom();
+      const p = map.getPitch();
+      const nextBucket = getZoomUiBucket(z);
+      const nextTilted = p > 15;
+      if (nextBucket !== lastUiZoomBucket || nextTilted !== lastUiTilted3D) {
+        lastUiZoomBucket = nextBucket;
+        lastUiTilted3D = nextTilted;
+        setCamera({
+          zoom: z,
+          pitch: p,
+          bearing: map.getBearing(),
+        });
+      }
     };
 
     const handleMoveEnd = () => {
       const center = map.getCenter();
+      const z = map.getZoom();
+      const p = map.getPitch();
+      lastUiZoomBucket = getZoomUiBucket(z);
+      lastUiTilted3D = p > 15;
       setViewportCenter([center.lng, center.lat]);
       setCamera({
-        zoom: map.getZoom(),
-        pitch: map.getPitch(),
+        zoom: z,
+        pitch: p,
         bearing: map.getBearing(),
       });
       scheduleSpotSample(250);
       if (clickablePlacesRef.current && barangaysOnlyRef.current) {
         scheduleOfficialBarangaysRefresh(220);
       }
-      if (window.matchMedia("(pointer: coarse)").matches) {
+      if (isCoarsePointer) {
         sampleCenterTelemetry(map);
       }
     };
@@ -1468,12 +1583,15 @@ export function PhilippinesElevationExplorer() {
       ) {
         refreshSpotElevations();
       }
-      if (window.matchMedia("(pointer: coarse)").matches) {
+      if (isCoarsePointer) {
         sampleCenterTelemetry(map);
       }
     };
 
     let pendingMouseEvent: MapMouseEvent | null = null;
+    let lastHoverQueryAt = 0;
+    let lastHoverX = -999;
+    let lastHoverY = -999;
     const handleMouseMove = (e: MapMouseEvent) => {
       pendingMouseEvent = e;
       if (mouseRafRef.current !== null) return;
@@ -1499,6 +1617,16 @@ export function PhilippinesElevationExplorer() {
             setHoveredPlace((prev) => (prev === null ? prev : null));
             return;
           }
+
+          const now = performance.now();
+          const dxHover = pendingMouseEvent.point.x - lastHoverX;
+          const dyHover = pendingMouseEvent.point.y - lastHoverY;
+          if (now - lastHoverQueryAt < 48 && dxHover * dxHover + dyHover * dyHover < 9) {
+            return;
+          }
+          lastHoverQueryAt = now;
+          lastHoverX = pendingMouseEvent.point.x;
+          lastHoverY = pendingMouseEvent.point.y;
 
           if (
             showSubdivisionMapRef.current &&
@@ -1549,26 +1677,33 @@ export function PhilippinesElevationExplorer() {
                   : `Click to view ${formatPlaceTierLabel(tier).toLowerCase()}`;
                 const nextX = pendingMouseEvent.point.x;
                 const nextY = pendingMouseEvent.point.y;
-                setHoveredPlace({
-                  name: hoverName,
-                  tier,
-                  actionHint,
-                  population: isDist ? groupPop : itemPop,
-                  parentLabel,
-                  subName:
-                    isDist && subLguName && subLguName !== hoverName
-                      ? subLguName
-                      : undefined,
-                  subPopulation:
-                    isDist && subLguName && subLguName !== hoverName
-                      ? itemPop
-                      : null,
-                  swatchColor,
-                  isSpecialArea: isSpecial,
-                  isSubdivisionHover: true,
-                  screenX: nextX,
-                  screenY: nextY,
-                });
+                const nextSubName =
+                  isDist && subLguName && subLguName !== hoverName ? subLguName : undefined;
+                setHoveredPlace((prev) =>
+                  prev &&
+                  prev.isSubdivisionHover &&
+                  prev.name === hoverName &&
+                  prev.subName === nextSubName &&
+                  prev.screenX !== undefined &&
+                  prev.screenY !== undefined &&
+                  Math.abs(prev.screenX - nextX) < 4 &&
+                  Math.abs(prev.screenY - nextY) < 4
+                    ? prev
+                    : {
+                        name: hoverName,
+                        tier,
+                        actionHint,
+                        population: isDist ? groupPop : itemPop,
+                        parentLabel,
+                        subName: nextSubName,
+                        subPopulation: nextSubName ? itemPop : null,
+                        swatchColor,
+                        isSpecialArea: isSpecial,
+                        isSubdivisionHover: true,
+                        screenX: nextX,
+                        screenY: nextY,
+                      }
+                );
                 return;
               }
             }
@@ -1582,16 +1717,29 @@ export function PhilippinesElevationExplorer() {
               if (backdropHits.length > 0 && subdivisionPanelRef.current?.parentBoundary) {
                 const parentName = subdivisionPanelRef.current.parentBoundary.name;
                 setMapCursor(mapRef.current, "");
-                setHoveredPlace({
-                  name: `${parentName} · Protected / Unsubdivided Area`,
-                  tier: "place",
-                  actionHint: "Outside mapped barangay polygons",
-                  swatchColor: "#d3d5d6",
-                  isSpecialArea: true,
-                  isSubdivisionHover: true,
-                  screenX: pendingMouseEvent.point.x,
-                  screenY: pendingMouseEvent.point.y,
-                });
+                const nextX = pendingMouseEvent.point.x;
+                const nextY = pendingMouseEvent.point.y;
+                const label = `${parentName} · Protected / Unsubdivided Area`;
+                setHoveredPlace((prev) =>
+                  prev &&
+                  prev.isSubdivisionHover &&
+                  prev.name === label &&
+                  prev.screenX !== undefined &&
+                  prev.screenY !== undefined &&
+                  Math.abs(prev.screenX - nextX) < 4 &&
+                  Math.abs(prev.screenY - nextY) < 4
+                    ? prev
+                    : {
+                        name: label,
+                        tier: "place",
+                        actionHint: "Outside mapped barangay polygons",
+                        swatchColor: "#d3d5d6",
+                        isSpecialArea: true,
+                        isSubdivisionHover: true,
+                        screenX: nextX,
+                        screenY: nextY,
+                      }
+                );
                 return;
               }
             }
@@ -1708,7 +1856,7 @@ export function PhilippinesElevationExplorer() {
       }
 
       if (clickablePlacesRef.current) {
-        const hitRadius = window.matchMedia("(pointer: coarse)").matches ? 7 : 3;
+        const hitRadius = isCoarsePointer ? 7 : 3;
         const hit = extractPlaceAtPoint(map, e.point, e.lngLat, hitRadius);
         if (hit) {
           void selectPlaceTargetRef.current(hit);
@@ -1772,7 +1920,7 @@ export function PhilippinesElevationExplorer() {
       if (!streetViewModeRef.current) {
         setMapCursor(mapRef.current, "");
       }
-      if (!window.matchMedia("(pointer: coarse)").matches) {
+      if (!isCoarsePointer) {
         setCursor(null);
       }
     };
@@ -1865,10 +2013,28 @@ export function PhilippinesElevationExplorer() {
     setMapCursor,
   ]);
 
+  // Skip redundant MapLibre style mutations on initial load (initialStyle already has default values)
+  const syncedBasemapRef = useRef<BasemapId>("dark-topo");
+  const syncedUnitRef = useRef<ElevationUnit>("m");
+  const syncedTerrainRef = useRef<{ show: boolean; exag: number }>({ show: true, exag: 1.5 });
+  const syncedContoursRef = useRef<boolean>(true);
+  const syncedSpotBadgesRef = useRef<boolean>(true);
+  const syncedBuildingsRef = useRef<boolean>(true);
+  const syncedSubdivisionVisRef = useRef<{
+    show: boolean;
+    hasOverlay: boolean;
+    hasChild: boolean;
+    basemap: BasemapId;
+  }>({ show: true, hasOverlay: false, hasChild: false, basemap: "dark-topo" });
+  const syncedAnalysisVisRef = useRef<{ mode: AnalysisMode; opacity: number } | null>(null);
+  const syncedPlaceModeRef = useRef<PlaceLabelsMode>("all");
+
   // Sync Basemap switcher without resetting terrain or camera
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+    if (syncedBasemapRef.current === basemap) return;
+    syncedBasemapRef.current = basemap;
 
     const isSatellite = basemap === "satellite";
     map.setLayoutProperty(
@@ -1959,6 +2125,8 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+    if (syncedUnitRef.current === unit) return;
+    syncedUnitRef.current = unit;
 
     map.setLayoutProperty(
       LAYER_IDS.contourLabels,
@@ -1976,6 +2144,13 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+    if (
+      syncedTerrainRef.current.show === showTerrain &&
+      syncedTerrainRef.current.exag === exaggeration
+    ) {
+      return;
+    }
+    syncedTerrainRef.current = { show: showTerrain, exag: exaggeration };
 
     if (showTerrain) {
       map.setTerrain({
@@ -1998,6 +2173,8 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+    if (syncedContoursRef.current === showContours) return;
+    syncedContoursRef.current = showContours;
 
     const visibility = showContours ? "visible" : "none";
     map.setLayoutProperty(LAYER_IDS.contoursMinor, "visibility", visibility);
@@ -2009,6 +2186,8 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+    if (syncedSpotBadgesRef.current === showSpotBadges) return;
+    syncedSpotBadgesRef.current = showSpotBadges;
 
     map.setLayoutProperty(
       LAYER_IDS.spotElevationBadges,
@@ -2024,6 +2203,8 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+    if (syncedBuildingsRef.current === showBuildings) return;
+    syncedBuildingsRef.current = showBuildings;
 
     map.setLayoutProperty(
       LAYER_IDS.buildings3d,
@@ -2043,6 +2224,21 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+    const prev = syncedSubdivisionVisRef.current;
+    if (
+      prev.show === showSubdivisionMap &&
+      prev.hasOverlay === hasSubdivisionOverlay &&
+      prev.hasChild === hasActiveChild &&
+      prev.basemap === basemap
+    ) {
+      return;
+    }
+    syncedSubdivisionVisRef.current = {
+      show: showSubdivisionMap,
+      hasOverlay: hasSubdivisionOverlay,
+      hasChild: hasActiveChild,
+      basemap,
+    };
 
     const subVis = showSubdivisionMap ? "visible" : "none";
     for (const layerId of SUBDIVISION_OVERLAY_LAYER_IDS) {
@@ -2051,8 +2247,6 @@ export function PhilippinesElevationExplorer() {
       }
     }
 
-    // Keep the pastel political map crisp without muddy red tint when the full parent is colored;
-    // keep a gentle highlight tint when a single child/district is focused, or restore normal fill when toggled off.
     const isSatellite = basemap === "satellite";
     const placeFillOpacity =
       showSubdivisionMap && hasSubdivisionOverlay
@@ -2100,24 +2294,36 @@ export function PhilippinesElevationExplorer() {
       subdivisionPolygonsRef.current = new Map();
       setSubdivisionColorMap({});
       setSubdivisionMapLoading(false);
-      setMapSubdivisionOverlayData(EMPTY_SUBDIVISION_OVERLAY, null);
+      setMapSubdivisionOverlayData(EMPTY_OVERLAY, null);
       return;
     }
 
     // When a specific District is drilled into, render all Barangays encompassing that District
     if (subdivisionViewMode === "districts" && activeDistrictGroup) {
       if (districtBarangaysStatus === "ready") {
-        const { overlay } = buildDistrictBarangaysOverlay(
-          activeDistrictGroup,
-          districtBarangays,
-          districtSpecialAreas
-        );
-        setSubdivisionColorMap(overlay.colorByGroupCode);
-        setMapSubdivisionOverlayData(
-          overlay,
-          activeDistrictBoundary ?? activeSubdivisionParentBoundary
-        );
-        setSubdivisionMapLoading(false);
+        let cancelled = false;
+        const applyOverlay = (mod: typeof import("@/lib/psgc-boundaries")) => {
+          if (cancelled) return;
+          const { overlay } = mod.buildDistrictBarangaysOverlay(
+            activeDistrictGroup,
+            districtBarangays,
+            districtSpecialAreas
+          );
+          setSubdivisionColorMap(overlay.colorByGroupCode);
+          setMapSubdivisionOverlayData(
+            overlay,
+            activeDistrictBoundary ?? activeSubdivisionParentBoundary
+          );
+          setSubdivisionMapLoading(false);
+        };
+        if (psgcModCache) {
+          applyOverlay(psgcModCache);
+        } else {
+          void loadPsgcBoundaries().then(applyOverlay);
+        }
+        return () => {
+          cancelled = true;
+        };
       } else if (districtBarangaysStatus === "loading") {
         setSubdivisionMapLoading(true);
       }
@@ -2129,7 +2335,10 @@ export function PhilippinesElevationExplorer() {
     subdivisionOverlayAbortRef.current = controller;
     setSubdivisionMapLoading(true);
 
-    void loadSubdivisionMapOverlay(activeSubdivisionList, subdivisionViewMode, controller.signal)
+    void loadPsgcBoundaries()
+      .then(({ loadSubdivisionMapOverlay }) =>
+        loadSubdivisionMapOverlay(activeSubdivisionList, subdivisionViewMode, controller.signal)
+      )
       .then(({ overlay, polygonsByItemCode }) => {
         if (controller.signal.aborted) return;
         subdivisionPolygonsRef.current = polygonsByItemCode;
@@ -2141,7 +2350,7 @@ export function PhilippinesElevationExplorer() {
         if ((err as Error).name === "AbortError" || controller.signal.aborted) return;
         setSubdivisionMapLoading(false);
         setSubdivisionColorMap({});
-        setMapSubdivisionOverlayData(EMPTY_SUBDIVISION_OVERLAY, null);
+        setMapSubdivisionOverlayData(EMPTY_OVERLAY, null);
       });
 
     return () => {
@@ -2164,6 +2373,17 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+    if (syncedAnalysisVisRef.current === null) {
+      syncedAnalysisVisRef.current = { mode: analysisMode, opacity: overlayOpacity };
+      return;
+    }
+    if (
+      syncedAnalysisVisRef.current.mode === analysisMode &&
+      syncedAnalysisVisRef.current.opacity === overlayOpacity
+    ) {
+      return;
+    }
+    syncedAnalysisVisRef.current = { mode: analysisMode, opacity: overlayOpacity };
 
     const clampedOpacity = Math.max(0.2, Math.min(1, overlayOpacity));
     const floodVis = analysisMode === "flood" ? "visible" : "none";
@@ -2264,7 +2484,9 @@ export function PhilippinesElevationExplorer() {
       return;
     }
 
-    const immediateCached = getCachedWeatherSnapshot(analysisTargetLat, analysisTargetLng);
+    const immediateCached = weatherModCache
+      ? weatherModCache.getCachedWeatherSnapshot(analysisTargetLat, analysisTargetLng)
+      : null;
     if (immediateCached) {
       setWeatherSnapshot(immediateCached);
       setWeatherLoading(false);
@@ -2285,11 +2507,14 @@ export function PhilippinesElevationExplorer() {
         setWeatherLoading(true);
       }
 
-      void fetchOpenMeteoWeather(
-        analysisTargetLat,
-        analysisTargetLng,
-        weatherController.signal
-      )
+      void loadWeatherClient()
+        .then(({ fetchOpenMeteoWeather }) =>
+          fetchOpenMeteoWeather(
+            analysisTargetLat,
+            analysisTargetLng,
+            weatherController.signal
+          )
+        )
         .then((snap) => {
           if (!weatherController.signal.aborted) {
             setWeatherSnapshot(snap);
@@ -2391,6 +2616,8 @@ export function PhilippinesElevationExplorer() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+    if (syncedPlaceModeRef.current === placeLabelsMode) return;
+    syncedPlaceModeRef.current = placeLabelsMode;
 
     const vis = getPlaceLayerVisibility(placeLabelsMode);
 
@@ -2427,7 +2654,8 @@ export function PhilippinesElevationExplorer() {
 
       let cancelled = false;
       setOfficialCitiesLoading(true);
-      void loadOfficialCityLabels()
+      void loadPsgcBoundaries()
+        .then(({ loadOfficialCityLabels }) => loadOfficialCityLabels())
         .then((collection) => {
           if (cancelled) return;
           const activeMap = mapRef.current;
@@ -2589,8 +2817,8 @@ export function PhilippinesElevationExplorer() {
         item.tier === "barangay" || item.tier === "city" || item.tier === "municipality";
 
       // Barangay with pre-loaded official polygon: highlight instantaneously & keep enclosing district/city green border
-      if (item.tier === "barangay" && item.geometry) {
-        const bgyBoundary = buildBoundaryFromSubdivisionItem(item, list);
+      if (item.tier === "barangay" && item.geometry && psgcModCache) {
+        const bgyBoundary = psgcModCache.buildBoundaryFromSubdivisionItem(item, list);
         if (bgyBoundary) {
           boundaryAbortRef.current?.abort();
           boundaryAbortRef.current = null;
@@ -2661,84 +2889,93 @@ export function PhilippinesElevationExplorer() {
 
   const handleSelectDistrict = useCallback(
     (group: DistrictSubdivisionGroup, list: SubdivisionListResult) => {
-      const currentParentBoundary = subdivisionPanelRef.current?.parentBoundary ?? null;
-      const distBoundary = buildDistrictHighlightBoundary(
-        group,
-        list,
-        subdivisionPolygonsRef.current
-      );
-      if (!distBoundary) return;
+      const runWithMod = (psgcMod: typeof import("@/lib/psgc-boundaries")) => {
+        const currentParentBoundary = subdivisionPanelRef.current?.parentBoundary ?? null;
+        const distBoundary = psgcMod.buildDistrictHighlightBoundary(
+          group,
+          list,
+          subdivisionPolygonsRef.current
+        );
+        if (!distBoundary) return;
 
-      boundaryAbortRef.current?.abort();
-      boundaryAbortRef.current = null;
-      districtBarangaysAbortRef.current?.abort();
-      const controller = new AbortController();
-      districtBarangaysAbortRef.current = controller;
+        boundaryAbortRef.current?.abort();
+        boundaryAbortRef.current = null;
+        districtBarangaysAbortRef.current?.abort();
+        const controller = new AbortController();
+        districtBarangaysAbortRef.current = controller;
 
-      clearSearchMarker();
-      setMapBoundaryData(distBoundary);
-      setMapParentBoundaryData(
-        currentParentBoundary && currentParentBoundary.id !== distBoundary.id
-          ? currentParentBoundary
-          : null
-      );
-      setSelectedPlace({
-        target: {
-          name: distBoundary.name,
-          tier: list.parentTier,
-          osmClass: "district",
-          lng: distBoundary.center[0],
-          lat: distBoundary.center[1],
-        },
-        status: "ready",
-        boundary: distBoundary,
-      });
-      setSubdivisionPanel((prev) =>
-        prev
-          ? {
-              ...prev,
-              activeChildCode: group.id,
-              activeChildName: group.name,
-              activeChildIsDistrict: true,
-              activeChildPopulation: group.population ?? null,
-              activeDistrictGroup: group,
-              activeDistrictBoundary: distBoundary,
-              districtBarangaysStatus: "loading",
-              districtBarangays: EMPTY_SUBDIVISION_ITEMS,
-              districtSpecialAreas: EMPTY_SUBDIVISION_ITEMS,
-            }
-          : prev
-      );
-      setActiveLabel(`${list.parentName} • ${group.name}`);
-      fitBoundaryOnMap(distBoundary);
-
-      void loadBarangaysForDistrict(group, list, controller.signal)
-        .then(({ barangays, specialAreas }) => {
-          if (controller.signal.aborted) return;
-          setSubdivisionPanel((prev) =>
-            prev && prev.activeDistrictGroup?.id === group.id
-              ? {
-                  ...prev,
-                  districtBarangaysStatus: "ready",
-                  districtBarangays: barangays,
-                  districtSpecialAreas: specialAreas,
-                }
-              : prev
-          );
-        })
-        .catch((err) => {
-          if ((err as Error).name === "AbortError" || controller.signal.aborted) return;
-          setSubdivisionPanel((prev) =>
-            prev && prev.activeDistrictGroup?.id === group.id
-              ? {
-                  ...prev,
-                  districtBarangaysStatus: "error",
-                  districtBarangays: EMPTY_SUBDIVISION_ITEMS,
-                  districtSpecialAreas: EMPTY_SUBDIVISION_ITEMS,
-                }
-              : prev
-          );
+        clearSearchMarker();
+        setMapBoundaryData(distBoundary);
+        setMapParentBoundaryData(
+          currentParentBoundary && currentParentBoundary.id !== distBoundary.id
+            ? currentParentBoundary
+            : null
+        );
+        setSelectedPlace({
+          target: {
+            name: distBoundary.name,
+            tier: list.parentTier,
+            osmClass: "district",
+            lng: distBoundary.center[0],
+            lat: distBoundary.center[1],
+          },
+          status: "ready",
+          boundary: distBoundary,
         });
+        setSubdivisionPanel((prev) =>
+          prev
+            ? {
+                ...prev,
+                activeChildCode: group.id,
+                activeChildName: group.name,
+                activeChildIsDistrict: true,
+                activeChildPopulation: group.population ?? null,
+                activeDistrictGroup: group,
+                activeDistrictBoundary: distBoundary,
+                districtBarangaysStatus: "loading",
+                districtBarangays: EMPTY_SUBDIVISION_ITEMS,
+                districtSpecialAreas: EMPTY_SUBDIVISION_ITEMS,
+              }
+            : prev
+        );
+        setActiveLabel(`${list.parentName} • ${group.name}`);
+        fitBoundaryOnMap(distBoundary);
+
+        void psgcMod
+          .loadBarangaysForDistrict(group, list, controller.signal)
+          .then(({ barangays, specialAreas }) => {
+            if (controller.signal.aborted) return;
+            setSubdivisionPanel((prev) =>
+              prev && prev.activeDistrictGroup?.id === group.id
+                ? {
+                    ...prev,
+                    districtBarangaysStatus: "ready",
+                    districtBarangays: barangays,
+                    districtSpecialAreas: specialAreas,
+                  }
+                : prev
+            );
+          })
+          .catch((err) => {
+            if ((err as Error).name === "AbortError" || controller.signal.aborted) return;
+            setSubdivisionPanel((prev) =>
+              prev && prev.activeDistrictGroup?.id === group.id
+                ? {
+                    ...prev,
+                    districtBarangaysStatus: "error",
+                    districtBarangays: EMPTY_SUBDIVISION_ITEMS,
+                    districtSpecialAreas: EMPTY_SUBDIVISION_ITEMS,
+                  }
+                : prev
+            );
+          });
+      };
+
+      if (psgcModCache) {
+        runWithMod(psgcModCache);
+      } else {
+        void loadPsgcBoundaries().then(runWithMod);
+      }
     },
     [clearSearchMarker, fitBoundaryOnMap, setMapBoundaryData, setMapParentBoundaryData]
   );
@@ -2943,7 +3180,7 @@ export function PhilippinesElevationExplorer() {
   );
 
   const handleSelectSearchLocation = useCallback(
-    (result: NominatimResult) => {
+    async (result: NominatimResult) => {
       const map = mapRef.current;
       if (!map) return;
 
@@ -2952,8 +3189,13 @@ export function PhilippinesElevationExplorer() {
       setMobileControlsOpen(false);
       setActiveLabel(`${result.primaryName} • ${result.secondaryName}`);
 
+      const [placeMod, geocoderMod] = await Promise.all([
+        loadPlaceBoundaries(),
+        loadGeocoder(),
+      ]);
+
       // 1. Instant region/geographical-zone highlight when inline polygon is already available
-      const immediateBoundary = buildBoundaryFromSearchResult(result);
+      const immediateBoundary = placeMod.buildBoundaryFromSearchResult(result);
       if (immediateBoundary) {
         const searchTarget: ClickedPlaceTarget = {
           name: immediateBoundary.name,
@@ -2992,7 +3234,7 @@ export function PhilippinesElevationExplorer() {
       }
 
       // 2. Geographic zone returned as a point (e.g. a barangay node): resolve & highlight its boundary
-      if (isGeographicZoneResult(result)) {
+      if (geocoderMod.isGeographicZoneResult(result)) {
         const tier = mapOsmClassToTier(result.addressType || result.type || result.category);
         const searchTarget: ClickedPlaceTarget = {
           name: result.primaryName,
@@ -3022,7 +3264,7 @@ export function PhilippinesElevationExplorer() {
           osmId: result.osmId,
         });
 
-        const cameraTarget = getCameraForSearchResult(result);
+        const cameraTarget = geocoderMod.getCameraForSearchResult(result);
         map.flyTo({
           center: cameraTarget.center,
           zoom: cameraTarget.zoom,
@@ -3032,7 +3274,8 @@ export function PhilippinesElevationExplorer() {
           essential: true,
         });
 
-        void resolveBoundaryForSearchResult(result, controller.signal)
+        void placeMod
+          .resolveBoundaryForSearchResult(result, controller.signal)
           .then((resolved) => {
             if (controller.signal.aborted) return;
             if (!resolved) {
@@ -3078,7 +3321,7 @@ export function PhilippinesElevationExplorer() {
       }
 
       // 3. Default behavior for non-regions (peaks, volcanoes, POIs, shops, landmarks)
-      const cameraTarget = getCameraForSearchResult(result);
+      const cameraTarget = geocoderMod.getCameraForSearchResult(result);
       placePinMarker(map, cameraTarget.center[0], cameraTarget.center[1]);
       replaceUrlLocationState({
         kind: "coordinate",
@@ -3207,6 +3450,55 @@ export function PhilippinesElevationExplorer() {
     [handleFitAllProvinces]
   );
 
+  // Stable callbacks so memoized SearchBar, ControlsPanel, and ElevationHud skip re-renders on mousemove
+  const handleToggleMobileControls = useCallback(
+    () => setMobileControlsOpen((prev) => !prev),
+    []
+  );
+  const handleCloseMobileControls = useCallback(() => setMobileControlsOpen(false), []);
+  const handleToggleContours = useCallback(() => setShowContours((prev) => !prev), []);
+  const handleToggleSpotBadges = useCallback(() => setShowSpotBadges((prev) => !prev), []);
+  const handleToggleTerrain = useCallback(() => setShowTerrain((prev) => !prev), []);
+  const handleToggleBuildings = useCallback(() => setShowBuildings((prev) => !prev), []);
+  const handleToggleSubdivisionMap = useCallback(
+    () => setShowSubdivisionMap((prev) => !prev),
+    []
+  );
+  const handleToggleCoastDistance = useCallback(
+    () => setShowCoastDistance((prev) => !prev),
+    []
+  );
+  const handleToggleStreetViewMode = useCallback(() => {
+    if (lockedTelemetry) {
+      const map = mapRef.current;
+      setMobileControlsOpen(false);
+      setStreetViewMode(false);
+      setStreetViewPoint({
+        lng: lockedTelemetry.lng,
+        lat: lockedTelemetry.lat,
+        elevationMeters: lockedTelemetry.elevationMeters,
+        heading: map ? map.getBearing() : 0,
+      });
+      if (map) {
+        replaceUrlLocationState({
+          kind: "coordinate",
+          lat: lockedTelemetry.lat,
+          lng: lockedTelemetry.lng,
+          zoom: map.getZoom(),
+          pitch: map.getPitch(),
+          bearing: map.getBearing(),
+          label: lockedTelemetry.label,
+        });
+      }
+      return;
+    }
+    setStreetViewMode((prev) => {
+      const next = !prev;
+      if (next) setMobileControlsOpen(false);
+      return next;
+    });
+  }, [lockedTelemetry]);
+
   const isTilted3D = camera.pitch > 15;
 
   return (
@@ -3230,7 +3522,7 @@ export function PhilippinesElevationExplorer() {
               unit={unit}
               activeLabel={activeLabel}
               mobileControlsOpen={mobileControlsOpen}
-              onToggleMobileControls={() => setMobileControlsOpen((prev) => !prev)}
+              onToggleMobileControls={handleToggleMobileControls}
             />
           </div>
 
@@ -3350,37 +3642,7 @@ export function PhilippinesElevationExplorer() {
               weatherLoading={weatherLoading}
               floodExposure={floodExposure}
               heatSummary={heatSummary}
-              onToggleStreetViewMode={() => {
-                // If user already double-clicked a location, open Street View for it immediately
-                if (lockedTelemetry) {
-                  const map = mapRef.current;
-                  setMobileControlsOpen(false);
-                  setStreetViewMode(false);
-                  setStreetViewPoint({
-                    lng: lockedTelemetry.lng,
-                    lat: lockedTelemetry.lat,
-                    elevationMeters: lockedTelemetry.elevationMeters,
-                    heading: map ? map.getBearing() : camera.bearing,
-                  });
-                  if (map) {
-                    replaceUrlLocationState({
-                      kind: "coordinate",
-                      lat: lockedTelemetry.lat,
-                      lng: lockedTelemetry.lng,
-                      zoom: map.getZoom(),
-                      pitch: map.getPitch(),
-                      bearing: map.getBearing(),
-                      label: lockedTelemetry.label,
-                    });
-                  }
-                  return;
-                }
-                setStreetViewMode((prev) => {
-                  const next = !prev;
-                  if (next) setMobileControlsOpen(false);
-                  return next;
-                });
-              }}
+              onToggleStreetViewMode={handleToggleStreetViewMode}
             />
           </div>
         </div>
@@ -3462,22 +3724,22 @@ export function PhilippinesElevationExplorer() {
             exaggeration={exaggeration}
             onChangeExaggeration={setExaggeration}
             showContours={showContours}
-            onToggleContours={() => setShowContours((prev) => !prev)}
+            onToggleContours={handleToggleContours}
             showSpotBadges={showSpotBadges}
-            onToggleSpotBadges={() => setShowSpotBadges((prev) => !prev)}
+            onToggleSpotBadges={handleToggleSpotBadges}
             showTerrain={showTerrain}
-            onToggleTerrain={() => setShowTerrain((prev) => !prev)}
+            onToggleTerrain={handleToggleTerrain}
             showBuildings={showBuildings}
-            onToggleBuildings={() => setShowBuildings((prev) => !prev)}
+            onToggleBuildings={handleToggleBuildings}
             showSubdivisionMap={showSubdivisionMap}
-            onToggleSubdivisionMap={() => setShowSubdivisionMap((prev) => !prev)}
+            onToggleSubdivisionMap={handleToggleSubdivisionMap}
             placeLabelsMode={placeLabelsMode}
             onChangePlaceLabelsMode={handleChangePlaceLabelsMode}
             onFitAllProvinces={handleFitAllProvinces}
             onZoomToBarangays={handleZoomToBarangays}
             showCoastDistance={showCoastDistance}
             coastIndexReady={coastIndexReady}
-            onToggleCoastDistance={() => setShowCoastDistance((prev) => !prev)}
+            onToggleCoastDistance={handleToggleCoastDistance}
             zoom={camera.zoom}
             spotBadgeCount={spotBadgeCount}
             officialCityCount={officialCityCount}
@@ -3495,7 +3757,7 @@ export function PhilippinesElevationExplorer() {
             tempUnit={tempUnit}
             onChangeTempUnit={setTempUnit}
             mobileOpen={mobileControlsOpen}
-            onCloseMobile={() => setMobileControlsOpen(false)}
+            onCloseMobile={handleCloseMobileControls}
           />
         </div>
 
@@ -3541,16 +3803,15 @@ export function PhilippinesElevationExplorer() {
           </div>
         ) : hoveredPlace && hoveredPlace.isSubdivisionHover && hoveredPlace.screenX !== undefined && hoveredPlace.screenY !== undefined ? (
           <div
-            className="pointer-events-none fixed z-30 hidden sm:block"
+            className="pointer-events-none fixed top-0 left-0 z-30 hidden will-change-transform sm:block"
             style={{
-              left: `${Math.min(
+              transform: `translate3d(${Math.min(
                 Math.max(16, hoveredPlace.screenX + 16),
                 typeof window !== "undefined" ? window.innerWidth - 270 : hoveredPlace.screenX + 16
-              )}px`,
-              top: `${Math.min(
+              )}px, ${Math.min(
                 Math.max(16, hoveredPlace.screenY - 12),
                 typeof window !== "undefined" ? window.innerHeight - 110 : hoveredPlace.screenY - 12
-              )}px`,
+              )}px, 0)`,
             }}
           >
             <div className="atlas-panel min-w-[196px] max-w-[264px] rounded-[4px] border-[#ede7db]/20 px-3 py-2 text-[#f3ede1] shadow-xl">
@@ -3574,7 +3835,7 @@ export function PhilippinesElevationExplorer() {
               {typeof hoveredPlace.population === "number" && (
                 <div className="mt-1.5 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/10 pt-1.5 tabular-nums">
                   <span className="text-[12px] font-semibold text-[#d4955a]">
-                    Pop. {formatPopulation(hoveredPlace.population)}
+                    Pop. {formatPop(hoveredPlace.population)}
                   </span>
                   <span className="font-mono text-[9.5px] text-[#8c877c]">2024 PSA</span>
                 </div>
@@ -3585,7 +3846,7 @@ export function PhilippinesElevationExplorer() {
                   <span className="truncate">{hoveredPlace.subName}</span>
                   {typeof hoveredPlace.subPopulation === "number" && (
                     <span className="shrink-0 font-medium text-[#ede7db]">
-                      {formatPopulation(hoveredPlace.subPopulation)}
+                      {formatPop(hoveredPlace.subPopulation)}
                     </span>
                   )}
                 </div>

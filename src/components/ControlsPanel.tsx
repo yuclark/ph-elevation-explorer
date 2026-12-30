@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -77,7 +77,7 @@ interface ControlsPanelProps {
   onCloseMobile: () => void;
 }
 
-export function ControlsPanel({
+export const ControlsPanel = memo(function ControlsPanel({
   basemap,
   onChangeBasemap,
   unit,
@@ -785,7 +785,7 @@ export function ControlsPanel({
       </div>
     </aside>
   );
-}
+});
 
 function OverlayOpacitySlider({
   value,
