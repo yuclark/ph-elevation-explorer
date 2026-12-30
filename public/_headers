@@ -3,4 +3,22 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=(), usb=()
-  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data: https://tiles.openfreemap.org; img-src 'self' data: blob: https://server.arcgisonline.com https://s3.amazonaws.com; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' data: blob: https://server.arcgisonline.com https://s3.amazonaws.com https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://raw.githubusercontent.com
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data: https://tiles.openfreemap.org; img-src 'self' data: blob: https://server.arcgisonline.com https://s3.amazonaws.com; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' data: blob: https://server.arcgisonline.com https://s3.amazonaws.com https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://raw.githubusercontent.com https://api.open-meteo.com
+
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/maplibre-gl-worker.mjs
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/data/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon.ico
+  Cache-Control: public, max-age=604800
+
+/icon.svg
+  Cache-Control: public, max-age=604800
+
+/apple-icon.png
+  Cache-Control: public, max-age=604800

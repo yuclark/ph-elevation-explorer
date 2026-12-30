@@ -14,12 +14,13 @@ const dmMono = DM_Mono({
   weight: ["400", "500"],
   variable: "--font-mono",
   display: "swap",
+  preload: false,
 });
 
 const lora = Lora({
   subsets: ["latin"],
-  weight: ["500", "600"],
-  style: ["normal", "italic"],
+  weight: ["500"],
+  style: ["normal"],
   variable: "--font-serif",
   display: "swap",
 });
@@ -54,6 +55,15 @@ export default function RootLayout({
       lang="en"
       className={`${plusJakarta.variable} ${dmMono.variable} ${lora.variable} dark`}
     >
+      <head>
+        <link rel="preconnect" href="https://server.arcgisonline.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://server.arcgisonline.com" />
+        <link rel="preconnect" href="https://s3.amazonaws.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://s3.amazonaws.com" />
+        <link rel="preconnect" href="https://tiles.openfreemap.org" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://tiles.openfreemap.org" />
+        <link rel="modulepreload" href="/maplibre-gl-worker.mjs" />
+      </head>
       <body className="bg-[#111110] font-sans text-[#ede7db] antialiased selection:bg-[#d4955a]/30 selection:text-[#f7f2e8]">
         {children}
       </body>
