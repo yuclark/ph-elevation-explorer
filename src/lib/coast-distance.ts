@@ -1,5 +1,5 @@
 import type { ElevationUnit } from "./ph-presets";
-import { haversineDistanceKm } from "./place-boundaries";
+import { haversineDistanceKm } from "./geo-math";
 
 export interface CoastlineDataset {
   scale: number;
@@ -30,6 +30,7 @@ interface CoastSpatialIndex {
   segBy: Float32Array;
   cellSize: number;
   grid: Map<number, number[]>;
+  ringGrid: Map<number, number[]>;
   minCellX: number;
   maxCellX: number;
   minCellY: number;
@@ -94,6 +95,7 @@ export function buildCoastSpatialIndex(dataset: CoastlineDataset): CoastSpatialI
   const segBx = new Float32Array(totalSegments);
   const segBy = new Float32Array(totalSegments);
   const grid = new Map<number, number[]>();
+  const ringGrid = new Map<number, number[]>();
 
   let segIdx = 0;
   let minCellX = Infinity;
@@ -101,7 +103,24 @@ export function buildCoastSpatialIndex(dataset: CoastlineDataset): CoastSpatialI
   let minCellY = Infinity;
   let maxCellY = -Infinity;
 
-  for (const ring of rings) {
+  for (let rIdx = 0; rIdx < rings.length; rIdx++) {
+    const ring = rings[rIdx];
+    const rx0 = Math.floor(ring.minLng / CELL_SIZE_DEG);
+    const rx1 = Math.floor(ring.maxLng / CELL_SIZE_DEG);
+    const ry0 = Math.floor(ring.minLat / CELL_SIZE_DEG);
+    const ry1 = Math.floor(ring.maxLat / CELL_SIZE_DEG);
+    for (let cy = ry0; cy <= ry1; cy++) {
+      for (let cx = rx0; cx <= rx1; cx++) {
+        const key = cellKey(cx, cy);
+        let rBucket = ringGrid.get(key);
+        if (!rBucket) {
+          rBucket = [];
+          ringGrid.set(key, rBucket);
+        }
+        rBucket.push(rIdx);
+      }
+    }
+
     const c = ring.coords;
     const count = c.length / 2;
     for (let i = 0; i < count - 1; i++) {
@@ -149,6 +168,7 @@ export function buildCoastSpatialIndex(dataset: CoastlineDataset): CoastSpatialI
     segBy,
     cellSize: CELL_SIZE_DEG,
     grid,
+    ringGrid,
     minCellX,
     maxCellX,
     minCellY,
@@ -209,9 +229,17 @@ function isPointInRing(lng: number, lat: number, ring: DecodedRing): boolean {
   return inside;
 }
 
-function isPointOnLand(lng: number, lat: number, rings: DecodedRing[]): boolean {
-  for (let i = 0; i < rings.length; i++) {
-    if (isPointInRing(lng, lat, rings[i])) {
+function isPointOnLand(
+  lng: number,
+  lat: number,
+  index: CoastSpatialIndex,
+  cx0: number,
+  cy0: number
+): boolean {
+  const candidates = index.ringGrid.get(cellKey(cx0, cy0));
+  if (!candidates) return false;
+  for (let i = 0; i < candidates.length; i++) {
+    if (isPointInRing(lng, lat, index.rings[candidates[i]])) {
       return true;
     }
   }
@@ -330,7 +358,7 @@ export function queryNearestCoastDistance(
   );
   const bearingDeg = computeBearingDeg(lng, lat, bestLng, bestLat);
   const cardinal = CARDINALS[Math.round(bearingDeg / 45) % 8];
-  const onLand = isPointOnLand(lng, lat, index.rings);
+  const onLand = isPointOnLand(lng, lat, index, cx0, cy0);
 
   return {
     distanceMeters,

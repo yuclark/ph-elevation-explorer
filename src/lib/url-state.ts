@@ -5,7 +5,7 @@ import {
   type AnalysisMode,
   type FloodSubMode,
 } from "./ph-presets";
-import type { PlaceTier } from "./place-boundaries";
+import type { PlaceTier } from "./place-tier";
 import {
   clampFloodDepth,
   DEFAULT_FLOOD_DEPTH_M,

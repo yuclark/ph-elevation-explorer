@@ -1,4 +1,5 @@
 import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
+import type { FeatureCollection } from "geojson";
 import {
   DARK_TOPO_BASE_TILES,
   DARK_TOPO_REFERENCE_TILES,
@@ -19,23 +20,13 @@ import {
   DEFAULT_BASELINE_ELEV_M,
   DEFAULT_BASELINE_TEMP_C,
 } from "./urban-heat";
-import { EMPTY_SPOT_COLLECTION } from "./spot-elevation";
 import { PH_PROVINCE_LABELS_GEOJSON } from "./ph-provinces";
-import { EMPTY_BOUNDARY_COLLECTION, type PlaceTier } from "./place-boundaries";
-import {
-  EMPTY_OFFICIAL_BARANGAY_BORDERS,
-  EMPTY_OFFICIAL_BARANGAY_LABELS,
-  EMPTY_OFFICIAL_CITY_LABELS,
-} from "./psgc-boundaries";
-import {
-  EMPTY_SUBDIVISION_BORDERS,
-  EMPTY_SUBDIVISION_FILLS,
-  EMPTY_SUBDIVISION_LABELS,
-} from "./subdivision-map";
-import {
-  EMPTY_USER_ACCURACY_CIRCLE,
-  EMPTY_USER_LOCATION_POINT,
-} from "./location-tracker";
+import type { PlaceTier } from "./place-tier";
+
+const EMPTY_GEOJSON_COLLECTION: FeatureCollection = {
+  type: "FeatureCollection",
+  features: [],
+};
 
 /**
  * Distinct cartographic label color codes by administrative tier,
@@ -389,6 +380,7 @@ export function buildPhilippinesMapStyle({
         encoding: "terrarium",
         tileSize: 256,
         maxzoom: 12,
+        bounds: [114.5, 3.8, 128.5, 22.0],
       },
       [SOURCE_IDS.hillshadeDem]: {
         type: "raster-dem",
@@ -396,24 +388,28 @@ export function buildPhilippinesMapStyle({
         encoding: "terrarium",
         tileSize: 256,
         maxzoom: 12,
+        bounds: [114.5, 3.8, 128.5, 22.0],
       },
       [SOURCE_IDS.floodOverlay]: {
         type: "raster",
         tiles: [buildFloodOverlayTileUrl(floodSubMode, floodDepthMeters)],
         tileSize: 256,
         maxzoom: 12,
+        bounds: [114.5, 3.8, 128.5, 22.0],
       },
       [SOURCE_IDS.urbanHeatOverlay]: {
         type: "raster",
         tiles: [buildUrbanHeatTileUrl(heatBaselineTempC, heatBaselineElevM)],
         tileSize: 256,
         maxzoom: 12,
+        bounds: [114.5, 3.8, 128.5, 22.0],
       },
       [SOURCE_IDS.contours]: {
         type: "vector",
         tiles: [contourTileUrl],
         minzoom: 9,
         maxzoom: 15,
+        bounds: [114.5, 3.8, 128.5, 22.0],
       },
       [SOURCE_IDS.buildings]: {
         type: "vector",
@@ -425,55 +421,55 @@ export function buildPhilippinesMapStyle({
       },
       [SOURCE_IDS.officialCityLabels]: {
         type: "geojson",
-        data: EMPTY_OFFICIAL_CITY_LABELS,
+        data: EMPTY_GEOJSON_COLLECTION,
       },
       [SOURCE_IDS.officialBarangayBorders]: {
         type: "geojson",
-        data: EMPTY_OFFICIAL_BARANGAY_BORDERS,
+        data: EMPTY_GEOJSON_COLLECTION,
       },
       [SOURCE_IDS.officialBarangayLabels]: {
         type: "geojson",
-        data: EMPTY_OFFICIAL_BARANGAY_LABELS,
+        data: EMPTY_GEOJSON_COLLECTION,
       },
       [SOURCE_IDS.selectedParentBoundary]: {
         type: "geojson",
-        data: EMPTY_BOUNDARY_COLLECTION,
+        data: EMPTY_GEOJSON_COLLECTION,
       },
       [SOURCE_IDS.selectedPlaceBoundary]: {
         type: "geojson",
-        data: EMPTY_BOUNDARY_COLLECTION,
+        data: EMPTY_GEOJSON_COLLECTION,
       },
       [SOURCE_IDS.subdivisionParentBackdrop]: {
         type: "geojson",
-        data: EMPTY_BOUNDARY_COLLECTION,
+        data: EMPTY_GEOJSON_COLLECTION,
       },
       [SOURCE_IDS.subdivisionOverlayFills]: {
         type: "geojson",
-        data: EMPTY_SUBDIVISION_FILLS,
+        data: EMPTY_GEOJSON_COLLECTION,
       },
       [SOURCE_IDS.subdivisionOverlayOuterBorders]: {
         type: "geojson",
-        data: EMPTY_SUBDIVISION_BORDERS,
+        data: EMPTY_GEOJSON_COLLECTION,
       },
       [SOURCE_IDS.subdivisionOverlayInternalBorders]: {
         type: "geojson",
-        data: EMPTY_SUBDIVISION_BORDERS,
+        data: EMPTY_GEOJSON_COLLECTION,
       },
       [SOURCE_IDS.subdivisionOverlayLabels]: {
         type: "geojson",
-        data: EMPTY_SUBDIVISION_LABELS,
+        data: EMPTY_GEOJSON_COLLECTION,
       },
       [SOURCE_IDS.userLocationAccuracy]: {
         type: "geojson",
-        data: EMPTY_USER_ACCURACY_CIRCLE,
+        data: EMPTY_GEOJSON_COLLECTION,
       },
       [SOURCE_IDS.userLocation]: {
         type: "geojson",
-        data: EMPTY_USER_LOCATION_POINT,
+        data: EMPTY_GEOJSON_COLLECTION,
       },
       [SOURCE_IDS.spotElevations]: {
         type: "geojson",
-        data: EMPTY_SPOT_COLLECTION,
+        data: EMPTY_GEOJSON_COLLECTION,
       },
     },
     terrain: showTerrain

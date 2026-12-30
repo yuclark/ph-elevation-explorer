@@ -3,15 +3,15 @@ import { PH_MAX_BOUNDS } from "./ph-presets";
 import { isGeographicZoneResult, type NominatimResult } from "./geocoder";
 import { fetchNominatimJson } from "./nominatim-client";
 import { resolvePsgcBoundary } from "./psgc-boundaries";
+import { haversineDistanceKm } from "./geo-math";
+import {
+  formatPlaceTierLabel,
+  mapOsmClassToTier,
+  type PlaceTier,
+} from "./place-tier";
 
-export type PlaceTier =
-  | "region"
-  | "province"
-  | "city"
-  | "municipality"
-  | "barangay"
-  | "island"
-  | "place";
+export type { PlaceTier };
+export { formatPlaceTierLabel, haversineDistanceKm, mapOsmClassToTier };
 
 export interface ClickedPlaceTarget {
   name: string;
@@ -146,47 +146,6 @@ export function buildBoundaryFeatureCollection(
     type: "FeatureCollection",
     features: [feature],
   };
-}
-
-export function formatPlaceTierLabel(tier: PlaceTier): string {
-  switch (tier) {
-    case "region":
-      return "Region";
-    case "province":
-      return "Province";
-    case "city":
-      return "City";
-    case "municipality":
-      return "Municipality";
-    case "barangay":
-      return "Barangay";
-    case "island":
-      return "Island";
-    default:
-      return "Place";
-  }
-}
-
-export function mapOsmClassToTier(osmClass: string): PlaceTier {
-  const c = osmClass.toLowerCase();
-  if (c === "region") return "region";
-  if (c === "province" || c === "state") return "province";
-  if (c === "city") return "city";
-  if (c === "town" || c === "municipality") return "municipality";
-  if (c === "island" || c === "archipelago") return "island";
-  if (
-    c === "suburb" ||
-    c === "quarter" ||
-    c === "neighbourhood" ||
-    c === "village" ||
-    c === "hamlet" ||
-    c === "isolated_dwelling" ||
-    c === "borough" ||
-    c === "city_district"
-  ) {
-    return "barangay";
-  }
-  return "place";
 }
 
 function normalizeName(input: string): string {
@@ -471,26 +430,6 @@ function buildSubtitle(
     }
   }
   return fallback ?? "Philippines";
-}
-
-const EARTH_RADIUS_KM = 6371;
-
-export function haversineDistanceKm(
-  lng1: number,
-  lat1: number,
-  lng2: number,
-  lat2: number
-): number {
-  const toRad = Math.PI / 180;
-  const dLat = (lat2 - lat1) * toRad;
-  const dLng = (lng2 - lng1) * toRad;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * toRad) *
-      Math.cos(lat2 * toRad) *
-      Math.sin(dLng / 2) *
-      Math.sin(dLng / 2);
-  return 2 * EARTH_RADIUS_KM * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
 }
 
 /**
