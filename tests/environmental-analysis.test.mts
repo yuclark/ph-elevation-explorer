@@ -52,6 +52,10 @@ const {
   lngLatToTilePixel,
 } = await import("../src/lib/smooth-terrarium.ts");
 const {
+  decodeTerrariumPixels,
+  encodeTerrariumRgba,
+} = await import("../src/lib/dem-math.ts");
+const {
   parseUrlAnalysisState,
   parseUrlLocationState,
   serializeUrlState,
@@ -60,6 +64,7 @@ const {
   buildPhilippinesMapStyle,
   getBuildingsColorExpression,
   LAYER_IDS,
+  SOURCE_IDS,
 } = await import("../src/lib/map-style.ts");
 
 test("PAGASA Heat Index calculation (Rothfusz + adjustments) and danger tier boundaries", () => {
@@ -398,4 +403,48 @@ test("Analytical overlays sit above hillshade and strictly below boundaries, 3D 
     buildingsLayer?.paint?.["fill-extrusion-color"],
     getBuildingsColorExpression("dark-topo")
   );
+});
+
+test("DEM RGBA round-trip encoding and archipelago source bounds prevent out-of-region tile work", () => {
+  // Terrarium RGBA encoding preserves elevation precision and sets opaque alpha for ImageBitmap transfer
+  const sampleElevs = new Float32Array([0, 12.5, 420.25, 2954, -15.5]);
+  const rgba = encodeTerrariumRgba(sampleElevs);
+  assert.equal(rgba.length, sampleElevs.length * 4);
+  for (let i = 0; i < sampleElevs.length; i++) {
+    assert.equal(rgba[i * 4 + 3], 255);
+  }
+  const decoded = decodeTerrariumPixels(rgba, 4, sampleElevs.length);
+  for (let i = 0; i < sampleElevs.length; i++) {
+    assert.ok(
+      Math.abs(decoded[i] - sampleElevs[i]) < 0.02,
+      `expected ${sampleElevs[i]}, got ${decoded[i]}`
+    );
+  }
+
+  // DEM, contour, and analytical sources constrain tile fetching to the Philippine archipelago bounds
+  const style = buildPhilippinesMapStyle({
+    contourTileUrl: "ph-contour://{z}/{x}/{y}",
+    basemap: "dark-topo",
+    unit: "m",
+    exaggeration: 1.5,
+    showTerrain: true,
+    showContours: true,
+    showSpotBadges: true,
+    showBuildings: true,
+    clickablePlaces: true,
+  });
+
+  const boundedSources = [
+    SOURCE_IDS.terrainDem,
+    SOURCE_IDS.hillshadeDem,
+    SOURCE_IDS.contours,
+    SOURCE_IDS.floodOverlay,
+    SOURCE_IDS.urbanHeatOverlay,
+  ];
+  for (const id of boundedSources) {
+    const src = style.sources[id] as { bounds?: number[] } | undefined;
+    assert.ok(Array.isArray(src?.bounds) && src.bounds.length === 4, `${id} must set bounds`);
+    assert.ok(src.bounds[0] <= 115.5 && src.bounds[2] >= 127.5, `${id} longitude bounds`);
+    assert.ok(src.bounds[1] <= 4.2 && src.bounds[3] >= 21.5, `${id} latitude bounds`);
+  }
 });
