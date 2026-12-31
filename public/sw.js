@@ -73,7 +73,13 @@ self.addEventListener("fetch", (event) => {
   if (url.origin === location.origin && paths.has(url.pathname) && url.pathname !== "/") {
     event.respondWith(caches.match(url.pathname, { cacheName: shell })
       .catch(() => undefined)
-      .then(hit => hit || fetch(request)));
+      .then(hit => {
+        if (!hit) return fetch(request);
+        // A cached response carries its original URL without the fragment.
+        // A fresh response inherits the worker request URL, including its configuration.
+        if (request.destination === "worker") return new Response(hit.body, { headers: hit.headers });
+        return hit;
+      }));
   } else if (url.origin === "https://s3.amazonaws.com" &&
              /^\/elevation-tiles-prod\/terrarium\/\d{1,2}\/\d{1,6}\/\d{1,6}\.png$/.test(url.pathname)) {
     event.respondWith((async () => {
