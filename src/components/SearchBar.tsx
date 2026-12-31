@@ -42,11 +42,13 @@ export const SearchBar = memo(function SearchBar({
   const listRef = useRef<HTMLUListElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const exploreRef = useRef<HTMLButtonElement>(null);
+  const displayQuery = selected && !activeLabel ? "" : query;
   const presets = exploring || selected || query.trim().length < 2;
   const open = isOpen && (!presets || Boolean(onSelectPreset));
   const count = presets ? PH_TERRAIN_PRESETS.length + Number(Boolean(onResetOverview)) : results.length;
 
   const openSearch = () => {
+    if (mobileControlsOpen) onToggleMobileControls?.();
     setExploring(false);
     setIsOpen(true);
     setHighlightedIndex(-1);
@@ -67,7 +69,9 @@ export const SearchBar = memo(function SearchBar({
       event.preventDefault();
       inputRef.current?.focus();
       inputRef.current?.select();
-      openSearch();
+      setExploring(false);
+      setIsOpen(true);
+      setHighlightedIndex(-1);
     };
     window.addEventListener("keydown", handleGlobalKey);
     return () => window.removeEventListener("keydown", handleGlobalKey);
@@ -227,6 +231,7 @@ export const SearchBar = memo(function SearchBar({
             aria-expanded={open && exploring}
             aria-controls={open && exploring ? "ph-search-listbox" : undefined}
             onClick={() => {
+              if (mobileControlsOpen) onToggleMobileControls?.();
               setIsOpen(!(open && exploring));
               setExploring(true);
               setHighlightedIndex(0);
@@ -254,7 +259,7 @@ export const SearchBar = memo(function SearchBar({
             enterKeyHint="search"
             autoComplete="off"
             autoCorrect="off"
-            value={query}
+            value={displayQuery}
             onChange={(e) => updateQuery(e.target.value)}
             onFocus={(event) => {
               openSearch();
@@ -266,7 +271,7 @@ export const SearchBar = memo(function SearchBar({
             aria-label="Search Philippine locations"
             className="min-w-0 flex-1 bg-transparent text-base text-[#f4efdf] placeholder:text-[#b4c4c5] focus:outline-none sm:text-[15px] [&::-webkit-search-cancel-button]:hidden"
           />
-          {query ? (
+          {displayQuery ? (
             <button
               type="button"
               onClick={() => {

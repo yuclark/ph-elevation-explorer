@@ -216,7 +216,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, canvas:focus-visib
   overflow: hidden;
   box-shadow: none !important;
 }
-.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { margin: 0; }
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { margin: 0 !important; }
 .atlas-actions button, .maplibregl-ctrl-group button {
   width: var(--map-button) !important;
   height: var(--map-button) !important;
@@ -238,16 +238,16 @@ button:focus-visible, a:focus-visible, summary:focus-visible, canvas:focus-visib
 @media (min-width: 1024px) {
   .maplibregl-ctrl-bottom-left { right: 78px; max-width: calc(100vw - 470px); }
 }
-.maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib {
+.maplibregl-ctrl-bottom-left .maplibregl-ctrl.maplibregl-ctrl-attrib {
   margin: 0;
   background: var(--ink-surface-strong);
   color: var(--ash);
   border-radius: 6px 0 0;
   font: 11px/1.45 var(--font-sans), sans-serif;
-  padding-block: 4px;
+  padding: 3px 8px;
 }
 .maplibregl-ctrl-attrib a { color: var(--bone) !important; }
-.maplibregl-ctrl-attrib-button { filter: invert(.9); }
+
 @media (max-height: 460px) {
   :root { --map-button: 32px; }
   .atlas-actions { flex-direction: row; margin-bottom: 110px; }

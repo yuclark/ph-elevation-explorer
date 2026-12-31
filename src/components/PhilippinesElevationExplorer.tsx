@@ -1509,7 +1509,7 @@ export function PhilippinesElevationExplorer() {
       }),
       "bottom-right"
     );
-    map.addControl(new maplibregl.AttributionControl(), "bottom-left");
+    map.addControl(new maplibregl.AttributionControl({ compact: false }), "bottom-left");
 
     const handleLoad = () => {
       revealMap();
@@ -3701,13 +3701,13 @@ export function PhilippinesElevationExplorer() {
             onClick={handleToggle3DTilt}
             aria-label={isTilted3D ? "Switch to flat 2D top-down view" : "Switch to tilted 3D relief view"}
             title={isTilted3D ? "Switch to flat 2D view" : "Tilt into 3D relief view"}
-            className={`flex items-center justify-center font-mono text-[10.5px] font-semibold tracking-[0.02em] transition-colors sm:text-[10px] ${
+            className={`flex items-center justify-center font-mono text-[12px] font-semibold tracking-[0.02em] transition-colors sm:text-[12px] ${
               isTilted3D
                 ? "border-[#d4955a]/70 text-[#d4955a] hover:bg-[#d4955a]/15"
                 : "text-[#cfc8ba] hover:bg-[#ede7db]/10 hover:text-[#f3ede1]"
             }`}
           >
-            {isTilted3D ? "3D" : "2D"}
+            {isTilted3D ? "2D" : "3D"}
           </button>
 
           <button
