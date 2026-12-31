@@ -255,3 +255,23 @@ body {
   background-color: rgba(18, 18, 16, 0.9) !important;
   filter: invert(0.88) sepia(0.1);
 }
+
+/* Coastline silhouette plotted from public/data/ph-coastline.json in Mercator. */
+.atlas-overview {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  padding: 0 16px max(146px, 15dvh);
+  background: #071c2b url("/archipelago.png") center / min(78vw, 41dvh) auto no-repeat;
+  color: #f4efdf;
+  font-size: 14px;
+}
+.atlas-overview > * {
+  pointer-events: auto;
+  background-color: #10232b;
+  padding: 8px 14px;
+  border-radius: 6px;
+}

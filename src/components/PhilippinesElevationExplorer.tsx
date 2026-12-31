@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Loader2, LocateFixed, Navigation, RotateCcw } from "lucide-react";
-import * as maplibregl from "maplibre-gl";
+import type * as MapLibre from "maplibre-gl";
 import type {
   GeoJSONSource,
   Map as MapLibreMap,
@@ -231,12 +231,26 @@ function getZoomUiBucket(z: number): number {
 }
 
 export function PhilippinesElevationExplorer() {
+  const [maplibregl, setRenderer] = useState<typeof MapLibre | null>(null);
+  const [rendererFailed, setRendererFailed] = useState(false);
+  const [showOverview, setShowOverview] = useState(true);
+
+  // The static atlas and search shell can paint independently of the WebGL bundle.
+  useEffect(() => {
+    let cancelled = false;
+    import("maplibre-gl").then(
+      (renderer) => { if (!cancelled) setRenderer(renderer); },
+      () => { if (!cancelled) setRendererFailed(true); }
+    );
+    return () => { cancelled = true; };
+  }, []);
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const isLoadedRef = useRef(false);
-  const searchMarkerRef = useRef<maplibregl.Marker | null>(null);
-  const streetViewMarkerRef = useRef<maplibregl.Marker | null>(null);
-  const lockedMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const searchMarkerRef = useRef<MapLibre.Marker | null>(null);
+  const streetViewMarkerRef = useRef<MapLibre.Marker | null>(null);
+  const lockedMarkerRef = useRef<MapLibre.Marker | null>(null);
   const spotTimerRef = useRef<number | null>(null);
   const officialBarangayTimerRef = useRef<number | null>(null);
   const officialBarangayAbortRef = useRef<AbortController | null>(null);
@@ -941,6 +955,7 @@ export function PhilippinesElevationExplorer() {
   }, [clearSubdivisionPanel, setMapBoundaryData, setMapParentBoundaryData]);
 
   const placePinMarker = useCallback((map: MapLibreMap, lng: number, lat: number) => {
+    if (!maplibregl) return;
     searchMarkerRef.current?.remove();
     const markerEl = document.createElement("div");
     markerEl.className = "ph-survey-marker";
@@ -950,7 +965,7 @@ export function PhilippinesElevationExplorer() {
     })
       .setLngLat([lng, lat])
       .addTo(map);
-  }, []);
+  }, [maplibregl]);
 
   const revealBoundaryWithoutZoom = useCallback((boundary: ResolvedPlaceBoundary) => {
     const map = mapRef.current;
@@ -1366,7 +1381,7 @@ export function PhilippinesElevationExplorer() {
 
   // Initialize MapLibre GL JS instance cleanly with teardown
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || !maplibregl) return;
 
     maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
     registerSmoothTerrariumProtocol(maplibregl);
@@ -1444,7 +1459,7 @@ export function PhilippinesElevationExplorer() {
 
     setViewportCenter(initialCenter);
 
-    const map = new maplibregl.Map({
+    const options: MapLibre.MapOptions = {
       container: containerRef.current,
       style: initialStyle,
       center: initialCenter,
@@ -1464,9 +1479,19 @@ export function PhilippinesElevationExplorer() {
       canvasContextAttributes: {
         antialias: !isNarrowMobile,
       },
-    });
+    };
 
+    let map: MapLibreMap;
+    try {
+      map = new maplibregl.Map(options);
+    } catch (error) {
+      console.error("Map initialization failed", error);
+      setRendererFailed(true);
+      return;
+    }
     mapRef.current = map;
+    const revealMap = () => setShowOverview(false);
+    map.once("movestart", revealMap);
 
     map.addControl(
       new maplibregl.NavigationControl({
@@ -1479,6 +1504,8 @@ export function PhilippinesElevationExplorer() {
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
 
     const handleLoad = () => {
+      revealMap();
+      performance.mark("atlas:map-loaded");
       isLoadedRef.current = true;
       setMapReady(true);
 
@@ -1990,6 +2017,7 @@ export function PhilippinesElevationExplorer() {
         floodTileTimerRef.current = null;
       }
 
+      map.off("movestart", revealMap);
       map.off("load", handleLoad);
       map.off("move", handleMove);
       map.off("moveend", handleMoveEnd);
@@ -2002,6 +2030,9 @@ export function PhilippinesElevationExplorer() {
       mapRef.current = null;
     };
   }, [
+    maplibregl,
+    clearLockedTelemetry,
+    setCalibratedLocationAt,
     clearSelectedPlace,
     computeCoastTelemetry,
     extractPlaceAtPoint,
@@ -3502,7 +3533,7 @@ export function PhilippinesElevationExplorer() {
   const isTilted3D = camera.pitch > 15;
 
   return (
-    <main className="relative h-dvh w-screen overflow-hidden bg-[#111110] select-none">
+    <main className="relative h-dvh w-screen overflow-hidden bg-[#071c2b] select-none">
       {/* Full-bleed 3D WebGL Map Canvas */}
       <div
         ref={containerRef}
@@ -3510,8 +3541,19 @@ export function PhilippinesElevationExplorer() {
         aria-label="Interactive 3D Elevation Map of the Philippines"
       />
 
+      {showOverview && (
+        <div className="atlas-overview" role="status">
+          {rendererFailed ? (
+            <div className="atlas-panel rounded-md p-4">
+              The interactive map couldn?t start. Check WebGL and your connection.
+              <button className="block p-2 underline" onClick={() => window.location.reload()}>Retry</button>
+            </div>
+          ) : <span>Loading terrain?</span>}
+        </div>
+      )}
+
       {/* Floating Cartographic UI Overlay */}
-      <div className="pointer-events-none fixed inset-0 z-10">
+      <div className="pointer-events-none fixed inset-0 z-10" inert={!maplibregl || rendererFailed}>
         {/* Left Rail: SearchBar (top) -> SubdivisionSidebar (middle, scrollable) -> HUD (bottom) */}
         <div className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 flex flex-col gap-2 sm:top-4 sm:right-auto sm:bottom-4 sm:left-4 sm:w-[320px]">
           <div className="relative z-20 shrink-0">
