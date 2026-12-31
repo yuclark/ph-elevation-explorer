@@ -166,6 +166,17 @@ test("ridge-to-reef interpolates transects, computes slopes/gain/loss, and match
   assert.equal(chooseProfileDemZoom(200_000), 9);
 });
 
+test("grade uses measured distance even with sub-meter sample intervals", () => {
+  const profile = buildProfileFromSamples({
+    title: "Short path",
+    kind: "custom-path",
+    rawSamples: Array.from({length: 96}, (_, i) => ({
+      lng: 121, lat: 14, distanceMeters: 20 * i / 95, elevationMeters: 5 * i / 95,
+    })),
+  });
+  assert.ok(Math.abs(profile.avgSlopePercent - 25) < 0.001);
+});
+
 test("curated Explore collections and Guided Tours are complete and within Philippine bounds", () => {
   const seenIds = new Set<string>();
   const [[minLng, minLat], [maxLng, maxLat]] = PH_MAX_BOUNDS;

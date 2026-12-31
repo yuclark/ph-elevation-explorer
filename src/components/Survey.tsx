@@ -330,7 +330,9 @@ export function Survey({ map, unit, mode, onClose }: SurveyProps) {
           </span>
         </div>
       )}
-      {!area && summary.totalDistanceMeters > 0.01 && <Terrain {...{ map, unit, mode, points }} />}
+      {!area && complete && (summary.totalDistanceMeters < 80
+        ? <p>Extend the path to 80 m for a terrain profile. Shorter grades fall below the terrain grid’s resolution.</p>
+        : <Terrain {...{ map, unit, mode, points }} />)}
       <footer className={styles.row}>
         <span>
           {complete ? <button onClick={frameSurvey}>Fit on map</button> :

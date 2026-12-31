@@ -73,7 +73,7 @@ export function interpolatePolylineWaypoints(
     return [];
   }
 
-  const clampedSamples = Math.max(8, Math.min(128, Math.round(sampleCount)));
+  const clampedSamples = Math.max(2, Math.min(128, Math.round(sampleCount)));
   const cumDist: number[] = [0];
   for (let i = 1; i < waypoints.length; i++) {
     const seg =
@@ -159,10 +159,10 @@ export function buildProfileFromSamples(options: {
       const prev = rawSamples[idx - 1];
       const prevElev = Math.max(0, prev.elevationMeters);
       const dElev = elev - prevElev;
-      const dDist = Math.max(1, pt.distanceMeters - prev.distanceMeters);
+      const dDist = pt.distanceMeters - prev.distanceMeters;
       if (dElev > 0) gain += dElev;
       else loss += Math.abs(dElev);
-      slopePercent = (Math.abs(dElev) / dDist) * 100;
+      slopePercent = dDist > 0 ? (Math.abs(dElev) / dDist) * 100 : 0;
       if (slopePercent > maxSlope) maxSlope = slopePercent;
       slopeWeightedSum += slopePercent * dDist;
       slopeDistSum += dDist;
@@ -278,13 +278,17 @@ export async function computeRidgeToReefProfile(options: {
   signal?: AbortSignal;
 }): Promise<RidgeToReefProfile> {
   const { kind, title, waypoints, sampleCount = 56, psgcIndex, signal } = options;
-  const pts = interpolatePolylineWaypoints(waypoints, sampleCount);
+  let pts = interpolatePolylineWaypoints(waypoints, sampleCount);
   if (pts.length === 0) {
     return buildProfileFromSamples({ kind, title, rawSamples: [], psgcIndex });
   }
 
   const totalDistanceMeters = pts[pts.length - 1].distanceMeters;
   const z = chooseProfileDemZoom(totalDistanceMeters);
+  // Stay at least two DEM pixels apart to avoid spikes from repeated pixel reads.
+  const spacing = 2 * 40_075_017 / (256 * 2 ** z);
+  const limit = Math.floor(totalDistanceMeters / spacing) + 1;
+  if (limit < pts.length) pts = interpolatePolylineWaypoints(waypoints, limit);
 
   // Deduplicate tile coordinates needed along the transect
   const tileCoordsMap = new Map<string, { x: number; y: number }>();
