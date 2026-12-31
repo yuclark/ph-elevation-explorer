@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useRef, useState } from "react";
-import { Check, Eye, Link2, X } from "lucide-react";
+import { Check, Eye, Link2, Mountain, Waves, X } from "lucide-react";
 import {
   formatElevation,
   getActiveContourInterval,
@@ -113,53 +113,19 @@ export const ElevationHud = memo(function ElevationHud({
       ? Math.max(0, cursor.elevationMeters)
       : null;
 
-  const formattedElevation = (() => {
-    if (!showTerrain) return "2D";
-    if (!cursor || clampedMeters === null) return "—";
-    if (clampedMeters < 1) return unit === "ft" ? "0 ft" : "0 m";
-    const raw = formatElevation(clampedMeters, unit);
-    return raw.replace(/(m|ft)$/, " $1");
-  })();
-
-  const isSea = showTerrain && cursor !== null && clampedMeters !== null && clampedMeters < 1;
-
-  const coastInfo = showCoastDistance ? cursor?.coast ?? null : null;
-  const coastDisplay = (() => {
-    if (!showCoastDistance) return null;
-    if (!coastIndexReady) return { value: "…", caption: "to coast", isOffshore: false };
-    if (!cursor || !coastInfo) {
-      return { value: "—", caption: "to coast", isOffshore: false };
-    }
-    const formattedDist = formatCoastDistance(coastInfo.distanceMeters, unit).replace(
-      /(km|mi|m|ft)$/,
-      " $1"
-    );
-    if (!coastInfo.onLand) {
-      return {
-        value: formattedDist,
-        caption: "offshore",
-        isOffshore: true,
-      };
-    }
-    return {
-      value: formattedDist,
-      caption: `${coastInfo.cardinal} coast`,
-      isOffshore: false,
-    };
-  })();
-
-  const elevationCaption =
-    cursor?.source === "gps"
-      ? "GPS elevation"
-      : isSea
-      ? "Sea level"
-      : "Elevation";
+  const isSea = showTerrain && clampedMeters !== null && clampedMeters < 1;
+  const elevation = clampedMeters === null
+    ? null
+    : formatElevation(isSea ? 0 : clampedMeters, unit).replace(/(m|ft)$/, "");
+  const coast = showCoastDistance && coastIndexReady ? cursor?.coast : null;
+  const distance = coast && formatCoastDistance(coast.distanceMeters, unit).replace(/(km|mi|m|ft)$/, " $1");
+  const elevationCaption = cursor?.source === "gps" ? "GPS elevation" : isSea ? "Sea level" : "Elevation";
 
   const formattedCoords = cursor
     ? `${Math.abs(cursor.lat).toFixed(3)}°${cursor.lat >= 0 ? "N" : "S"}, ${Math.abs(
         cursor.lng
       ).toFixed(3)}°${cursor.lng >= 0 ? "E" : "W"}`
-    : "Hover terrain · Double-click to hold";
+    : undefined;
 
   const formattedCoordsFull = cursor
     ? `${Math.abs(cursor.lat).toFixed(4)}°${cursor.lat >= 0 ? "N" : "S"}, ${Math.abs(
@@ -167,206 +133,177 @@ export const ElevationHud = memo(function ElevationHud({
       ).toFixed(4)}°${cursor.lng >= 0 ? "E" : "W"} · Zoom ${zoom.toFixed(1)} · Tilt ${Math.round(
         pitch
       )}° · Bearing ${Math.round(bearing)}°`
-    : "Hover for live elevation · Double-click anywhere to hold";
+    : undefined;
 
   return (
-    <div className="pointer-events-auto">
-      <div className="atlas-panel rounded-[6px] px-3.5 py-2.5">
-        {/* Primary metrics: Elevation & Nearest Coast / Sea */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
-            <div className="flex shrink-0 items-baseline gap-1.5">
-              {isLocked && (
-                <span
-                  className="h-1.5 w-1.5 shrink-0 self-center rounded-full bg-[#d4955a]"
-                  aria-hidden="true"
-                />
-              )}
-              <span className="text-[19px] leading-none font-semibold tracking-[-0.02em] tabular-nums text-[#f5f0e6]">
-                {formattedElevation}
-              </span>
-              <span className="text-[11px] font-normal text-[#8e887d]">{elevationCaption}</span>
-            </div>
-
-            {coastDisplay && (
-              <div
-                className="flex shrink-0 items-baseline gap-1.5"
-                title={
-                  coastInfo
-                    ? coastInfo.onLand
-                      ? `Nearest shoreline is ${coastDisplay.value} ${coastInfo.cardinal}`
-                      : `Over sea · ${coastDisplay.value} from nearest shoreline`
-                    : "Distance to nearest shoreline"
-                }
-              >
-                <span className="text-[15px] leading-none font-medium tracking-[-0.015em] tabular-nums text-[#dce8ee]">
-                  {coastDisplay.value}
-                </span>
-                <span
-                  className={`text-[11px] whitespace-nowrap ${
-                    coastDisplay.isOffshore ? "text-[#82aec4]" : "text-[#b69878]"
-                  }`}
-                >
-                  {coastDisplay.caption}
-                </span>
-              </div>
-            )}
+    <section
+      aria-label="Map readings"
+      className="pointer-events-auto @container w-full rounded-[10px] border border-[#466069] bg-[#10232b] px-3 text-xs text-[#b4c4c5] tabular-nums"
+    >
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2 py-3">
+        <div className="flex-1">
+          <div className="flex items-center gap-1.5 font-medium whitespace-nowrap">
+            <Mountain size={15} className="text-[#efb574]" />
+            {showTerrain ? elevationCaption : "Map view"}
           </div>
+          {showTerrain && elevation === null ? (
+            <p className="mt-1 text-sm font-medium text-[#f4efdf]">
+              {cursor ? "Elevation unavailable" : (
+                <>
+                  <span className="sm:pointer-fine:hidden">Tap the map to check elevation</span>
+                  <span className="hidden sm:pointer-fine:inline">Move over the map · Double-click to pin</span>
+                </>
+              )}
+            </p>
+          ) : (
+            <p className="mt-1 text-[26px] leading-none font-semibold tracking-tight whitespace-nowrap text-[#f4efdf] @min-[280px]:text-[30px]">
+              {showTerrain ? <>{elevation} <span className="text-lg font-medium text-[#efb574]">{unit}</span></> : "2D"}
+            </p>
+          )}
+        </div>
+        {showCoastDistance && cursor && (
+          <div className="flex-1 border-l border-[#405760] pl-3" title="Distance to nearest shoreline">
+            <div className="flex items-center gap-1.5 font-medium whitespace-nowrap">
+              <Waves size={15} className="text-[#efb574]" />
+              {coast ? (coast.onLand ? `${coast.cardinal} coast` : "Offshore") : "Nearest coast"}
+            </div>
+            <p className={distance
+              ? "mt-1 text-xl leading-[26px] font-medium whitespace-nowrap text-[#f4efdf] @min-[280px]:text-[23px] @min-[280px]:leading-[30px]"
+              : "mt-1 text-sm"}>
+              {distance ?? (coastIndexReady ? "Unavailable" : "Loading…")}
+            </p>
+          </div>
+        )}
+      </div>
 
-          {isLocked && onUnlock && (
+      {cursor && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-1 font-mono" title={formattedCoordsFull}>
+          <span>{formattedCoords}</span>
+          {isLocked && onUnlock ? (
             <button
               type="button"
               onClick={onUnlock}
               aria-label="Release pinned elevation"
               title="Release held point (Esc)"
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] text-[#8c877c] transition-colors hover:bg-[#ede7db]/10 hover:text-[#f3ede1]"
+              className="-my-1 flex min-h-10 items-center gap-1 rounded-md px-1 font-sans font-medium text-[#efb574] hover:bg-white/10"
             >
-              <X className="h-3.5 w-3.5" />
+              Pinned <X size={15} />
             </button>
+          ) : isLocked ? (
+            <span className="text-[#efb574]">Pinned</span>
+          ) : (
+            <span>{contourInterval ?? `Z${zoom.toFixed(1)}`}</span>
           )}
         </div>
+      )}
 
-        {/* Contextual Environmental Analysis Strip (matches Elevation + Coast typographic register) */}
-        {analysisMode === "flood" && floodExposure && (
-          <div className="mt-2 border-t border-[#ede7db]/8 pt-2 tabular-nums">
-            <div className="flex items-baseline justify-between gap-3">
-              <div className="flex items-baseline gap-1.5">
-                <span
-                  className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
-                  style={{ backgroundColor: floodExposure.overallColor }}
-                  aria-hidden="true"
-                />
-                <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-[#f5f0e6]">
-                  {floodExposure.inundatedAtWaterLevel
-                    ? `${floodExposure.inundationDepthMeters.toFixed(1)} m`
-                    : floodExposure.overallTier}
-                </span>
-                <span className="text-[11px] text-[#8e887d]">
-                  {floodExposure.inundatedAtWaterLevel ? "flood depth" : "flood risk"}
-                </span>
-              </div>
-              {weather ? (
-                <span className="text-[11px] text-[#9c968b]">
-                  {weather.precipitationMmHr.toFixed(1)} mm/h ·{" "}
-                  <span className="text-[#cfc8ba]">{weather.rainfallAdvisory.shortLabel}</span>
-                </span>
-              ) : (
-                <span className="text-[11px] text-[#7c776d]">
-                  {weatherLoading ? "Loading rain…" : "DEM estimate"}
-                </span>
-              )}
+      {analysisMode === "flood" && floodExposure && (
+        <div className="border-t border-[#405760] py-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <div className="flex items-baseline gap-1.5">
+              <span
+                className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
+                style={{ backgroundColor: floodExposure.overallColor }}
+                aria-hidden="true"
+              />
+              <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-[#f4efdf]">
+                {floodExposure.inundatedAtWaterLevel
+                  ? `${floodExposure.inundationDepthMeters.toFixed(1)} m`
+                  : floodExposure.overallTier}
+              </span>
+              <span className="text-xs">
+                {floodExposure.inundatedAtWaterLevel ? "flood depth" : "flood risk"}
+              </span>
             </div>
-            {weather && (
-              <div className="mt-1 flex items-center justify-between text-[10.5px] text-[#7c776d]">
-                <span>Past 24h {weather.rainfallPast24hMm.toFixed(0)} mm</span>
-                <span>Next 24h {weather.rainfallNext24hMm.toFixed(0)} mm</span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {analysisMode === "heat" && (
-          <div className="mt-2 border-t border-[#ede7db]/8 pt-2 tabular-nums">
-            {heatSummary ? (
-              <>
-                <div className="flex items-baseline justify-between gap-3">
-                  <div className="flex items-baseline gap-1.5">
-                    <span
-                      className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
-                      style={{ backgroundColor: heatSummary.category.color }}
-                      aria-hidden="true"
-                    />
-                    <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-[#f5f0e6]">
-                      {formatTemperature(heatSummary.heatIndexC, tempUnit, 0)}
-                    </span>
-                    <span className="text-[11px] text-[#8e887d]">heat index</span>
-                  </div>
-                  <span className="text-[11px] font-medium text-[#cfc8ba]">
-                    {heatSummary.category.label}
-                  </span>
-                </div>
-                <div className="mt-1 flex items-center justify-between gap-2 text-[10.5px] text-[#7c776d]">
-                  <span>
-                    Air {formatTemperature(heatSummary.adjustedTempC, tempUnit, 1)} · RH{" "}
-                    {Math.round(heatSummary.relativeHumidity)}% ·{" "}
-                    {Math.round(heatSummary.windSpeedKmh)} km/h
-                  </span>
-                  <span className="shrink-0 text-[#9c968b]">
-                    {weatherLoading
-                      ? "Updating…"
-                      : formatWeatherObservedTime(heatSummary.observedAt)
-                      ? `Live · ${formatWeatherObservedTime(heatSummary.observedAt)}`
-                      : "Live"}
-                  </span>
-                </div>
-              </>
+            {weather ? (
+              <span className="text-xs">
+                {weather.precipitationMmHr.toFixed(1)} mm/h ·{" "}
+                <span className="text-[#f4efdf]">{weather.rainfallAdvisory.shortLabel}</span>
+              </span>
             ) : (
-              <div className="flex items-baseline justify-between gap-2 text-[11px] text-[#8e887d]">
-                <span>
-                  {weatherLoading
-                    ? "Loading live Open-Meteo temp…"
-                    : "Live weather unavailable"}
-                </span>
-                <span className="text-[10.5px] text-[#706b62]">Open-Meteo</span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Quiet metadata + inline ghost actions */}
-        <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#ede7db]/8 pt-1.5 text-[11px] tabular-nums text-[#8e887d]">
-          <div className="flex min-w-0 items-center gap-1.5" title={formattedCoordsFull}>
-            <span className="truncate">{formattedCoords}</span>
-            {cursor && (
-              <span className="hidden shrink-0 text-[#6e6960] sm:inline">
-                · {contourInterval ? contourInterval : `Z${zoom.toFixed(1)}`}
+              <span className="text-xs">
+                {weatherLoading ? "Loading rain…" : "DEM estimate"}
               </span>
             )}
           </div>
-
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => void handleCopyShareLink()}
-              title="Copy shareable link"
-              className={`flex items-center gap-1 rounded-[4px] px-2 py-1 text-[11px] font-medium transition-colors ${
-                copiedLink
-                  ? "bg-[#d4955a]/18 text-[#f3ede1]"
-                  : "text-[#cfc8ba] hover:bg-[#ede7db]/10 hover:text-[#f5f0e6]"
-              }`}
-            >
-              {copiedLink ? (
-                <>
-                  <Check className="h-3 w-3 shrink-0 text-[#d4955a]" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Link2 className="h-3 w-3 shrink-0 text-[#9c968b]" />
-                  <span>Share</span>
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={onToggleStreetViewMode}
-              title={
-                isLocked
-                  ? "Open Street View at this held point"
-                  : "Open 3D Street Level & 360° Google Street View"
-              }
-              className={`flex items-center gap-1 rounded-[4px] px-2 py-1 text-[11px] font-medium transition-colors ${
-                streetViewMode
-                  ? "bg-[#d4955a] text-[#111110]"
-                  : "text-[#cfc8ba] hover:bg-[#ede7db]/10 hover:text-[#f5f0e6]"
-              }`}
-            >
-              <Eye className="h-3 w-3 shrink-0" />
-              <span>Street</span>
-            </button>
-          </div>
+          {weather && (
+            <div className="mt-1 flex flex-wrap items-center justify-between text-xs">
+              <span>Past 24h {weather.rainfallPast24hMm.toFixed(0)} mm</span>
+              <span>Next 24h {weather.rainfallNext24hMm.toFixed(0)} mm</span>
+            </div>
+          )}
         </div>
+      )}
+
+      {analysisMode === "heat" && (
+        <div className="border-t border-[#405760] py-2">
+          {heatSummary ? (
+            <>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <div className="flex items-baseline gap-1.5">
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
+                    style={{ backgroundColor: heatSummary.category.color }}
+                    aria-hidden="true"
+                  />
+                  <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-[#f4efdf]">
+                    {formatTemperature(heatSummary.heatIndexC, tempUnit, 0)}
+                  </span>
+                  <span className="text-xs">heat index</span>
+                </div>
+                <span className="text-xs font-medium text-[#f4efdf]">
+                  {heatSummary.category.label}
+                </span>
+              </div>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span>
+                  Air {formatTemperature(heatSummary.adjustedTempC, tempUnit, 1)} · RH{" "}
+                  {Math.round(heatSummary.relativeHumidity)}% ·{" "}
+                  {Math.round(heatSummary.windSpeedKmh)} km/h
+                </span>
+                <span className="shrink-0">
+                  {weatherLoading
+                    ? "Updating…"
+                    : formatWeatherObservedTime(heatSummary.observedAt)
+                    ? `Live · ${formatWeatherObservedTime(heatSummary.observedAt)}`
+                    : "Live"}
+                </span>
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+              <span>
+                {weatherLoading
+                  ? "Loading weather…"
+                  : "Live weather unavailable"}
+              </span>
+              <span className="text-xs">Open-Meteo</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-1 border-t border-[#405760] py-1 text-[13px] font-medium text-[#f4efdf]">
+        <button
+          type="button"
+          onClick={() => void handleCopyShareLink()}
+          title="Copy shareable link"
+          className="flex min-h-10 items-center justify-center gap-2 rounded-md hover:bg-white/10 pointer-coarse:min-h-11"
+        >
+          {copiedLink ? <Check size={16} className="text-[#efb574]" /> : <Link2 size={16} className="text-[#efb574]" />}
+          <span aria-live="polite">{copiedLink ? "Copied" : "Share"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={onToggleStreetViewMode}
+          aria-pressed={streetViewMode}
+          title={isLocked ? "Open Street View at this held point" : "Open 3D Street Level & 360° Google Street View"}
+          className="flex min-h-10 items-center justify-center gap-2 rounded-md hover:bg-white/10 aria-pressed:bg-[#efb574] aria-pressed:text-[#10232b] pointer-coarse:min-h-11"
+        >
+          <Eye size={16} className={streetViewMode ? undefined : "text-[#efb574]"} />
+          Street
+        </button>
       </div>
-    </div>
+    </section>
   );
 });
