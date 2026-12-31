@@ -10,13 +10,15 @@ const assets = readdirSync("out", { recursive: true, withFileTypes: true })
   .filter((path) =>
     /^\/_next\/static\/.*\.(m?js|css|woff2?|wasm|png|ico|svg)$/.test(path) ||
     /^\/data\/.*\.json$/.test(path) ||
+    /^\/places\/[a-z0-9-]+\.html$/.test(path) ||
     ["/index.html", "/archipelago.png", "/maplibre-gl-worker.mjs"].includes(path)
   )
   .filter((path) => !path.includes("-dev."))
   .sort()
   .map((path) => {
     const bytes = readFileSync("out" + path);
-    return [path === "/index.html" ? "/" : path, "sha256-" + hash(bytes)];
+    const route = path === "/index.html" ? "/" : path.replace(/\.html$/, "");
+    return [route, "sha256-" + hash(bytes)];
   });
 
 // Embed the inventory so a deployment also triggers the browser's worker update.

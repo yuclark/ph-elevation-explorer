@@ -1,4 +1,4 @@
-import Link from "next/link";
+// Full navigations keep place pages available from the offline HTML cache.
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, Compass, Pause, Play, RotateCcw, X } from "lucide-react";
 import {
@@ -117,9 +117,9 @@ export function ExploreBrowser({ unit, onVisit, onChoose, onOverview, onClose }:
                 </span>
                 <span className="text-[13px] text-(--ochre) tabular-nums">{formatElevation(place.elevationMeters, unit)}</span>
               </button>
-              <Link href={`/places/${place.id}`} prefetch={false}
+              <a href={`/places/${place.id}`}
                 title={`${fil ? "Basahin ang tungkol sa" : "Read about"} ${place.shortName}`}
-                className={control + " text-(--ash) hover:bg-white/10 hover:text-(--ochre)"}><BookOpen size={17} /></Link>
+                className={control + " text-(--ash) hover:bg-white/10 hover:text-(--ochre)"}><BookOpen size={17} /></a>
             </div>
           ))}
           {onOverview && <button onClick={onOverview} className="flex min-h-12 w-full items-center gap-2 px-3 text-(--ochre) hover:bg-[#213942]">

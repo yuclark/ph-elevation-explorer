@@ -1557,6 +1557,7 @@ export function PhilippinesElevationExplorer() {
     map.addControl(new maplibregl.AttributionControl({ compact: false }), "bottom-left");
 
     const handleLoad = () => {
+      if (isLoadedRef.current) return;
       revealMap();
       performance.mark("atlas:map-loaded");
       isLoadedRef.current = true;
@@ -2014,6 +2015,11 @@ export function PhilippinesElevationExplorer() {
       }
     };
 
+    // Remote sources can stay pending offline. The local shoreline only needs the style.
+    const handleOfflineStyle = () => {
+      if (!navigator.onLine) handleLoad();
+    };
+    map.on("style.load", handleOfflineStyle);
     map.on("load", handleLoad);
     map.on("move", handleMove);
     map.on("moveend", handleMoveEnd);
@@ -2074,6 +2080,7 @@ export function PhilippinesElevationExplorer() {
       }
 
       map.off("movestart", revealMap);
+      map.off("style.load", handleOfflineStyle);
       map.off("load", handleLoad);
       map.off("move", handleMove);
       map.off("moveend", handleMoveEnd);

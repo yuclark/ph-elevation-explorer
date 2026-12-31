@@ -67,9 +67,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(navigate(request));
     return;
   }
-  if (url.search || url.hash) return;
+  // Turbopack passes worker boot parameters in the fragment. Only the path
+  // identifies the static script, and fragments never reach the server.
+  if (url.search) return;
   if (url.origin === location.origin && paths.has(url.pathname) && url.pathname !== "/") {
-    event.respondWith(caches.match(request, { cacheName: shell })
+    event.respondWith(caches.match(url.pathname, { cacheName: shell })
       .catch(() => undefined)
       .then(hit => hit || fetch(request)));
   } else if (url.origin === "https://s3.amazonaws.com" &&
