@@ -299,3 +299,19 @@ main:has(#explore-browser) [aria-label="Map readings"] { display: none; }
     visibility: hidden;
   }
 }
+
+@media (min-width: 640px) and (max-width: 703px) {
+  main:has([aria-label="Map controls"] section) :is(.atlas-actions, .maplibregl-ctrl-bottom-right) {
+    visibility: hidden;
+  }
+}
+@media (min-width: 704px) {
+  main:has([aria-label="Map controls"] section) {
+    --map-edge: 317px;
+  }
+}
+@media (min-width: 768px) {
+  main:has([aria-label="Map controls"] section) {
+    --map-edge: 352px;
+  }
+}
