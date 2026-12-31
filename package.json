@@ -6,9 +6,10 @@
     "postinstall": "node -e \"const fs=require('fs');fs.mkdirSync('public',{recursive:true});fs.copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs','public/maplibre-gl-worker.mjs');\"",
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node scripts/offline.mjs",
     "start": "next start",
     "lint": "eslint src tests",
-    "test": "node --test tests/geo-safety.test.mts tests/environmental-analysis.test.mts"
+    "test": "node --test tests/geo-safety.test.mts tests/environmental-analysis.test.mts tests/atlas-features.test.mts"
   },
   "dependencies": {
     "fast-png": "^8.0.0",

@@ -200,6 +200,20 @@ export function getLoadedCoastlineIndex(): CoastSpatialIndex | null {
   return cachedIndex;
 }
 
+/** Reuse the spatial index when vector basemap tiles are unavailable offline. */
+export async function offlineLand(): Promise<GeoJSON.MultiPolygon> {
+  const { rings } = await loadPhilippineCoastlineIndex();
+  return {
+    type: "MultiPolygon",
+    coordinates: rings.map(({ coords }) => {
+      const ring: number[][] = [];
+      for (let i = 0; i < coords.length; i += 2) ring.push([coords[i], coords[i + 1]]);
+      ring.push(ring[0]);
+      return [ring];
+    }),
+  };
+}
+
 function isPointInRing(lng: number, lat: number, ring: DecodedRing): boolean {
   if (
     lng < ring.minLng ||

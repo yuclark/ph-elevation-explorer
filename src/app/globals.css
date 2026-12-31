@@ -273,3 +273,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, canvas:focus-visib
   padding: 8px 14px;
   border-radius: 6px;
 }
+
+/* Leave the map visible behind the collection index, including short screens. */
+main:has(#explore-browser) [aria-label="Map readings"] { display: none; }

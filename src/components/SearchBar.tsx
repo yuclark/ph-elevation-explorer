@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import { Compass, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
+import { ExploreBrowser } from "./ExploreBrowser";
 import type { NominatimResult } from "@/lib/geocoder";
 import {
   formatElevation,
@@ -13,6 +14,7 @@ import {
 interface SearchBarProps {
   onSelectLocation: (result: NominatimResult) => void;
   onSelectPreset?: (preset: TerrainPreset) => void;
+  onExploreOpen?: () => void;
   onResetOverview?: () => void;
   unit?: ElevationUnit;
   activeLabel?: string | null;
@@ -24,6 +26,7 @@ export const SearchBar = memo(function SearchBar({
   onSelectLocation,
   onSelectPreset,
   onResetOverview,
+  onExploreOpen,
   unit = "m",
   activeLabel,
   mobileControlsOpen = false,
@@ -43,11 +46,13 @@ export const SearchBar = memo(function SearchBar({
   const popupRef = useRef<HTMLDivElement>(null);
   const exploreRef = useRef<HTMLButtonElement>(null);
   const displayQuery = selected && !activeLabel ? "" : query;
-  const presets = exploring || selected || query.trim().length < 2;
-  const open = isOpen && (!presets || Boolean(onSelectPreset));
+  const browsing = isOpen && exploring;
+  const presets = selected || query.trim().length < 2;
+  const open = isOpen && !exploring && (!presets || Boolean(onSelectPreset));
   const count = presets ? PH_TERRAIN_PRESETS.length + Number(Boolean(onResetOverview)) : results.length;
 
   const openSearch = () => {
+    onExploreOpen?.();
     if (mobileControlsOpen) onToggleMobileControls?.();
     setExploring(false);
     setIsOpen(true);
@@ -69,9 +74,6 @@ export const SearchBar = memo(function SearchBar({
       event.preventDefault();
       inputRef.current?.focus();
       inputRef.current?.select();
-      setExploring(false);
-      setIsOpen(true);
-      setHighlightedIndex(-1);
     };
     window.addEventListener("keydown", handleGlobalKey);
     return () => window.removeEventListener("keydown", handleGlobalKey);
@@ -141,32 +143,35 @@ export const SearchBar = memo(function SearchBar({
   useEffect(() => {
     if (!open) return;
     const list = listRef.current;
-    if (exploring) list?.focus({ preventScroll: true });
     list?.children[active]?.scrollIntoView({ block: "nearest" });
-  }, [open, active, exploring]);
+  }, [open, active]);
 
-  const updateQuery = (value: string, selection = false) => {
+  const updateQuery = (value: string, mode: "search" | "selection" | "tour" = "search") => {
     setQuery(value);
-    setSelected(selection);
+    setSelected(mode !== "search");
     setResults([]);
     setError(null);
-    setIsLoading(!selection && value.trim().length >= 2);
+    setIsLoading(mode === "search" && value.trim().length >= 2);
     setHighlightedIndex(-1);
-    setExploring(false);
-    setIsOpen(!selection);
+    setExploring(mode === "tour");
+    setIsOpen(mode !== "selection");
+  };
+
+  const closeBrowser = () => {
+    setIsOpen(false);
+    exploreRef.current?.focus();
   };
 
   const choose = (index: number) => {
     if (index < 0 || index >= count) return;
     inputRef.current?.blur();
-    if (exploring) exploreRef.current?.focus();
     if (presets) {
       const preset = PH_TERRAIN_PRESETS[index];
-      updateQuery(preset?.name ?? "", true);
+      updateQuery(preset?.name ?? "", "selection");
       if (preset) onSelectPreset?.(preset);
       else onResetOverview?.();
     } else {
-      updateQuery(results[index].primaryName, true);
+      updateQuery(results[index].primaryName, "selection");
       onSelectLocation(results[index]);
     }
   };
@@ -177,8 +182,7 @@ export const SearchBar = memo(function SearchBar({
       e.preventDefault();
       e.stopPropagation();
       setIsOpen(false);
-      if (exploring) exploreRef.current?.focus();
-      else inputRef.current?.blur();
+      inputRef.current?.blur();
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       setIsOpen(true);
@@ -186,7 +190,7 @@ export const SearchBar = memo(function SearchBar({
       setHighlightedIndex(e.key === "ArrowDown"
         ? (active + 1) % count
         : active <= 0 ? count - 1 : active - 1);
-    } else if (open && (e.key === "Enter" || (exploring && e.key === " "))) {
+    } else if (open && e.key === "Enter") {
       e.preventDefault();
       choose(active);
     }
@@ -227,14 +231,15 @@ export const SearchBar = memo(function SearchBar({
           <button
             ref={exploreRef}
             type="button"
-            aria-haspopup="listbox"
-            aria-expanded={open && exploring}
-            aria-controls={open && exploring ? "ph-search-listbox" : undefined}
+            aria-haspopup="dialog"
+            aria-expanded={browsing}
+            aria-controls={browsing ? "explore-browser" : undefined}
             onClick={() => {
               if (mobileControlsOpen) onToggleMobileControls?.();
-              setIsOpen(!(open && exploring));
+              if (!browsing) onExploreOpen?.();
+              setIsOpen(!browsing);
               setExploring(true);
-              setHighlightedIndex(0);
+              setHighlightedIndex(-1);
             }}
             className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-[#efb574] hover:bg-white/10 aria-expanded:bg-white/10"
           >
@@ -251,9 +256,9 @@ export const SearchBar = memo(function SearchBar({
             type="search"
             role="combobox"
             aria-autocomplete="list"
-            aria-expanded={open && !exploring}
-            aria-controls={open && !exploring ? "ph-search-listbox" : undefined}
-            aria-activedescendant={exploring ? undefined : activeId}
+            aria-expanded={open}
+            aria-controls={open ? "ph-search-listbox" : undefined}
+            aria-activedescendant={activeId}
             aria-keyshortcuts="/"
             maxLength={100}
             enterKeyHint="search"
@@ -302,7 +307,27 @@ export const SearchBar = memo(function SearchBar({
           </button>
         )}
       </div>
-      {activeLabel && !open && (
+      {browsing && onSelectPreset && (
+        <ExploreBrowser
+          unit={unit}
+          onClose={closeBrowser}
+          onVisit={(preset) => {
+            updateQuery(preset.name, "tour");
+            onSelectPreset(preset);
+          }}
+          onChoose={(preset) => {
+            updateQuery(preset.name, "selection");
+            closeBrowser();
+            onSelectPreset(preset);
+          }}
+          onOverview={onResetOverview && (() => {
+            updateQuery("", "selection");
+            closeBrowser();
+            onResetOverview();
+          })}
+        />
+      )}
+      {activeLabel && !isOpen && (
         <p className="max-h-12 overflow-y-auto px-1 pt-1.5 text-xs leading-5 wrap-anywhere text-[#b4c4c5]">{activeLabel}</p>
       )}
       {open && (
@@ -324,8 +349,6 @@ export const SearchBar = memo(function SearchBar({
             id="ph-search-listbox"
             role="listbox"
             aria-label={presets ? "Terrain destinations" : "Matching Philippine locations"}
-            aria-activedescendant={exploring ? activeId : undefined}
-            tabIndex={exploring ? -1 : undefined}
             onKeyDown={handleKeyDown}
             className="divide-y divide-[#344952] border-t border-[#344952] outline-none"
           >
