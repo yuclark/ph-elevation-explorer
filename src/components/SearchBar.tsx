@@ -17,6 +17,7 @@ interface SearchBarProps {
   onExploreOpen?: () => void;
   onResetOverview?: () => void;
   unit?: ElevationUnit;
+  showLabel?: boolean;
   activeLabel?: string | null;
   mobileControlsOpen?: boolean;
   onToggleMobileControls?: () => void;
@@ -28,6 +29,7 @@ export const SearchBar = memo(function SearchBar({
   onResetOverview,
   onExploreOpen,
   unit = "m",
+  showLabel = true,
   activeLabel,
   mobileControlsOpen = false,
   onToggleMobileControls,
@@ -215,9 +217,9 @@ export const SearchBar = memo(function SearchBar({
           setIsOpen(false);
         }
       }}
-      className="pointer-events-auto relative w-full rounded-[10px] border border-[#466069] bg-[#10232b] p-2 text-[#f4efdf]"
+      className="pointer-events-auto relative w-full text-[#f4efdf]"
     >
-      <div className="mb-1.5 flex min-h-11 items-center justify-between gap-1 pl-1">
+      <div className="atlas-masthead mb-2 flex min-h-11 items-center justify-between gap-1">
         <h1 className="flex items-center gap-2 font-serif text-[24px] leading-none font-medium tracking-tight sm:text-[26px]">
           <svg viewBox="0 0 40 34" className="w-9 shrink-0" aria-hidden="true">
             <circle cx="28" cy="8" r="5" fill="#efb574" />
@@ -241,7 +243,7 @@ export const SearchBar = memo(function SearchBar({
               setExploring(true);
               setHighlightedIndex(-1);
             }}
-            className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-[#efb574] hover:bg-white/10 aria-expanded:bg-white/10"
+            className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-white hover:bg-[#10232b] aria-expanded:bg-[#10232b]"
           >
             <Compass size={17} /> Explore
           </button>
@@ -249,7 +251,7 @@ export const SearchBar = memo(function SearchBar({
       </div>
 
       <div className="flex gap-2">
-        <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-[#526971] bg-[#0b1b22] pl-3 text-[#b4c4c5] focus-within:border-[#efb574]">
+        <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg bg-[#f7f8f3] pl-4 text-[#354e58] shadow-md focus-within:ring-2 focus-within:ring-[#efb574]">
           {isLoading ? <Loader2 size={17} className="shrink-0 animate-spin" /> : <Search size={17} className="shrink-0" />}
           <input
             ref={inputRef}
@@ -272,9 +274,9 @@ export const SearchBar = memo(function SearchBar({
             }}
             onClick={() => setIsOpen(true)}
             onKeyDown={handleKeyDown}
-            placeholder="Search Philippines"
+            placeholder="Search the Philippines"
             aria-label="Search Philippine locations"
-            className="min-w-0 flex-1 bg-transparent text-base text-[#f4efdf] placeholder:text-[#b4c4c5] focus:outline-none sm:text-[15px] [&::-webkit-search-cancel-button]:hidden"
+            className="min-w-0 flex-1 bg-transparent text-base text-[#10232b] placeholder:text-[#47606a] focus:outline-none sm:text-[15px] [&::-webkit-search-cancel-button]:hidden"
           />
           {displayQuery ? (
             <button
@@ -284,7 +286,7 @@ export const SearchBar = memo(function SearchBar({
                 inputRef.current?.focus();
               }}
               aria-label="Clear search"
-              className="grid size-11 shrink-0 place-items-center hover:text-white"
+              className="grid size-11 shrink-0 place-items-center hover:text-black"
             >
               <X size={17} />
             </button>
@@ -301,7 +303,7 @@ export const SearchBar = memo(function SearchBar({
             }}
             aria-label="Toggle map and relief controls"
             aria-expanded={mobileControlsOpen}
-            className="grid size-11 shrink-0 place-items-center rounded-md border border-[#526971] aria-expanded:text-[#efb574] sm:hidden"
+            className="grid size-11 shrink-0 place-items-center rounded-lg bg-[#10232b] shadow-md aria-expanded:text-[#efb574] sm:hidden"
           >
             {mobileControlsOpen ? <X size={19} /> : <SlidersHorizontal size={19} />}
           </button>
@@ -327,8 +329,8 @@ export const SearchBar = memo(function SearchBar({
           })}
         />
       )}
-      {activeLabel && !isOpen && (
-        <p className="max-h-12 overflow-y-auto px-1 pt-1.5 text-xs leading-5 wrap-anywhere text-[#b4c4c5]">{activeLabel}</p>
+      {showLabel && activeLabel && !isOpen && (
+        <p className="mt-2 w-fit max-w-full truncate rounded-md bg-[#10232b] px-3 py-2 text-sm">{activeLabel}</p>
       )}
       {open && (
         <div

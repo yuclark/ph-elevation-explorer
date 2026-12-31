@@ -304,7 +304,7 @@ export function PhilippinesElevationExplorer() {
   const [showSpotBadges, setShowSpotBadges] = useState<boolean>(true);
   const [showTerrain, setShowTerrain] = useState<boolean>(true);
   const [showBuildings, setShowBuildings] = useState<boolean>(true);
-  const [showSubdivisionMap, setShowSubdivisionMap] = useState<boolean>(true);
+  const [showSubdivisionMap, setShowSubdivisionMap] = useState<boolean>(false);
   const [subdivisionViewMode, setSubdivisionViewMode] =
     useState<SubdivisionViewMode>("standard");
   const [subdivisionMapLoading, setSubdivisionMapLoading] = useState<boolean>(false);
@@ -1464,7 +1464,7 @@ export function PhilippinesElevationExplorer() {
       showContours: true,
       showSpotBadges: true,
       showBuildings: true,
-      showSubdivisionMap: true,
+      showSubdivisionMap: showSubdivisionMapRef.current,
       clickablePlaces: true,
       barangaysOnly: false,
       analysisMode: initialAnalysis.mode,
@@ -3627,7 +3627,7 @@ export function PhilippinesElevationExplorer() {
       {/* Floating Cartographic UI Overlay */}
       <div className="pointer-events-none fixed inset-0 z-10" inert={!maplibregl || rendererFailed}>
         {/* Left Rail: SearchBar (top) -> SubdivisionSidebar (middle, scrollable) -> HUD (bottom) */}
-        <div className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 bottom-[calc(40px+env(safe-area-inset-bottom))] left-3 z-20 flex flex-col gap-2 sm:top-5 sm:right-auto sm:bottom-10 sm:left-5 sm:w-[320px] md:w-[360px] lg:bottom-5">
+        <div className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 bottom-[calc(40px+env(safe-area-inset-bottom))] left-3 z-20 flex flex-col gap-2 sm:top-5 sm:right-auto sm:bottom-10 sm:left-5 sm:w-[300px] min-[704px]:w-[320px] min-[800px]:w-[360px] lg:bottom-5">
           <div className="relative z-20 shrink-0">
             <SearchBar
               onExploreOpen={closeSurvey}
@@ -3635,6 +3635,7 @@ export function PhilippinesElevationExplorer() {
               onSelectPreset={handleSelectPreset}
               onResetOverview={handleResetOverview}
               unit={unit}
+              showLabel={!subdivisionPanel}
               activeLabel={activeLabel}
               mobileControlsOpen={mobileControlsOpen}
               onToggleMobileControls={handleToggleMobileControls}
@@ -3643,7 +3644,7 @@ export function PhilippinesElevationExplorer() {
           </div>
 
           {subdivisionPanel && !mobileControlsOpen && !survey && (
-            <div className="flex min-h-0 flex-1 flex-col">
+            <div className="atlas-places flex min-h-0 flex-1 flex-col">
               <SubdivisionSidebar
                 panel={subdivisionPanel}
                 activeBoundary={selectedPlace?.boundary ?? null}
