@@ -21,7 +21,7 @@ export interface TerrainPreset {
 export const PH_INITIAL_VIEW = {
   center: [122.5, 12.8] as [number, number],
   zoom: 5.5,
-  pitch: 45,
+  pitch: 0,
   bearing: 0,
 };
 
@@ -37,11 +37,11 @@ export const PH_MAX_BOUNDS: [[number, number], [number, number]] = [
  * Batanes (20.9°N) to Tawi-Tawi (4.6°N) simultaneously.
  */
 export const PH_CAMERA_MAX_BOUNDS: [[number, number], [number, number]] = [
-  [104.0, 2.5],
-  [139.0, 23.0],
+  [98.0, -2.0],
+  [146.0, 28.0],
 ];
 
-export const PH_MIN_ZOOM = 4.5;
+export const PH_MIN_ZOOM = 4;
 export const PH_MAX_ZOOM = 17.5;
 
 /** Full archipelago bounding box covering Batanes (north) to Tawi-Tawi (south). */

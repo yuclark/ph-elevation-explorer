@@ -230,6 +230,15 @@ function getZoomUiBucket(z: number): number {
   return 7;
 }
 
+function overviewPadding(width: number, height: number) {
+  if (width < 640) {
+    const inset = Math.min(150, Math.round(height * 0.19));
+    return { top: inset, bottom: inset + 24, left: 12, right: 42 };
+  }
+  const inset = Math.min(width > 960 ? 42 : 110, Math.round(height * 0.14));
+  return { top: inset, bottom: inset, left: 56, right: 56 };
+}
+
 export function PhilippinesElevationExplorer() {
   const [maplibregl, setRenderer] = useState<typeof MapLibre | null>(null);
   const [rendererFailed, setRendererFailed] = useState(false);
@@ -629,13 +638,11 @@ export function PhilippinesElevationExplorer() {
             zoom: Math.max(map.getZoom(), targetZoom),
             pitch: Math.max(map.getPitch(), nextFix.accuracyMeters <= 350 ? 45 : 25),
             duration: 1300,
-            essential: true,
           });
         } else if (locationModeRef.current === "following") {
           map.easeTo({
             center: [lng, lat],
             duration: 500,
-            essential: true,
           });
         }
       } else if (isInitialFly) {
@@ -804,7 +811,6 @@ export function PhilippinesElevationExplorer() {
         center: [locationFix.lng, locationFix.lat],
         zoom: Math.max(mapRef.current.getZoom(), targetZoom),
         duration: 900,
-        essential: true,
       });
       return;
     }
@@ -827,7 +833,6 @@ export function PhilippinesElevationExplorer() {
       center: [locationFix.lng, locationFix.lat],
       zoom: Math.max(mapRef.current.getZoom(), targetZoom),
       duration: 900,
-      essential: true,
     });
   }, [locationFix, locationMode, startLocationTracking]);
 
@@ -870,7 +875,6 @@ export function PhilippinesElevationExplorer() {
       maxZoom,
       pitch: Math.min(map.getPitch(), 48),
       duration: 1350,
-      essential: true,
     });
   }, []);
 
@@ -1459,7 +1463,10 @@ export function PhilippinesElevationExplorer() {
 
     setViewportCenter(initialCenter);
 
+    const overview = !initialUrlState || (initialUrlState.kind === "preset" && !matchedPreset);
     const options: MapLibre.MapOptions = {
+      bounds: overview ? PH_ALL_PROVINCES_BOUNDS : undefined,
+      fitBoundsOptions: { padding: overviewPadding(window.innerWidth, window.innerHeight) },
       container: containerRef.current,
       style: initialStyle,
       center: initialCenter,
@@ -1490,6 +1497,7 @@ export function PhilippinesElevationExplorer() {
       return;
     }
     mapRef.current = map;
+    setCamera({ zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
     const revealMap = () => setShowOverview(false);
     map.once("movestart", revealMap);
 
@@ -1501,7 +1509,7 @@ export function PhilippinesElevationExplorer() {
       }),
       "bottom-right"
     );
-    map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+    map.addControl(new maplibregl.AttributionControl(), "bottom-left");
 
     const handleLoad = () => {
       revealMap();
@@ -1561,7 +1569,7 @@ export function PhilippinesElevationExplorer() {
       }
     };
 
-    let lastUiZoomBucket = getZoomUiBucket(initialZoom);
+    let lastUiZoomBucket = getZoomUiBucket(map.getZoom());
     let lastUiTilted3D = initialPitch > 15;
 
     const handleMove = () => {
@@ -2091,7 +2099,7 @@ export function PhilippinesElevationExplorer() {
     map.setPaintProperty(
       LAYER_IDS.hillshade,
       "hillshade-highlight-color",
-      isSatellite ? "#f5ebd6" : "#dfd4be"
+      isSatellite ? "#f5ebd6" : "#fff1cf"
     );
     map.setPaintProperty(
       LAYER_IDS.contoursMinor,
@@ -2143,7 +2151,7 @@ export function PhilippinesElevationExplorer() {
     map.setPaintProperty(
       LAYER_IDS.waterLabels,
       "text-color",
-      isSatellite ? "rgba(255, 255, 255, 0.8)" : "rgba(255, 255, 255, 0.72)"
+      isSatellite ? "rgba(255, 255, 255, 0.8)" : "rgba(164, 206, 219, 0.84)"
     );
     map.setPaintProperty(
       LAYER_IDS.roadLabels,
@@ -2783,7 +2791,6 @@ export function PhilippinesElevationExplorer() {
             pitch: parsed.pitch ?? preset.pitch,
             bearing: parsed.bearing ?? preset.bearing,
             duration: 1200,
-            essential: true,
           });
         }
       } else if (parsed.kind === "place") {
@@ -2806,7 +2813,6 @@ export function PhilippinesElevationExplorer() {
           pitch: parsed.pitch ?? 54,
           bearing: parsed.bearing ?? 0,
           duration: 1200,
-          essential: true,
         });
       }
     };
@@ -2836,7 +2842,6 @@ export function PhilippinesElevationExplorer() {
       pitch: 76,
       bearing: point.heading,
       duration: 1600,
-      essential: true,
     });
   }, []);
 
@@ -3302,7 +3307,6 @@ export function PhilippinesElevationExplorer() {
           pitch: Math.min(cameraTarget.pitch, 48),
           bearing: cameraTarget.bearing,
           duration: 1400,
-          essential: true,
         });
 
         void placeMod
@@ -3370,7 +3374,6 @@ export function PhilippinesElevationExplorer() {
         pitch: cameraTarget.pitch,
         bearing: cameraTarget.bearing,
         duration: 1900,
-        essential: true,
       });
     },
     [
@@ -3406,8 +3409,7 @@ export function PhilippinesElevationExplorer() {
         zoom: preset.zoom,
         pitch: preset.pitch,
         bearing: preset.bearing,
-        duration: 1800,
-        essential: true,
+        duration: 1100,
       });
     },
     [clearSearchMarker, clearSelectedPlace]
@@ -3420,13 +3422,11 @@ export function PhilippinesElevationExplorer() {
     clearSelectedPlace();
     setActiveLabel(null);
     replaceUrlLocationState(null);
-    map.flyTo({
-      center: PH_INITIAL_VIEW.center,
-      zoom: PH_INITIAL_VIEW.zoom,
-      pitch: PH_INITIAL_VIEW.pitch,
-      bearing: PH_INITIAL_VIEW.bearing,
-      duration: 1400,
-      essential: true,
+    map.fitBounds(PH_ALL_PROVINCES_BOUNDS, {
+      padding: overviewPadding(window.innerWidth, window.innerHeight),
+      pitch: 0,
+      bearing: 0,
+      duration: 900,
     });
   }, [clearSearchMarker, clearSelectedPlace]);
 
@@ -3435,12 +3435,12 @@ export function PhilippinesElevationExplorer() {
     if (!map) return;
     const isTilted = map.getPitch() > 15;
     if (isTilted) {
-      map.easeTo({ pitch: 0, bearing: 0, duration: 650, essential: true });
+      map.easeTo({ pitch: 0, bearing: 0, duration: 650 });
     } else {
       if (!showTerrainRef.current) {
         setShowTerrain(true);
       }
-      map.easeTo({ pitch: 55, duration: 650, essential: true });
+      map.easeTo({ pitch: 55, duration: 650 });
     }
   }, []);
 
@@ -3448,15 +3448,11 @@ export function PhilippinesElevationExplorer() {
     const map = mapRef.current;
     if (!map) return;
     setMobileControlsOpen(false);
-    const isDesktop = window.innerWidth >= 640;
     map.fitBounds(PH_ALL_PROVINCES_BOUNDS, {
-      padding: isDesktop
-        ? { top: 32, bottom: 32, left: 336, right: 274 }
-        : { top: 72, bottom: 86, left: 16, right: 16 },
+      padding: overviewPadding(window.innerWidth, window.innerHeight),
       pitch: 0,
       bearing: 0,
       duration: 900,
-      essential: true,
     });
   }, []);
 
@@ -3467,7 +3463,6 @@ export function PhilippinesElevationExplorer() {
     map.easeTo({
       zoom: Math.max(map.getZoom(), 12.2),
       duration: 900,
-      essential: true,
     });
   }, []);
 
@@ -3555,7 +3550,7 @@ export function PhilippinesElevationExplorer() {
       {/* Floating Cartographic UI Overlay */}
       <div className="pointer-events-none fixed inset-0 z-10" inert={!maplibregl || rendererFailed}>
         {/* Left Rail: SearchBar (top) -> SubdivisionSidebar (middle, scrollable) -> HUD (bottom) */}
-        <div className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 flex flex-col gap-2 sm:top-4 sm:right-auto sm:bottom-4 sm:left-4 sm:w-[320px]">
+        <div className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 bottom-[calc(40px+env(safe-area-inset-bottom))] left-3 flex flex-col gap-2 sm:top-5 sm:right-auto sm:bottom-10 sm:left-5 sm:w-[320px] md:w-[360px] lg:bottom-5">
           <div className="relative z-20 shrink-0">
             <SearchBar
               onSelectLocation={handleSelectSearchLocation}
@@ -3601,7 +3596,7 @@ export function PhilippinesElevationExplorer() {
             </div>
           )}
 
-          <div className="mt-auto shrink-0 space-y-2 pr-[52px] sm:pr-0">
+          <div className="mt-auto min-h-0 space-y-2 overflow-y-auto overscroll-contain pr-[52px] sm:pr-0">
             {locationMode !== "off" && (
               <LocationTrackerCard
                 mode={locationMode}
@@ -3690,13 +3685,13 @@ export function PhilippinesElevationExplorer() {
         </div>
 
         {/* Bottom-Right Map Action Stack: Reset View, 3D/2D Tilt, Live GPS (above MapLibre zoom + attribution controls) */}
-        <div className="pointer-events-auto fixed right-3 bottom-[calc(190px+env(safe-area-inset-bottom))] flex flex-col gap-1.5 sm:right-4 sm:bottom-[178px]">
+        <div className="atlas-actions pointer-events-auto fixed flex flex-col">
           <button
             type="button"
             onClick={handleResetOverview}
             aria-label="Reset view to full Philippines"
             title="Reset view to full Philippines"
-            className="atlas-panel flex h-[36px] w-[36px] items-center justify-center rounded-[3px] text-[#cfc8ba] transition-colors hover:bg-[#ede7db]/10 hover:text-[#f3ede1] sm:h-[32px] sm:w-[32px]"
+            className="flex items-center justify-center text-[#cfc8ba] transition-colors hover:bg-[#ede7db]/10 hover:text-[#f3ede1]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -3706,7 +3701,7 @@ export function PhilippinesElevationExplorer() {
             onClick={handleToggle3DTilt}
             aria-label={isTilted3D ? "Switch to flat 2D top-down view" : "Switch to tilted 3D relief view"}
             title={isTilted3D ? "Switch to flat 2D view" : "Tilt into 3D relief view"}
-            className={`atlas-panel flex h-[36px] w-[36px] items-center justify-center rounded-[3px] font-mono text-[10.5px] font-semibold tracking-[0.02em] transition-colors sm:h-[32px] sm:w-[32px] sm:text-[10px] ${
+            className={`flex items-center justify-center font-mono text-[10.5px] font-semibold tracking-[0.02em] transition-colors sm:text-[10px] ${
               isTilted3D
                 ? "border-[#d4955a]/70 text-[#d4955a] hover:bg-[#d4955a]/15"
                 : "text-[#cfc8ba] hover:bg-[#ede7db]/10 hover:text-[#f3ede1]"
@@ -3734,7 +3729,7 @@ export function PhilippinesElevationExplorer() {
                 ? "Following GPS · Click to stop"
                 : "Retry GPS location"
             }
-            className={`atlas-panel flex h-[36px] w-[36px] items-center justify-center rounded-[3px] transition-colors sm:h-[32px] sm:w-[32px] ${
+            className={`flex items-center justify-center transition-colors ${
               locationMode === "following"
                 ? "border-[#3ba7d9] bg-[#3ba7d9]/25 text-[#bce7fa]"
                 : locationMode === "locating"
@@ -3756,8 +3751,8 @@ export function PhilippinesElevationExplorer() {
           </button>
         </div>
 
-        {/* Top-Right (Desktop) / Expandable Drawer below Search (Mobile) */}
-        <div className="absolute top-[calc(5.25rem+env(safe-area-inset-top))] right-3 left-3 sm:top-4 sm:right-4 sm:left-auto">
+        {/* Desktop toolbar and mobile sheet */}
+        <div className="absolute inset-x-0 bottom-0 z-30 sm:inset-auto sm:top-5 sm:right-5">
           <ControlsPanel
             basemap={basemap}
             onChangeBasemap={setBasemap}
@@ -3805,7 +3800,7 @@ export function PhilippinesElevationExplorer() {
 
         {/* Calibration / Street View drop-mode prompt banner OR Barangays zoom-in hint OR hover place hint */}
         {calibratingLocation ? (
-          <div className="pointer-events-auto absolute top-[calc(5.25rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 sm:top-4">
+          <div className="pointer-events-auto absolute top-[calc(11rem+env(safe-area-inset-top))] left-1/2 w-max max-w-[94vw] -translate-x-1/2 xl:top-5">
             <div className="atlas-panel flex items-center gap-3 rounded-[6px] border-[#d4955a]/60 px-3.5 py-1.5 text-[12px] text-[#f3ede1]">
               <span>Click your exact building or street to calibrate your location</span>
               <button
@@ -3818,7 +3813,7 @@ export function PhilippinesElevationExplorer() {
             </div>
           </div>
         ) : streetViewMode ? (
-          <div className="pointer-events-auto absolute top-[calc(5.25rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 sm:top-4">
+          <div className="pointer-events-auto absolute top-[calc(11rem+env(safe-area-inset-top))] left-1/2 w-max max-w-[94vw] -translate-x-1/2 xl:top-5">
             <div className="atlas-panel flex items-center gap-3 rounded-[3px] border-[#d4955a]/60 px-3 py-1.5 font-mono text-[11px] text-[#f3ede1]">
               <span>Tap any road or place for Street View</span>
               <button
@@ -3831,7 +3826,7 @@ export function PhilippinesElevationExplorer() {
             </div>
           </div>
         ) : placeLabelsMode === "barangays" && camera.zoom < 10.5 && !mobileControlsOpen ? (
-          <div className="pointer-events-auto absolute top-[calc(5.25rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 sm:top-4">
+          <div className="pointer-events-auto absolute top-[calc(11rem+env(safe-area-inset-top))] left-1/2 w-max max-w-[94vw] -translate-x-1/2 xl:top-5">
             <div className="atlas-panel flex items-center gap-2.5 rounded-[3px] border-[#d4955a]/50 px-3 py-1.5 font-mono text-[10.5px] text-[#f3ede1]">
               <span>Zoom in to view official PSA barangays</span>
               <button
@@ -3902,7 +3897,7 @@ export function PhilippinesElevationExplorer() {
             </div>
           </div>
         ) : hoveredPlace ? (
-          <div className="pointer-events-none absolute top-4 left-1/2 hidden -translate-x-1/2 sm:block">
+          <div className="pointer-events-none absolute top-40 left-1/2 hidden -translate-x-1/2 sm:block xl:top-5">
             <div className="atlas-panel flex items-center gap-2 rounded-[3px] border-[#f26b55]/45 px-3 py-1.5 font-mono text-[10.5px] text-[#f3ede1]">
               <span
                 className="h-1.5 w-1.5 rounded-full"
