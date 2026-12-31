@@ -33,10 +33,10 @@ const EMPTY_GEOJSON_COLLECTION: FeatureCollection = {
  * with plain white reserved for islands, roads, landmarks, and non-admin labels.
  */
 export const MAP_PLACE_LABEL_COLORS = {
-  province: "#f0b86e", // Warm amber gold
-  city: "#67d4f2", // Crisp sky cyan
-  municipality: "#a9e39b", // Soft sage mint
-  barangay: "#f5a3b7", // Soft coral rose
+  province: "#f2d5a1",
+  city: "#e1f4f6",
+  municipality: "#c8e2c2",
+  barangay: "#edc6b5",
   landmark: "#ffffff", // Plain white for landmarks, islands, roads, etc.
 } as const;
 
@@ -896,17 +896,17 @@ export function buildPhilippinesMapStyle({
         type: "symbol",
         source: SOURCE_IDS.contours,
         "source-layer": "contours",
-        minzoom: 9.5,
+        minzoom: 11,
         filter: ["all", [">", ["get", "level"], 0], [">", ["get", "ele"], 0]],
         layout: {
           visibility: contourVisibility,
           "symbol-placement": "line",
-          "symbol-spacing": 290,
+          "symbol-spacing": 540,
           "text-field": getContourLabelExpression(unit),
           "text-font": ["Noto Sans Bold"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 9.5, 9.5, 13, 11, 15, 12],
           "text-max-angle": 25,
-          "text-padding": 6,
+          "text-padding": 18,
         },
         paint: {
           "text-color": isSatellite ? "#f7e6bd" : "#ead7b8",
@@ -921,19 +921,20 @@ export function buildPhilippinesMapStyle({
         type: "symbol",
         source: SOURCE_IDS.buildings,
         "source-layer": "water_name",
-        minzoom: 5.5,
+        minzoom: 6.5,
         layout: {
           visibility: nonBarangayVisibility,
           "text-field": ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name"]],
           "text-font": ["Noto Sans Regular"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 5.5, 10, 10, 11.5, 14, 12],
           "text-letter-spacing": 0.14,
+          "text-padding": 22,
           "text-max-width": 8,
         },
         paint: {
           "text-color": isSatellite
             ? "rgba(255, 255, 255, 0.8)"
-            : "rgba(255, 255, 255, 0.72)",
+            : "rgba(164, 206, 219, 0.84)",
           "text-halo-color": "rgba(12, 13, 14, 0.88)",
           "text-halo-width": 1.3,
         },
@@ -967,7 +968,7 @@ export function buildPhilippinesMapStyle({
         type: "symbol",
         source: SOURCE_IDS.buildings,
         "source-layer": "place",
-        minzoom: 6.2,
+        minzoom: 8,
         maxzoom: 13.5,
         filter: ["==", ["get", "class"], "island"],
         layout: {
@@ -977,7 +978,7 @@ export function buildPhilippinesMapStyle({
           "text-size": ["interpolate", ["linear"], ["zoom"], 6.2, 10, 10, 12, 13, 13],
           "text-letter-spacing": 0.08,
           "text-max-width": 9,
-          "text-padding": 5,
+          "text-padding": 16,
         },
         paint: {
           "text-color": MAP_PLACE_LABEL_COLORS.landmark,
@@ -991,17 +992,18 @@ export function buildPhilippinesMapStyle({
         id: LAYER_IDS.placeLabelsProvince,
         type: "symbol",
         source: SOURCE_IDS.phProvinces,
-        minzoom: 5,
-        maxzoom: 11.4,
+        minzoom: 6.5,
+        maxzoom: 10.5,
+        filter: ["<=", ["get", "rank"], ["step", ["zoom"], 1, 8, 2, 9, 3]],
         layout: {
           visibility: nonBarangayVisibility,
           "symbol-sort-key": ["get", "rank"],
           "text-field": ["upcase", ["get", "name"]],
           "text-font": ["Noto Sans Bold"],
-          "text-size": ["interpolate", ["linear"], ["zoom"], 5, 9.5, 7.5, 11.5, 10.5, 13],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 6.5, 11, 8, 12, 10.5, 13],
           "text-letter-spacing": 0.12,
           "text-max-width": 8,
-          "text-padding": 6,
+          "text-padding": 18,
         },
         paint: {
           "text-color": MAP_PLACE_LABEL_COLORS.province,
@@ -1016,7 +1018,7 @@ export function buildPhilippinesMapStyle({
         type: "symbol",
         source: SOURCE_IDS.buildings,
         "source-layer": "place",
-        minzoom: 8.2,
+        minzoom: 9.5,
         maxzoom: 16,
         filter: ["==", ["get", "class"], "town"],
         layout: {
@@ -1026,7 +1028,7 @@ export function buildPhilippinesMapStyle({
           "text-font": ["Noto Sans Bold"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 8.2, 10, 11, 12, 14, 13.5],
           "text-max-width": 9,
-          "text-padding": 5,
+          "text-padding": 19,
         },
         paint: {
           "text-color": MAP_PLACE_LABEL_COLORS.municipality,
@@ -1041,17 +1043,21 @@ export function buildPhilippinesMapStyle({
         type: "symbol",
         source: SOURCE_IDS.buildings,
         "source-layer": "place",
-        minzoom: 5.5,
+        minzoom: 4.5,
         maxzoom: 15.5,
-        filter: ["==", ["get", "class"], "city"],
+        filter: [
+          "all",
+          ["==", ["get", "class"], "city"],
+          ["any", [">=", ["zoom"], 9], ["<=", ["get", "rank"], ["step", ["zoom"], 5, 7, 6, 8, 8]]],
+        ],
         layout: {
           visibility: nonBarangayVisibility,
           "symbol-sort-key": ["coalesce", ["get", "rank"], 5],
           "text-field": ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name"]],
           "text-font": ["Noto Sans Bold"],
-          "text-size": ["interpolate", ["linear"], ["zoom"], 5.5, 10.5, 9, 13, 13, 15],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 4.5, 12, 9, 14, 13, 15],
           "text-max-width": 9,
-          "text-padding": 6,
+          "text-padding": ["interpolate", ["linear"], ["zoom"], 5, 26, 10, 14],
         },
         paint: {
           "text-color": MAP_PLACE_LABEL_COLORS.city,
@@ -1066,7 +1072,7 @@ export function buildPhilippinesMapStyle({
         type: "symbol",
         source: SOURCE_IDS.buildings,
         "source-layer": "place",
-        minzoom: 11.2,
+        minzoom: 13,
         filter: [
           "match",
           ["get", "class"],
@@ -1081,7 +1087,7 @@ export function buildPhilippinesMapStyle({
           "text-font": ["Noto Sans Bold"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 11.2, 10, 13.5, 11.5, 16, 13],
           "text-max-width": 8.5,
-          "text-padding": 7,
+          "text-padding": 18,
         },
         paint: {
           "text-color": MAP_PLACE_LABEL_COLORS.barangay,
@@ -1164,15 +1170,17 @@ export function buildPhilippinesMapStyle({
         type: "symbol",
         source: SOURCE_IDS.spotElevations,
         minzoom: 11,
+        filter: ["<=", ["get", "rank"], ["step", ["zoom"], 2, 13, 3, 15, 4]],
         layout: {
           visibility: spotVisibility,
+          "symbol-sort-key": ["get", "rank"],
           "icon-image": SPOT_BADGE_IMAGE_ID,
           "icon-text-fit": "both",
-          "icon-text-fit-padding": [3, 8, 3, 8],
+          "icon-text-fit-padding": [2, 6, 2, 6],
           "icon-allow-overlap": false,
           "text-field": getSpotLabelExpression(unit),
           "text-font": ["Noto Sans Bold"],
-          "text-size": 11.5,
+          "text-size": 11,
           "text-letter-spacing": 0.03,
           "text-allow-overlap": false,
           "text-padding": 10,
