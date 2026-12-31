@@ -78,6 +78,7 @@ import type {
 import {
   getLoadedCoastlineIndex,
   loadPhilippineCoastlineIndex,
+  offlineLand,
   queryNearestCoastDistance,
 } from "@/lib/coast-distance";
 import {
@@ -348,6 +349,39 @@ export function PhilippinesElevationExplorer() {
   const [officialBarangaysLoading, setOfficialBarangaysLoading] = useState<boolean>(false);
   const [readyMap, setReadyMap] = useState<MapLibreMap | null>(null);
   const mapReady = Boolean(readyMap);
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    let disposed = false;
+    const sync = () => {
+      setOffline(!navigator.onLine);
+      if (!readyMap) return;
+      if (navigator.onLine) {
+        if (readyMap.getLayer("saved-land")) {
+          readyMap.removeLayer("saved-land");
+          readyMap.removeSource("saved-land");
+          readyMap.setPaintProperty("relief-land", "background-color", "#769581");
+        }
+        return;
+      }
+      void offlineLand().then(data => {
+        if (disposed || navigator.onLine || readyMap.getLayer("saved-land")) return;
+        readyMap.addSource("saved-land", { type: "geojson", data });
+        readyMap.addLayer({
+          id: "saved-land", type: "fill", source: "saved-land",
+          paint: { "fill-color": "#769581" },
+        }, LAYER_IDS.darkTopo);
+        readyMap.setPaintProperty("relief-land", "background-color", "#071c2b");
+      }).catch(() => { /* No local coastline saved on this device. */ });
+    };
+    sync();
+    window.addEventListener("offline", sync);
+    window.addEventListener("online", sync);
+    return () => {
+      disposed = true;
+      window.removeEventListener("offline", sync);
+      window.removeEventListener("online", sync);
+    };
+  }, [readyMap]);
   const [survey, setSurvey] = useState<SurveyMode | null>(null);
   const surveying = useRef(false);
   const closeSurvey = useCallback(() => {
@@ -3598,6 +3632,7 @@ export function PhilippinesElevationExplorer() {
               mobileControlsOpen={mobileControlsOpen}
               onToggleMobileControls={handleToggleMobileControls}
             />
+            {offline && <p role="status" className="atlas-panel mt-1 rounded-md px-3 py-2 text-xs">Offline · Only saved terrain is available</p>}
           </div>
 
           {subdivisionPanel && !mobileControlsOpen && !survey && (
