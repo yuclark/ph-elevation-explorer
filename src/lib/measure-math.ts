@@ -144,6 +144,11 @@ export function formatArea(sqMeters: number, unit: ElevationUnit): string {
   if (!Number.isFinite(sqMeters) || sqMeters <= 0) {
     return unit === "ft" ? "0 acres" : "0 ha";
   }
+  if (sqMeters < (unit === "ft" ? SQ_METERS_PER_ACRE / 10 : 100)) {
+    const area = unit === "ft" ? sqMeters * FEET_PER_METER ** 2 : sqMeters;
+    const value = area < 0.1 ? "<0.1" : area.toLocaleString("en-US", { maximumFractionDigits: 1 });
+    return `${value} ${unit}²`;
+  }
   if (unit === "ft") {
     const sqMi = sqMeters / SQ_METERS_PER_SQ_MILE;
     if (sqMi >= 0.5) {
