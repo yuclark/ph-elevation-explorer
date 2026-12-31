@@ -168,7 +168,7 @@ const CORE_METADATA: Record<
     collection: "peaks",
     exaggeration: 1.6,
     geographicNote:
-      "A massive solfataric stratovolcano rising 2,954m above Davao Gulf, crowned by geothermal vents and mossy forest.",
+      "Mt. Apo rises 2,954 m above sea level. Follow the ridges down from the summit toward Davao Gulf to see how much of the landscape lies on its flanks.",
   },
   "mt-pulag": {
     collection: "peaks",
@@ -204,7 +204,7 @@ const CORE_METADATA: Record<
     collection: "watersheds",
     exaggeration: 1.8,
     geographicNote:
-      "Stretching 540 km along Luzon's Pacific coast, this fault-block range weakens incoming typhoons before they hit Central Luzon.",
+      "The Sierra Madre runs along eastern Luzon. Its crest divides streams that flow toward the Philippine Sea from those that drain inland into the Cagayan Valley.",
   },
   "marikina-basin": {
     collection: "watersheds",
@@ -267,8 +267,8 @@ export const GUIDED_TOURS: GuidedTour[] = [
     stops: [
       {
         destinationId: "mt-pinatubo",
-        narrationEn: "Begin at Mt. Pinatubo, whose 1991 eruption carved a 2.5 km caldera lake into the Zambales Mountains.",
-        narrationFil: "Simulan sa Mt. Pinatubo, kung saan nabuo ang 2.5 km na lawa ng bunganga matapos ang pagsabog noong 1991.",
+        narrationEn: "Trace the rim of Pinatubo’s lake. The summit collapsed during the 1991 eruption, leaving a basin that filled with water.",
+        narrationFil: "Sundan ang gilid ng lawa sa Pinatubo. Gumuho ang tuktok noong pumutok ang bulkan noong 1991 at napuno ng tubig ang naiwan nitong hukay.",
         durationMs: 7500,
       },
       {
@@ -339,8 +339,8 @@ export const GUIDED_TOURS: GuidedTour[] = [
       },
       {
         destinationId: "sierra-madre",
-        narrationEn: "Follow the 540 km Sierra Madre wall—Luzon's natural typhoon barrier along the Philippine Sea.",
-        narrationFil: "Sundan ang 540 km na Sierra Madre—ang likas na panangga ng Luzon laban sa mga bagyo mula Pasipiko.",
+        narrationEn: "Follow the Sierra Madre along eastern Luzon. Look for the divide between streams flowing inland and those running out to sea.",
+        narrationFil: "Sundan ang Sierra Madre sa silangang Luzon. Hanapin ang gulod na naghihiwalay sa mga ilog na patungo sa lambak at sa dagat.",
         durationMs: 7500,
       },
       {
