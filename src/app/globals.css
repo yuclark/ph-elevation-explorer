@@ -276,3 +276,42 @@ button:focus-visible, a:focus-visible, summary:focus-visible, canvas:focus-visib
 
 /* Leave the map visible behind the collection index, including short screens. */
 main:has(#explore-browser) [aria-label="Map readings"] { display: none; }
+
+/* Keep the masthead legible over bright terrain and satellite imagery. */
+.atlas-masthead {
+  text-shadow: 0 1px 3px #071c2b, 0 0 10px #071c2b;
+  filter: drop-shadow(0 1px 3px #071c2b);
+}
+
+@media (max-width: 639px) and (max-height: 620px) {
+  .atlas-places:has([data-browsing="false"]) { padding-right: 52px; }
+  .atlas-places [data-browsing="false"] :is([aria-expanded], [aria-pressed]) { font-size: 12px; }
+}
+
+/* Give the open index the available height on small screens. */
+@media (max-width: 639px), (max-height: 600px) {
+  main:has(.atlas-places [data-browsing="true"]) [aria-label="Map readings"] {
+    display: none;
+  }
+}
+@media (max-width: 639px) {
+  main:has(.atlas-places [data-browsing="true"]) :is(.atlas-actions, .maplibregl-ctrl-bottom-right) {
+    visibility: hidden;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 703px) {
+  main:has([aria-label="Map controls"] section) :is(.atlas-actions, .maplibregl-ctrl-bottom-right) {
+    visibility: hidden;
+  }
+}
+@media (min-width: 704px) {
+  main:has([aria-label="Map controls"] section) {
+    --map-edge: 317px;
+  }
+}
+@media (min-width: 768px) {
+  main:has([aria-label="Map controls"] section) {
+    --map-edge: 352px;
+  }
+}

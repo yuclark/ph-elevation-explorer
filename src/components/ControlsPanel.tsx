@@ -129,6 +129,7 @@ export const ControlsPanel = memo(function ControlsPanel({
   const [showTips, setShowTips] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const firstButton = useRef<HTMLButtonElement>(null);
+  const drag = useRef<{ start: number; y: number; time: number; velocity: number } | null>(null);
   const panelId = useId();
   const panel = mobileOpen ? (active ?? "Layers") : active;
   const contourInterval = getActiveContourInterval(zoom, unit);
@@ -189,10 +190,49 @@ export const ControlsPanel = memo(function ControlsPanel({
 
   return (
     <aside
+      key={mobileOpen ? "sheet" : "toolbar"}
       aria-label="Map controls"
-      className={`pointer-events-none w-full sm:w-[285px] md:w-[320px] ${mobileOpen ? "block" : "hidden sm:block"}`}
+      className={`pointer-events-none w-full transition-transform duration-200 ease-out sm:w-[285px] md:w-[320px] ${mobileOpen ? "block" : "hidden sm:block"}`}
     >
-      <div className="pointer-events-auto flex items-center gap-1 rounded-t-[10px] border border-[#40565c] bg-[#10232b] p-1 text-sm font-medium text-[#f4efdf] sm:rounded-[10px]">
+      {mobileOpen && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-auto grid h-7 touch-none place-items-center rounded-t-2xl bg-(--ink-surface) sm:hidden"
+          onPointerDown={event => {
+            if (!event.isPrimary || event.button !== 0) return;
+            const sheet = event.currentTarget.parentElement!;
+            const offset = new DOMMatrix(getComputedStyle(sheet).transform).m42;
+            sheet.style.transition = "none";
+            sheet.style.transform = `translateY(${offset}px)`;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            drag.current = { start: event.clientY - offset, y: event.clientY, time: event.timeStamp, velocity: 0 };
+          }}
+          onPointerMove={event => {
+            const state = drag.current;
+            if (!state || !event.isPrimary) return;
+            state.velocity = (event.clientY - state.y) / Math.max(1, event.timeStamp - state.time);
+            state.y = event.clientY;
+            state.time = event.timeStamp;
+            event.currentTarget.parentElement!.style.transform = `translateY(${Math.max(0, state.y - state.start)}px)`;
+          }}
+          onPointerUp={event => {
+            const state = drag.current;
+            if (!state || !event.isPrimary) return;
+            const velocity = event.timeStamp - state.time < 50 ? state.velocity : 0;
+            const distance = event.clientY - state.start;
+            if (velocity > 0.6 || (velocity > -0.6 && distance > event.currentTarget.parentElement!.offsetHeight * 0.4)) close();
+          }}
+          onLostPointerCapture={event => {
+            drag.current = null;
+            const sheet = event.currentTarget.parentElement!;
+            sheet.style.transition = "";
+            sheet.style.transform = "";
+          }}
+        >
+          <span className="h-1 w-12 rounded-full bg-(--ash)" />
+        </div>
+      )}
+      <div className="pointer-events-auto flex items-center gap-1 bg-(--ink-surface) px-2 text-sm font-medium text-(--bone) sm:rounded-lg sm:shadow-md">
         {tools.map(({ name, icon: Icon }, index) => (
           <button
             key={name}
@@ -206,7 +246,7 @@ export const ControlsPanel = memo(function ControlsPanel({
               setActive(name);
               setShowTips(false);
             }}
-            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md text-[13px] hover:bg-white/5 aria-expanded:bg-[#efb574] aria-expanded:text-[#10232b] sm:min-h-9"
+            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 border-b-2 border-transparent text-[13px] hover:bg-white/5 aria-expanded:border-(--ochre) aria-expanded:text-(--ochre) sm:min-h-12"
           >
             <Icon className="hidden min-[380px]:block" size={16} aria-hidden="true" />
             {name}
@@ -226,10 +266,10 @@ export const ControlsPanel = memo(function ControlsPanel({
           key={panel}
           id={panelId}
           aria-label={panel}
-          className="pointer-events-auto flex max-h-[65dvh] flex-col border-x border-[#40565c] bg-[#10232b] pb-[env(safe-area-inset-bottom)] text-[13px] leading-5 text-[#b4c4c5] sm:mt-2 sm:max-h-[calc(100dvh-100px)] sm:rounded-[10px] sm:border sm:pb-0"
+          className="pointer-events-auto flex max-h-[min(58dvh,calc(100dvh-128px))] flex-col border-x border-[#40565c] bg-[#10232b] pb-[env(safe-area-inset-bottom)] text-[13px] leading-5 text-[#b4c4c5] sm:mt-2 sm:max-h-[calc(100dvh-100px)] sm:rounded-lg sm:border sm:pb-0"
         >
           <div className="flex shrink-0 items-center gap-1 border-b border-[#40565c] px-2">
-            <h2 className="ml-1.5 flex-1 text-sm font-semibold text-[#f4efdf]">{panel}</h2>
+            <h2 className="ml-1.5 flex-1 font-serif text-xl text-(--bone)">{panel}</h2>
             <button
               type="button"
               aria-expanded={showTips}
@@ -256,8 +296,7 @@ export const ControlsPanel = memo(function ControlsPanel({
                 <ul className="space-y-1.5 text-[#b4c4c5]">
                   <li>
                     <span className="font-medium text-[#f4efdf]">Select a province or place</span>{" "}
-                    to view its color-coded cities, districts, or barangays (toggle Subdivision Map
-                    anytime).
+                    to see its boundary. Choose Color map to distinguish cities, districts, or barangays.
                   </li>
                   <li>
                     <span className="font-medium text-[#f4efdf]">Barangays mode</span> shows only
@@ -277,7 +316,7 @@ export const ControlsPanel = memo(function ControlsPanel({
             )}
             {panel === "Tools" ? <FieldTools {...field} close={close} /> : panel === "Layers" ? (
               <>
-                <div className="space-y-3 px-3.5 py-3">
+                <div className="grid grid-cols-2 gap-2 px-3 py-3 text-xs md:text-[13px]">
                   <Choices
                     label="Map style"
                     value={basemap}
@@ -292,8 +331,8 @@ export const ControlsPanel = memo(function ControlsPanel({
                     value={unit}
                     onChange={onChangeUnit}
                     options={[
-                      ["m", "Meters (m)"],
-                      ["ft", "Feet (ft)"],
+                      ["m", "Meters"],
+                      ["ft", "Feet"],
                     ]}
                   />
                 </div>
@@ -301,48 +340,48 @@ export const ControlsPanel = memo(function ControlsPanel({
                 <div className="px-3.5 py-2.5">
                   <div className="space-y-0.5">
                     <LayerRow
-                      label="3D Terrain"
+                      label="3D terrain"
                       meta={showTerrain ? "On" : "Flat 2D"}
                       title="Toggle 3D elevation relief"
                       checked={showTerrain}
                       onToggle={onToggleTerrain}
                     />
                     <LayerRow
-                      label="Contour Lines"
-                      meta={contourInterval ?? "Zoom in"}
+                      label="Contour lines"
+                      meta={!showContours ? "Off" : contourInterval ?? "Zoom 9+"}
                       title="Elevation contour lines (visible from zoom 9+)"
                       checked={showContours}
                       onToggle={onToggleContours}
                     />
                     <LayerRow
-                      label="Peak Heights"
+                      label="Peak heights"
                       meta={
-                        zoom >= 11
+                        !showSpotBadges ? "Off" : zoom >= 11
                           ? showTerrain
                             ? `${spotBadgeCount} sampled`
                             : "Needs 3D"
-                          : "Zoom in"
+                          : "Zoom 11+"
                       }
                       title="Local high-point elevation badges (visible from zoom 11+)"
                       checked={showSpotBadges}
                       onToggle={onToggleSpotBadges}
                     />
                     <LayerRow
-                      label="3D Buildings"
-                      meta={!showBuildings ? "Off" : zoom >= 13.5 ? "On" : "Zoom in"}
+                      label="3D buildings"
+                      meta={!showBuildings ? "Off" : zoom >= 13.5 ? "On" : "Zoom 13.5+"}
                       title="3D extruded building footprints (visible from zoom 13.5+)"
                       checked={showBuildings}
                       onToggle={onToggleBuildings}
                     />
                     <LayerRow
-                      label="Subdivision Map"
+                      label="Subdivision map"
                       meta={showSubdivisionMap ? "Colored" : "Off"}
                       title="Show color-coded cities, municipalities, districts, or barangays when a place is selected"
                       checked={showSubdivisionMap}
                       onToggle={onToggleSubdivisionMap}
                     />
                     <LayerRow
-                      label="Distance to Coast"
+                      label="Distance to coast"
                       meta={!showCoastDistance ? "Off" : coastIndexReady ? "Live" : "Loading…"}
                       title="Show live distance to the nearest Philippine shoreline"
                       checked={showCoastDistance}
@@ -698,7 +737,7 @@ function Choices<T extends string>({
               checked={id === value}
               onChange={() => onChange(id)}
             />
-            <span className="flex min-h-11 min-w-11 items-center justify-center rounded-md px-1 font-medium hover:bg-white/5 peer-checked:bg-[#f4efdf] peer-checked:text-[#10232b] peer-focus-visible:outline-2 peer-focus-visible:outline-[#efb574] sm:min-h-8">
+            <span className="flex min-h-11 min-w-11 items-center justify-center rounded-md px-0.5 font-medium hover:bg-white/5 peer-checked:bg-[#f4efdf] peer-checked:text-[#10232b] peer-focus-visible:outline-2 peer-focus-visible:outline-[#efb574] sm:min-h-8">
               {text}
             </span>
           </label>
@@ -753,23 +792,11 @@ function LayerRow({ label, meta, title, checked, onToggle }: LayerRowProps) {
       onClick={onToggle}
       className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-[#f4efdf]/[0.05] active:bg-[#f4efdf]/[0.09] sm:min-h-9"
     >
-      <span className="flex items-center gap-2.5">
-        <span
-          className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] border transition-colors ${
-            checked ? "border-[#efb574] bg-[#efb574]" : "border-[#f4efdf]/30 bg-transparent"
-          }`}
-        >
-          {checked && <span className="h-1.5 w-1.5 rounded-[1px] bg-[#10232b]" />}
-        </span>
-        <span
-          className={`font-medium transition-colors ${
-            checked ? "text-[#f4efdf]" : "text-[#b4c4c5]"
-          }`}
-        >
-          {label}
-        </span>
+      <span className="flex-1 font-medium text-(--bone)">{label}</span>
+      <span className="text-xs tabular-nums text-(--ash)">{meta}</span>
+      <span aria-hidden="true" className={`flex h-5 w-8 items-center rounded-full p-1 ${checked ? "bg-(--ochre)" : "bg-[#536a72]"}`}>
+        <span className={`size-3 rounded-full transition-transform ${checked ? "translate-x-3 bg-(--ink-bg)" : "bg-white"}`} />
       </span>
-      <span className="tabular-nums text-[#b4c4c5]">{meta}</span>
     </button>
   );
 }

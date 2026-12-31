@@ -135,16 +135,16 @@ export function SubdivisionSidebar({
   } = panel;
 
   const [filterText, setFilterText] = useState("");
-  const [mobileCollapsed, setMobileCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [hoveredRowCode, setHoveredRowCode] = useState<string | null>(null);
   const [districtDetailTab, setDistrictDetailTab] = useState<"barangays" | "lgus">("barangays");
   const [copied, setCopied] = useState(false);
   const copiedTimerRef = useRef<number | null>(null);
 
-  // Reset filter and expand when switching to a different parent region/province/city
+  // Reset filter and show the summary when switching to a different parent region/province/city
   useEffect(() => {
     setFilterText("");
-    setMobileCollapsed(false);
+    setCollapsed(true);
     setHoveredRowCode(null);
     setDistrictDetailTab("barangays");
   }, [parentBoundary.id]);
@@ -261,7 +261,7 @@ export function SubdivisionSidebar({
   const handleItemClick = (item: SubdivisionItem) => {
     if (!list) return;
     if (item.tier === "barangay" && typeof window !== "undefined" && window.innerWidth < 640) {
-      setMobileCollapsed(true);
+      setCollapsed(true);
     }
     onSelectItem(item, list);
   };
@@ -273,12 +273,13 @@ export function SubdivisionSidebar({
 
   return (
     <aside
+      data-browsing={!collapsed && status === "ready"}
       aria-label={`${parentTitle} ${childLabel}`}
-      className="pointer-events-auto flex max-h-[48dvh] w-full flex-col sm:max-h-full sm:w-[320px]"
+      className="pointer-events-auto flex min-h-0 w-full flex-col sm:max-h-full"
     >
-      <div className="atlas-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-[3px]">
+      <div className="atlas-panel flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-lg">
         {/* Header */}
-        <div className="shrink-0 border-b border-[#ede7db]/10 px-3 py-2.5">
+        <div className="shrink-0 px-4 pt-2 pb-1">
           {/* Top bar: back breadcrumb + controls */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
@@ -287,13 +288,13 @@ export function SubdivisionSidebar({
                   type="button"
                   onClick={() => onSelectParent(backChip)}
                   title={`Back to ${backChip.name} (${formatPlaceTierLabel(backChip.tier)})`}
-                  className="flex min-w-0 items-center gap-1 rounded-[4px] border border-[#ede7db]/12 bg-[#ede7db]/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#cfc8ba] transition-colors hover:border-[#f26b55]/60 hover:text-[#f3ede1]"
+                  className="flex min-w-0 items-center gap-1 rounded-[4px] border border-[#ede7db]/12 bg-[#ede7db]/[0.04] px-2 py-0.5 text-xs font-medium text-[#cfc8ba] transition-colors hover:border-[#f26b55]/60 hover:text-[#f3ede1]"
                 >
-                  <ArrowLeft className="h-3 w-3 shrink-0 text-[#f26b55]" />
+                  <ArrowLeft className="size-4 shrink-0 text-[#f26b55]" />
                   <span className="truncate">{backChip.name}</span>
                 </button>
               ) : (
-                <span className="text-[11px] font-medium text-[#7c776d]">
+                <span className="text-xs font-medium text-[#a8bbbf]">
                   Philippines
                 </span>
               )}
@@ -305,37 +306,25 @@ export function SubdivisionSidebar({
                 onClick={() => onFitBoundary(activeBoundary ?? parentBoundary)}
                 title={`Zoom to ${activeChildName ?? parentTitle}`}
                 aria-label={`Zoom to ${activeChildName ?? parentTitle}`}
-                className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#9c968b] transition-colors hover:bg-[#ede7db]/10 hover:text-[#ede7db]"
+                className="flex size-9 pointer-coarse:size-11 items-center justify-center rounded-[2px] text-[#b4c4c5] transition-colors hover:bg-[#ede7db]/10 hover:text-[#ede7db]"
               >
-                <Maximize2 className="h-3 w-3" />
+                <Maximize2 className="size-4" />
               </button>
               <button
                 type="button"
                 onClick={() => void handleCopyLink()}
                 title="Copy shareable link"
                 aria-label="Copy shareable link"
-                className={`flex h-6 items-center gap-1 rounded-[2px] px-1.5 font-mono text-[9.5px] transition-colors ${
+                className={`flex size-9 pointer-coarse:size-11 justify-center items-center gap-1 rounded-[2px] px-1.5 font-mono text-[9.5px] transition-colors ${
                   copied
-                    ? "bg-[#d4955a]/20 text-[#f3ede1]"
-                    : "text-[#9c968b] hover:bg-[#ede7db]/10 hover:text-[#ede7db]"
+                    ? "bg-[#efb574]/20 text-[#f3ede1]"
+                    : "text-[#b4c4c5] hover:bg-[#ede7db]/10 hover:text-[#ede7db]"
                 }`}
               >
                 {copied ? (
-                  <Check className="h-3 w-3 text-[#d4955a]" />
+                  <Check className="size-4 text-[#efb574]" />
                 ) : (
-                  <Link2 className="h-3 w-3" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileCollapsed((prev) => !prev)}
-                aria-label={mobileCollapsed ? "Expand list" : "Collapse list"}
-                className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#9c968b] transition-colors hover:text-[#ede7db] sm:hidden"
-              >
-                {mobileCollapsed ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronUp className="h-3.5 w-3.5" />
+                  <Link2 className="size-4" />
                 )}
               </button>
               <button
@@ -343,7 +332,7 @@ export function SubdivisionSidebar({
                 onClick={onClose}
                 title="Close sidebar"
                 aria-label="Close places sidebar"
-                className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#8c877c] transition-colors hover:bg-[#ede7db]/10 hover:text-[#ede7db]"
+                className="flex size-9 pointer-coarse:size-11 items-center justify-center rounded-[2px] text-[#b4c4c5] transition-colors hover:bg-[#ede7db]/10 hover:text-[#ede7db]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -355,13 +344,13 @@ export function SubdivisionSidebar({
             <button
               type="button"
               onClick={() => onFocusParent(parentBoundary)}
-              className="block w-full truncate text-left text-[15px] leading-snug font-medium text-[#f3ede1] transition-colors hover:text-[#f26b55]"
+              className="block w-full truncate text-left font-serif text-2xl leading-snug font-medium text-[#f3ede1] transition-colors hover:text-[#f26b55]"
               title={`Highlight entire ${parentTitle} (${formatPlaceTierLabel(parentTier)})`}
             >
               {parentTitle}
             </button>
-            <div className="mt-0.5 flex items-baseline justify-between gap-2 text-[11.5px]">
-              <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#d4955a]">
+            <div className="mt-0.5 flex items-baseline justify-between gap-2 text-[13px]">
+              <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#efb574]">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#f26b55]" aria-hidden="true" />
                 <span>{formatPlaceTierLabel(parentTier)}</span>
                 {status === "ready" && typeof list?.parentPopulation === "number" && (
@@ -370,64 +359,52 @@ export function SubdivisionSidebar({
                   </span>
                 )}
               </span>
-              {status === "ready" && list && (
-                <span className="shrink-0 tabular-nums text-[#9c968b]">
-                  {visibleCount} {childLabel}
-                </span>
-              )}
             </div>
           </div>
 
-          {/* Colored Subdivision Map toggle + Districts view switcher */}
           {status === "ready" && list && (
-            <div className="mt-2.5 space-y-2 border-t border-[#ede7db]/10 pt-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#b4aea2]">
-                  <Layers className="h-3 w-3 shrink-0 text-[#d4955a]" />
-                  <span>Color map</span>
-                  {showSubdivisionMap && subdivisionMapLoading && (
-                    <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#d4955a]" />
-                  )}
-                </span>
+            <div className="mt-2 flex items-center gap-2 border-t border-white/10">
+              <button
+                type="button"
+                aria-expanded={!collapsed}
+                onClick={() => setCollapsed(value => !value)}
+                className="flex min-h-11 flex-1 items-center gap-1 text-left text-[13px] font-medium text-(--ochre) hover:text-white"
+              >
+                {collapsed ? "Browse" : "Hide"} {visibleCount} {childLabel.toLowerCase()}
+                {collapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+              </button>
+              <button
+                type="button"
+                aria-pressed={showSubdivisionMap}
+                onClick={onToggleSubdivisionMap}
+                className="flex min-h-11 items-center gap-1.5 text-[13px] text-(--ash) hover:text-white aria-pressed:text-(--ochre)"
+              >
+                {showSubdivisionMap && subdivisionMapLoading
+                  ? <Loader2 size={16} className="animate-spin" />
+                  : <Layers size={16} />}
+                {showSubdivisionMap ? "Hide colors" : "Color map"}
+              </button>
+            </div>
+          )}
 
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={showSubdivisionMap}
-                  aria-label="Toggle colored subdivision map"
-                  onClick={onToggleSubdivisionMap}
-                  className={`flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                    showSubdivisionMap
-                      ? "border-[#d4955a]/60 bg-[#d4955a]/16 text-[#f3ede1] hover:bg-[#d4955a]/24"
-                      : "border-[#ede7db]/14 bg-[#0c0c0b]/70 text-[#8c877c] hover:text-[#ede7db]"
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                      showSubdivisionMap ? "bg-[#cfe3b6]" : "bg-[#656159]"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>{showSubdivisionMap ? "On" : "Off"}</span>
-                </button>
-              </div>
-
+          {!collapsed && status === "ready" && list && (
+            <div className="pb-2">
               {supportsDistricts && (
                 <div className="space-y-1">
                   <div
                     role="tablist"
                     aria-label="Subdivision view mode"
-                    className="grid grid-cols-2 gap-0.5 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5"
+                    className="grid grid-cols-2 gap-0.5 rounded-[5px] border border-[#ede7db]/12 bg-[#071c2b]/75 p-0.5"
                   >
                     <button
                       type="button"
                       role="tab"
                       aria-selected={effectiveViewMode === "standard"}
                       onClick={() => onChangeSubdivisionViewMode("standard")}
-                      className={`min-h-[28px] rounded-[4px] px-2 py-1 text-[11.5px] font-medium transition-colors ${
+                      className={`min-h-11 sm:min-h-9 rounded-[4px] px-2 py-1 text-[13px] font-medium transition-colors ${
                         effectiveViewMode === "standard"
                           ? "bg-[#ede7db] text-[#111110]"
-                          : "text-[#9c968b] hover:text-[#ede7db]"
+                          : "text-[#b4c4c5] hover:text-[#ede7db]"
                       }`}
                     >
                       {standardTabLabel}
@@ -437,17 +414,17 @@ export function SubdivisionSidebar({
                       role="tab"
                       aria-selected={effectiveViewMode === "districts"}
                       onClick={() => onChangeSubdivisionViewMode("districts")}
-                      className={`min-h-[28px] rounded-[4px] px-2 py-1 text-[11.5px] font-medium transition-colors ${
+                      className={`min-h-11 sm:min-h-9 rounded-[4px] px-2 py-1 text-[13px] font-medium transition-colors ${
                         effectiveViewMode === "districts"
                           ? "bg-[#ede7db] text-[#111110]"
-                          : "text-[#9c968b] hover:text-[#ede7db]"
+                          : "text-[#b4c4c5] hover:text-[#ede7db]"
                       }`}
                     >
                       Districts
                     </button>
                   </div>
                   {effectiveViewMode === "districts" && (
-                    <div className="text-[10px] text-[#8c877c]">
+                    <div className="text-[10px] text-[#b4c4c5]">
                       {formatDistrictSchemeCaption(list.districtSchemeKind)}
                     </div>
                   )}
@@ -460,16 +437,16 @@ export function SubdivisionSidebar({
           {activeChildName && (!isDistrictDrilldown || !activeChildIsDistrict) && (
             <div className="mt-2 space-y-1 rounded-[4px] border border-[#f26b55]/30 bg-[#f26b55]/10 px-2.5 py-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="flex min-w-0 items-baseline gap-1.5 text-[12px] text-[#f3ede1]">
+                <span className="flex min-w-0 items-baseline gap-1.5 text-[13px] text-[#f3ede1]">
                   <span className="h-1.5 w-1.5 shrink-0 self-center rounded-full bg-[#f26b55]" />
                   <span className="truncate font-medium">{activeChildName}</span>
-                  <span className="shrink-0 text-[10.5px] font-medium text-[#d4955a]">
+                  <span className="shrink-0 text-[10.5px] font-medium text-[#efb574]">
                     {activeChildIsDistrict
                       ? "District"
                       : formatPlaceTierLabel(activeBoundary?.tier ?? "barangay")}
                   </span>
                 </span>
-                <div className="flex shrink-0 items-center gap-2 text-[11px] font-medium">
+                <div className="flex shrink-0 items-center gap-2 text-xs font-medium">
                   {activeBoundary && (
                     <button
                       type="button"
@@ -484,18 +461,18 @@ export function SubdivisionSidebar({
                     onClick={() =>
                       isDistrictDrilldown ? onFocusDistrict() : onFocusParent(parentBoundary)
                     }
-                    className="text-[#d4955a] hover:underline"
+                    className="text-[#efb574] hover:underline"
                   >
                     {isDistrictDrilldown ? "District" : "Show all"}
                   </button>
                 </div>
               </div>
               {typeof activeChildPopulation === "number" && (
-                <div className="flex items-baseline justify-between gap-2 pl-3 text-[11px] tabular-nums">
+                <div className="flex items-baseline justify-between gap-2 pl-3 text-xs tabular-nums">
                   <span className="font-medium text-[#f3ede1]">
                     Pop. {formatPopulation(activeChildPopulation)}
                   </span>
-                  <span className="text-[10px] text-[#9c968b]">2024 PSA Census</span>
+                  <span className="text-[10px] text-[#b4c4c5]">2024 PSA Census</span>
                 </div>
               )}
             </div>
@@ -503,8 +480,8 @@ export function SubdivisionSidebar({
 
           {/* Compact live environmental readout for active region/subdivision */}
           {analysisMode === "flood" && floodExposure && (
-            <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/8 pt-2 text-[11px] tabular-nums">
-              <span className="truncate text-[#9c968b]">
+            <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/8 pt-2 text-xs tabular-nums">
+              <span className="truncate text-[#b4c4c5]">
                 {weather
                   ? `Rain ${weather.precipitationMmHr.toFixed(1)} mm/h · 24h ${weather.rainfallPast24hMm.toFixed(0)} mm`
                   : "Flood exposure"}
@@ -521,8 +498,8 @@ export function SubdivisionSidebar({
           )}
 
           {analysisMode === "heat" && heatSummary && (
-            <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/8 pt-2 text-[11px] tabular-nums">
-              <span className="truncate text-[#9c968b]">
+            <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-[#ede7db]/8 pt-2 text-xs tabular-nums">
+              <span className="truncate text-[#b4c4c5]">
                 HI {formatTemperature(heatSummary.heatIndexC, tempUnit, 0)} · Air{" "}
                 {formatTemperature(heatSummary.adjustedTempC, tempUnit, 0)}
               </span>
@@ -538,9 +515,9 @@ export function SubdivisionSidebar({
           )}
         </div>
 
-        {/* Collapsible body (always open on sm+ desktop) */}
+        {/* Keep loading and retry actions visible */}
         <div
-          className={`flex min-h-0 flex-1 flex-col ${mobileCollapsed ? "hidden sm:flex" : "flex"}`}
+          className={`min-h-40 flex-1 flex-col ${collapsed && status === "ready" ? "hidden" : "flex"}`}
         >
           {/* District drill-down header showing all encompassing barangays */}
           {status === "ready" && list && isDistrictDrilldown && activeDistrictGroup && (
@@ -549,16 +526,16 @@ export function SubdivisionSidebar({
                 <button
                   type="button"
                   onClick={onClearDistrict}
-                  className="inline-flex items-center gap-1 rounded-[4px] border border-[#ede7db]/14 bg-[#ede7db]/[0.05] px-2 py-0.5 text-[11px] font-medium text-[#cfc8ba] transition-colors hover:border-[#f26b55]/60 hover:text-[#f3ede1]"
+                  className="inline-flex items-center gap-1 rounded-[4px] border border-[#ede7db]/14 bg-[#ede7db]/[0.05] px-2 py-0.5 text-xs font-medium text-[#cfc8ba] transition-colors hover:border-[#f26b55]/60 hover:text-[#f3ede1]"
                 >
-                  <ArrowLeft className="h-3 w-3 text-[#f26b55]" />
+                  <ArrowLeft className="size-4 text-[#f26b55]" />
                   <span>All Districts</span>
                 </button>
                 {activeDistrictBoundary && (
                   <button
                     type="button"
                     onClick={() => onFitBoundary(activeDistrictBoundary)}
-                    className="text-[11px] font-medium text-[#d4955a] hover:underline"
+                    className="text-xs font-medium text-[#efb574] hover:underline"
                   >
                     Fit district
                   </button>
@@ -569,13 +546,13 @@ export function SubdivisionSidebar({
                 <div className="truncate text-[13px] font-semibold text-[#f3ede1]">
                   {activeDistrictGroup.name}
                 </div>
-                <div className="mt-0.5 flex items-baseline justify-between gap-2 text-[11px] tabular-nums">
+                <div className="mt-0.5 flex items-baseline justify-between gap-2 text-xs tabular-nums">
                   <span className="text-[#b4aea2]">
                     {typeof activeDistrictGroup.population === "number"
                       ? `Pop. ${formatPopulation(activeDistrictGroup.population)}`
                       : activeDistrictGroup.tag}
                   </span>
-                  <span className="text-[#9c968b]">
+                  <span className="text-[#b4c4c5]">
                     {districtBarangaysStatus === "loading"
                       ? "Loading barangays…"
                       : `${districtBarangays.length} ${
@@ -589,17 +566,17 @@ export function SubdivisionSidebar({
                 <div
                   role="tablist"
                   aria-label="District contents"
-                  className="grid grid-cols-2 gap-0.5 rounded-[4px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5"
+                  className="grid grid-cols-2 gap-0.5 rounded-[4px] border border-[#ede7db]/12 bg-[#071c2b]/75 p-0.5"
                 >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={districtDetailTab === "barangays"}
                     onClick={() => setDistrictDetailTab("barangays")}
-                    className={`rounded-[3px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                    className={`rounded-[3px] px-2 py-0.5 text-xs font-medium transition-colors ${
                       districtDetailTab === "barangays"
-                        ? "bg-[#d4955a]/22 text-[#f3ede1]"
-                        : "text-[#8c877c] hover:text-[#ede7db]"
+                        ? "bg-[#efb574]/22 text-[#f3ede1]"
+                        : "text-[#b4c4c5] hover:text-[#ede7db]"
                     }`}
                   >
                     Barangays ({districtBarangays.length})
@@ -609,10 +586,10 @@ export function SubdivisionSidebar({
                     role="tab"
                     aria-selected={districtDetailTab === "lgus"}
                     onClick={() => setDistrictDetailTab("lgus")}
-                    className={`rounded-[3px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                    className={`rounded-[3px] px-2 py-0.5 text-xs font-medium transition-colors ${
                       districtDetailTab === "lgus"
-                        ? "bg-[#d4955a]/22 text-[#f3ede1]"
-                        : "text-[#8c877c] hover:text-[#ede7db]"
+                        ? "bg-[#efb574]/22 text-[#f3ede1]"
+                        : "text-[#b4c4c5] hover:text-[#ede7db]"
                     }`}
                   >
                     Cities & Towns ({activeDistrictGroup.memberItems.length})
@@ -633,9 +610,9 @@ export function SubdivisionSidebar({
                 ((districtDetailTab === "barangays" && districtBarangays.length > 6) ||
                   (districtDetailTab === "lgus" &&
                     (activeDistrictGroup?.memberItems.length ?? 0) > 6)))) && (
-              <div className="shrink-0 border-b border-[#ede7db]/10 bg-[#0d0d0c]/60 px-2.5 py-1.5">
-                <div className="flex items-center gap-2 rounded-[2px] border border-[#ede7db]/14 bg-[#111110]/90 px-2 py-1 focus-within:border-[#d4955a]/60">
-                  <Search className="h-3 w-3 shrink-0 text-[#7c776d]" />
+              <div className="shrink-0 border-b border-[#ede7db]/10 bg-(--ink-surface) px-2.5 py-1.5">
+                <div className="flex items-center gap-2 rounded-md border border-(--ink-hairline) bg-(--ink-bg) px-3 py-2 focus-within:border-[#efb574]/60">
+                  <Search className="size-4 shrink-0 text-[#a8bbbf]" />
                   <input
                     type="text"
                     value={filterText}
@@ -652,16 +629,16 @@ export function SubdivisionSidebar({
                         : `Filter ${list.items.length} ${childLabel.toLowerCase()}…`
                     }
                     aria-label={`Filter ${childLabel}`}
-                    className="w-full bg-transparent text-[12px] text-[#ede7db] placeholder:text-[#706b62] focus:outline-none"
+                    className="w-full bg-transparent text-base sm:text-sm text-(--bone) placeholder:text-(--ash) focus:outline-none"
                   />
                   {filterText && (
                     <button
                       type="button"
                       onClick={() => setFilterText("")}
                       aria-label="Clear filter"
-                      className="text-[#8c877c] hover:text-[#ede7db]"
+                      className="text-[#b4c4c5] hover:text-[#ede7db]"
                     >
-                      <X className="h-3 w-3" />
+                      <X className="size-4" />
                     </button>
                   )}
                 </div>
@@ -670,33 +647,33 @@ export function SubdivisionSidebar({
 
           {/* List body */}
           {status === "loading" && (
-            <div className="flex items-center gap-2 px-3 py-4 font-mono text-[11px] text-[#9c968b]">
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#d4955a]" />
+            <div className="flex items-center gap-2 px-3 py-4 font-mono text-xs text-[#b4c4c5]">
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#efb574]" />
               <span>Loading {childLabel.toLowerCase()}…</span>
             </div>
           )}
 
           {status === "error" && (
             <div className="space-y-2 px-3 py-3">
-              <p className="text-[11.5px] text-[#e08a7a]">
+              <p className="text-[13px] text-[#e08a7a]">
                 {errorMessage ?? `Could not load ${childLabel.toLowerCase()}.`}
               </p>
               <button
                 type="button"
                 onClick={() => onRetry(parentBoundary)}
-                className="flex w-full items-center justify-center gap-1.5 rounded-[2px] border border-[#ede7db]/18 bg-[#ede7db]/[0.06] px-2.5 py-1.5 text-[11.5px] text-[#ede7db] hover:bg-[#ede7db]/14"
+                className="flex w-full items-center justify-center gap-1.5 rounded-[2px] border border-[#ede7db]/18 bg-[#ede7db]/[0.06] px-2.5 py-1.5 text-[13px] text-[#ede7db] hover:bg-[#ede7db]/14"
               >
-                <RotateCw className="h-3 w-3 text-[#d4955a]" />
+                <RotateCw className="size-4 text-[#efb574]" />
                 <span>Retry</span>
               </button>
             </div>
           )}
 
           {status === "ready" && list && isDistrictDrilldown && activeDistrictGroup && (
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="min-h-24 flex-1 overflow-y-auto overscroll-contain">
               {districtHasLguMembers && districtDetailTab === "lgus" ? (
                 filteredDistrictLgus.length === 0 ? (
-                  <div className="px-3 py-4 font-mono text-[11px] text-[#7c776d]">
+                  <div className="px-3 py-4 font-mono text-xs text-[#a8bbbf]">
                     No matches for &ldquo;{filterText.trim()}&rdquo;
                   </div>
                 ) : (
@@ -717,22 +694,22 @@ export function SubdivisionSidebar({
                             onBlur={() =>
                               setHoveredRowCode((prev) => (prev === item.code ? null : prev))
                             }
-                            className="flex min-h-[38px] w-full items-center justify-between gap-2 border-l-2 border-transparent px-3 py-2 text-left text-[#d8d2c6] transition-colors hover:bg-[#ede7db]/[0.06] hover:text-[#f3ede1] sm:min-h-0 sm:py-1.5"
+                            className="flex min-h-11 w-full items-center justify-between gap-2 border-l-2 border-transparent px-3 py-2 text-left text-[#d8d2c6] transition-colors hover:bg-[#ede7db]/[0.06] hover:text-[#f3ede1] sm:min-h-9 sm:py-1.5"
                           >
-                            <span className="truncate text-[12.5px] font-medium">
+                            <span className="truncate text-sm font-medium">
                               {item.name}
                             </span>
                             <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
                               {showPop ? (
-                                <span className="text-[11px] font-medium text-[#d4955a]">
+                                <span className="text-xs font-medium text-[#efb574]">
                                   Pop. {formatPopulation(item.population)}
                                 </span>
                               ) : (
-                                <span className="text-[11px] font-medium text-[#7c776d]">
+                                <span className="text-xs font-medium text-[#a8bbbf]">
                                   {formatPlaceTierLabel(item.tier)}
                                 </span>
                               )}
-                              <ChevronRight className="h-3 w-3 text-[#7c776d]" />
+                              <ChevronRight className="size-4 text-[#a8bbbf]" />
                             </span>
                           </button>
                         </li>
@@ -741,14 +718,14 @@ export function SubdivisionSidebar({
                   </ul>
                 )
               ) : districtBarangaysStatus === "loading" ? (
-                <div className="flex items-center gap-2 px-3 py-4 font-mono text-[11px] text-[#9c968b]">
-                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#d4955a]" />
+                <div className="flex items-center gap-2 px-3 py-4 font-mono text-xs text-[#b4c4c5]">
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#efb574]" />
                   <span>
                     Loading barangays in {activeDistrictGroup.name}…
                   </span>
                 </div>
               ) : filteredDistrictBarangays.length === 0 ? (
-                <div className="px-3 py-4 font-mono text-[11px] text-[#7c776d]">
+                <div className="px-3 py-4 font-mono text-xs text-[#a8bbbf]">
                   {filterText.trim()
                     ? `No matches for "${filterText.trim()}"`
                     : "No barangays found for this district."}
@@ -774,7 +751,7 @@ export function SubdivisionSidebar({
                           onBlur={() =>
                             setHoveredRowCode((prev) => (prev === bgy.code ? null : prev))
                           }
-                          className={`flex min-h-[38px] w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors sm:min-h-0 sm:py-1.5 ${
+                          className={`flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors sm:min-h-9 sm:py-1.5 ${
                             isActive
                               ? "border-l-2 border-[#f26b55] bg-[#f26b55]/14 text-[#f7f2e8]"
                               : "border-l-2 border-transparent text-[#d8d2c6] hover:bg-[#ede7db]/[0.06] hover:text-[#f3ede1] active:bg-[#ede7db]/12"
@@ -789,28 +766,20 @@ export function SubdivisionSidebar({
                               />
                             )}
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[12.5px] font-medium">
+                              <span className="block truncate text-sm font-medium">
                                 {bgy.name}
                               </span>
                               {bgy.parentMuniName && (
-                                <span className="block truncate text-[10px] text-[#8c877c]">
+                                <span className="block truncate text-[10px] text-[#b4c4c5]">
                                   {bgy.parentMuniName}
                                 </span>
                               )}
                             </span>
                           </span>
                           <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
-                            {showPop ? (
-                              <span className="text-[11px] font-medium text-[#d4955a]">
+                            {showPop && (
+                              <span className="text-xs font-medium text-[#efb574]">
                                 Pop. {formatPopulation(bgy.population)}
-                              </span>
-                            ) : (
-                              <span
-                                className={`text-[11px] font-medium ${
-                                  isActive ? "text-[#f26b55]" : "text-[#7c776d]"
-                                }`}
-                              >
-                                Barangay
                               </span>
                             )}
                             {isActive && (
@@ -827,9 +796,9 @@ export function SubdivisionSidebar({
           )}
 
           {status === "ready" && list && effectiveViewMode === "districts" && !isDistrictDrilldown && (
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="min-h-24 flex-1 overflow-y-auto overscroll-contain">
               {filteredDistricts.length === 0 ? (
-                <div className="px-3 py-4 font-mono text-[11px] text-[#7c776d]">
+                <div className="px-3 py-4 font-mono text-xs text-[#a8bbbf]">
                   No matches for &ldquo;{filterText.trim()}&rdquo;
                 </div>
               ) : (
@@ -871,17 +840,17 @@ export function SubdivisionSidebar({
                                   aria-hidden="true"
                                 />
                               )}
-                              <span className="truncate text-[12.5px] font-medium">
+                              <span className="truncate text-sm font-medium">
                                 {group.name}
                               </span>
                             </span>
-                            <span className="flex shrink-0 items-center gap-1.5 text-[10.5px] font-medium tabular-nums text-[#8c877c]">
+                            <span className="flex shrink-0 items-center gap-1.5 text-[10.5px] font-medium tabular-nums text-[#b4c4c5]">
                               {showPop ? (
-                                <span className="text-[#d4955a]">
+                                <span className="text-[#efb574]">
                                   Pop. {formatPopulation(group.population)}
                                 </span>
                               ) : group.independentCity ? (
-                                <span className="text-[#d4955a]">{group.tag}</span>
+                                <span className="text-[#efb574]">{group.tag}</span>
                               ) : memberCount > 0 ? (
                                 <span>
                                   {memberCount}{" "}
@@ -903,7 +872,7 @@ export function SubdivisionSidebar({
                           </div>
 
                           {previewNames && !isActive && (
-                            <span className="line-clamp-2 pl-[18px] text-[10.5px] leading-snug text-[#8c877c]">
+                            <span className="line-clamp-2 pl-[18px] text-[10.5px] leading-snug text-[#b4c4c5]">
                               {previewNames}
                             </span>
                           )}
@@ -919,16 +888,16 @@ export function SubdivisionSidebar({
                                   type="button"
                                   onClick={() => handleItemClick(member)}
                                   title={`Open ${member.name} (${formatPlaceTierLabel(member.tier)})`}
-                                  className="inline-flex items-center gap-1 rounded-[3px] border border-[#ede7db]/14 bg-[#ede7db]/[0.05] px-2 py-0.5 text-[11px] text-[#e6dfd2] transition-colors hover:border-[#f26b55]/60 hover:bg-[#f26b55]/14 hover:text-[#f7f2e8]"
+                                  className="inline-flex items-center gap-1 rounded-[3px] border border-[#ede7db]/14 bg-[#ede7db]/[0.05] px-2 py-0.5 text-xs text-[#e6dfd2] transition-colors hover:border-[#f26b55]/60 hover:bg-[#f26b55]/14 hover:text-[#f7f2e8]"
                                 >
                                   <span>{member.name}</span>
                                   {member.tier !== "barangay" && (
-                                    <ChevronRight className="h-2.5 w-2.5 text-[#8c877c]" />
+                                    <ChevronRight className="h-2.5 w-2.5 text-[#b4c4c5]" />
                                   )}
                                 </button>
                               ))}
                               {group.memberItems.length > 40 && (
-                                <span className="px-1 py-0.5 text-[10.5px] text-[#7c776d]">
+                                <span className="px-1 py-0.5 text-[10.5px] text-[#a8bbbf]">
                                   +{group.memberItems.length - 40} more
                                 </span>
                               )}
@@ -944,9 +913,9 @@ export function SubdivisionSidebar({
           )}
 
           {status === "ready" && list && effectiveViewMode === "standard" && (
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="min-h-24 flex-1 overflow-y-auto overscroll-contain">
               {filteredItems.length === 0 ? (
-                <div className="px-3 py-4 font-mono text-[11px] text-[#7c776d]">
+                <div className="px-3 py-4 font-mono text-xs text-[#a8bbbf]">
                   No matches for &ldquo;{filterText.trim()}&rdquo;
                 </div>
               ) : (
@@ -971,7 +940,7 @@ export function SubdivisionSidebar({
                           onBlur={() =>
                             setHoveredRowCode((prev) => (prev === item.code ? null : prev))
                           }
-                          className={`flex min-h-[38px] w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors sm:min-h-0 sm:py-1.5 ${
+                          className={`flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors sm:min-h-9 sm:py-1.5 ${
                             isActive
                               ? "border-l-2 border-[#f26b55] bg-[#f26b55]/14 text-[#f7f2e8]"
                               : "border-l-2 border-transparent text-[#d8d2c6] hover:bg-[#ede7db]/[0.06] hover:text-[#f3ede1] active:bg-[#ede7db]/12"
@@ -985,26 +954,26 @@ export function SubdivisionSidebar({
                                 aria-hidden="true"
                               />
                             )}
-                            <span className="truncate text-[12.5px] font-medium">
+                            <span className="truncate text-sm font-medium">
                               {item.name}
                             </span>
                           </span>
                           <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
                             {showPop ? (
-                              <span className="text-[11px] font-medium text-[#d4955a]">
+                              <span className="text-xs font-medium text-[#efb574]">
                                 Pop. {formatPopulation(item.population)}
                               </span>
-                            ) : (
+                            ) : item.tier !== "barangay" && (
                               <span
-                                className={`text-[11px] font-medium ${
-                                  isActive ? "text-[#f26b55]" : "text-[#7c776d]"
+                                className={`text-xs font-medium ${
+                                  isActive ? "text-[#f26b55]" : "text-[#a8bbbf]"
                                 }`}
                               >
                                 {formatPlaceTierLabel(item.tier)}
                               </span>
                             )}
                             {isDrillable ? (
-                              <ChevronRight className="h-3 w-3 text-[#7c776d]" />
+                              <ChevronRight className="size-4 text-[#a8bbbf]" />
                             ) : isActive ? (
                               <span className="h-1.5 w-1.5 rounded-full bg-[#f26b55]" />
                             ) : null}
