@@ -19,17 +19,17 @@ export const ATLAS_METHODOLOGIES: LayerMethodology[] = [
     id: "terrarium-dem",
     titleEn: "3D Relief & Elevation DEM",
     titleFil: "3D Lupain at Taas (DEM)",
-    kind: "observed",
-    source: "AWS Open Data Terrarium (SRTM, ASTER, ALOS)",
-    resolution: "~30 m horizontal · despiked",
+    kind: "modeled",
+    source: "AWS Open Data · Terrarium",
+    resolution: "DEM · zoom 6–12",
     summaryEn:
       "Decoded from 24-bit RGB Terrarium tiles with adaptive percentile-ring despiking to remove coastal artifacts.",
     summaryFil:
       "Hango sa 24-bit RGB Terrarium DEM tiles na nilinis laban sa mga error sa baybayin.",
     limitationEn:
-      "Represents surface elevation (canopy/buildings may add 5–15 m in dense urban or forested areas); not a geodetic survey.",
+      "Trees and buildings can raise the measured surface. Use a survey for exact heights.",
     limitationFil:
-      "Surface elevation ito (maaaring mas mataas ng 5–15 m sa gubat o lungsod); hindi kapalit ng geodetic survey.",
+      "Maaaring kasama ang taas ng mga puno at gusali. Kailangan ang pagsukat sa lugar para sa eksaktong taas.",
   },
   {
     id: "flood-screening",
@@ -37,13 +37,13 @@ export const ATLAS_METHODOLOGIES: LayerMethodology[] = [
     titleFil: "Baha at Peligro sa Lupain",
     kind: "modeled",
     source: "Terrain screening derived from Terrarium DEM",
-    resolution: "~30 m terrain grid",
+    resolution: "DEM · zoom ≤ 12",
     summaryEn:
       "Identifies low-lying basins, flat valley floors, and coastal inundation depths relative to sea level or local terrain.",
     summaryFil:
       "Tinutukoy ang mabababang lambak at baybayin batay sa taas ng lupa at hilig ng paligid.",
     limitationEn:
-      "Static topographic screening—does not simulate drainage networks, levees, river discharge, or storm-surge dynamics. Verify with UP NOAH.",
+      "This terrain estimate omits drainage, levees, river flow and storm surge. Consult official advisories for current hazards.",
     limitationFil:
       "Topographic screening lamang—hindi kasama ang kanal, dike, o agos ng ilog. Suriin ang UP NOAH para sa opisyal na hazard map.",
     referenceUrl: "https://noah.up.edu.ph/",
@@ -53,16 +53,16 @@ export const ATLAS_METHODOLOGIES: LayerMethodology[] = [
     titleEn: "Heat Index & Urban Heat",
     titleFil: "Init at PAGASA Heat Index",
     kind: "modeled",
-    source: "Open-Meteo weather grid + PAGASA Rothfusz Heat Index + 6.5°C/km lapse rate",
-    resolution: "~9 km weather grid downscaled to ~30 m DEM",
+    source: "Open-Meteo · Terrarium",
+    resolution: "6.5°C/km",
     summaryEn:
-      "Combines live observed/forecast temperature and humidity with elevation cooling to estimate apparent heat across terrain.",
+      "The map estimates air temperature from elevation. The point readout uses humidity to estimate how hot it feels.",
     summaryFil:
       "Pinagsasama ang live na temperatura at halumigmig sa lamig ng mataas na lugar upang tantiyahin ang init.",
     limitationEn:
-      "Micro-scale shade, concrete albedo, and sea-breeze corridors can shift local street temperatures by 1–3°C.",
+      "The model cannot resolve local shade, pavement or sea breezes.",
     limitationFil:
-      "Maaaring magbago ng 1–3°C ang init sa kalye dahil sa lilim, semento, at simoy ng dagat.",
+      "Hindi saklaw ng modelo ang lilim, semento, at simoy ng dagat.",
   },
   {
     id: "psgc-psa",

@@ -1,7 +1,9 @@
 "use client";
 
 import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
-import { ChartNoAxesCombined, ExternalLink, HelpCircle, Layers, X } from "lucide-react";
+import dynamic from "next/dynamic";
+import type { FieldProps } from "./FieldTools";
+import { Ruler, ChartNoAxesCombined, ExternalLink, HelpCircle, Layers, X } from "lucide-react";
 import {
   getActiveContourInterval,
   METERS_TO_FEET,
@@ -24,14 +26,18 @@ import { MAP_PLACE_LABEL_COLORS } from "@/lib/map-style";
 
 export type { PlaceLabelsMode };
 
+const FieldTools = dynamic(() => import("./FieldTools").then(m => m.FieldTools), { loading: () => <p className="p-4">Loading tools…</p> });
+
 const tools = [
   { name: "Layers", icon: Layers },
+  { name: "Tools", icon: Ruler },
   { name: "Analysis", icon: ChartNoAxesCombined },
 ] as const;
 
 type Tool = (typeof tools)[number]["name"];
 
 interface ControlsPanelProps {
+  field: FieldProps;
   basemap: BasemapId;
   onChangeBasemap: (basemap: BasemapId) => void;
   unit: ElevationUnit;
@@ -76,6 +82,7 @@ interface ControlsPanelProps {
 }
 
 export const ControlsPanel = memo(function ControlsPanel({
+  field,
   basemap,
   onChangeBasemap,
   unit,
@@ -183,7 +190,7 @@ export const ControlsPanel = memo(function ControlsPanel({
   return (
     <aside
       aria-label="Map controls"
-      className={`pointer-events-none w-full sm:w-[258px] ${mobileOpen ? "block" : "hidden sm:block"}`}
+      className={`pointer-events-none w-full sm:w-[285px] md:w-[320px] ${mobileOpen ? "block" : "hidden sm:block"}`}
     >
       <div className="pointer-events-auto flex items-center gap-1 rounded-t-[10px] border border-[#40565c] bg-[#10232b] p-1 text-sm font-medium text-[#f4efdf] sm:rounded-[10px]">
         {tools.map(({ name, icon: Icon }, index) => (
@@ -199,9 +206,9 @@ export const ControlsPanel = memo(function ControlsPanel({
               setActive(name);
               setShowTips(false);
             }}
-            className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md hover:bg-white/5 aria-expanded:bg-[#efb574] aria-expanded:text-[#10232b] sm:min-h-9"
+            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md text-[13px] hover:bg-white/5 aria-expanded:bg-[#efb574] aria-expanded:text-[#10232b] sm:min-h-9"
           >
-            <Icon size={17} aria-hidden="true" />
+            <Icon className="hidden min-[380px]:block" size={16} aria-hidden="true" />
             {name}
           </button>
         ))}
@@ -268,7 +275,7 @@ export const ControlsPanel = memo(function ControlsPanel({
                 </ul>
               </div>
             )}
-            {panel === "Layers" ? (
+            {panel === "Tools" ? <FieldTools {...field} close={close} /> : panel === "Layers" ? (
               <>
                 <div className="space-y-3 px-3.5 py-3">
                   <Choices

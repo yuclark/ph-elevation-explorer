@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Loader2, LocateFixed, Navigation, RotateCcw } from "lucide-react";
+import { getDestinationById } from "@/lib/explore-collections";
+import type { FieldProps, SurveyMode } from "./FieldTools";
 import type * as MapLibre from "maplibre-gl";
 import type {
   GeoJSONSource,
@@ -17,7 +19,6 @@ import {
   PH_INITIAL_VIEW,
   PH_MAX_ZOOM,
   PH_MIN_ZOOM,
-  PH_TERRAIN_PRESETS,
   type AnalysisMode,
   type BasemapId,
   type ElevationUnit,
@@ -230,6 +231,8 @@ function getZoomUiBucket(z: number): number {
   return 7;
 }
 
+const Survey = dynamic(() => import("./Survey").then(m => m.Survey), { ssr: false, loading: () => <p className="fixed bottom-12 left-4 atlas-panel p-3">Loading survey…</p> });
+
 function overviewPadding(width: number, height: number) {
   if (width < 640) {
     const inset = Math.min(150, Math.round(height * 0.19));
@@ -343,7 +346,14 @@ export function PhilippinesElevationExplorer() {
   const [officialCitiesLoading, setOfficialCitiesLoading] = useState<boolean>(false);
   const [officialBarangayCount, setOfficialBarangayCount] = useState<number>(0);
   const [officialBarangaysLoading, setOfficialBarangaysLoading] = useState<boolean>(false);
-  const [mapReady, setMapReady] = useState<boolean>(false);
+  const [readyMap, setReadyMap] = useState<MapLibreMap | null>(null);
+  const mapReady = Boolean(readyMap);
+  const [survey, setSurvey] = useState<SurveyMode | null>(null);
+  const surveying = useRef(false);
+  const closeSurvey = useCallback(() => {
+    surveying.current = false;
+    setSurvey(null);
+  }, []);
 
   const clickablePlaces = true;
   const barangaysOnly = placeLabelsMode === "barangays";
@@ -1434,7 +1444,7 @@ export function PhilippinesElevationExplorer() {
     const initialUrlState = parseUrlLocationState(window.location.search);
     const matchedPreset =
       initialUrlState?.kind === "preset"
-        ? PH_TERRAIN_PRESETS.find((p) => p.id === initialUrlState.presetId) ?? null
+        ? getDestinationById(initialUrlState.presetId) ?? null
         : null;
 
     let initialCenter: [number, number] = PH_INITIAL_VIEW.center;
@@ -1443,6 +1453,7 @@ export function PhilippinesElevationExplorer() {
     let initialBearing = PH_INITIAL_VIEW.bearing;
 
     if (matchedPreset && initialUrlState?.kind === "preset") {
+      setExaggeration(matchedPreset.exaggeration);
       initialCenter = matchedPreset.center;
       initialZoom =
         initialUrlState.zoom ??
@@ -1515,7 +1526,7 @@ export function PhilippinesElevationExplorer() {
       revealMap();
       performance.mark("atlas:map-loaded");
       isLoadedRef.current = true;
-      setMapReady(true);
+      setReadyMap(map);
 
       if (!map.hasImage(SPOT_BADGE_IMAGE_ID)) {
         const badgeImage = createSpotBadgeImage();
@@ -1628,6 +1639,7 @@ export function PhilippinesElevationExplorer() {
     let lastHoverX = -999;
     let lastHoverY = -999;
     const handleMouseMove = (e: MapMouseEvent) => {
+      if (surveying.current) return;
       pendingMouseEvent = e;
       if (mouseRafRef.current !== null) return;
 
@@ -1804,6 +1816,7 @@ export function PhilippinesElevationExplorer() {
     // Tap anywhere to read exact elevation, drop a Street View pin,
     // or click a place/barangay/province label to highlight its full region
     const handleClick = (e: MapMouseEvent) => {
+      if (surveying.current) return;
       setMobileControlsOpen(false);
       const { lng, lat } = e.lngLat;
       const elevationMeters = queryTrueElevationMeters(map, { lng, lat });
@@ -1915,6 +1928,7 @@ export function PhilippinesElevationExplorer() {
 
     // Double-click anywhere to lock its elevation & sea-level / coast distance telemetry
     const handleDoubleClick = (e: MapMouseEvent) => {
+      if (surveying.current) return;
       e.preventDefault();
       const { lng, lat } = e.lngLat;
       const elevationMeters = queryTrueElevationMeters(map, { lng, lat });
@@ -2742,6 +2756,8 @@ export function PhilippinesElevationExplorer() {
         setStreetViewMode(false);
       } else if (mobileControlsOpen) {
         setMobileControlsOpen(false);
+      } else if (surveying.current) {
+        closeSurvey();
       } else if (lockedTelemetry) {
         clearLockedTelemetry();
       } else if (selectedPlace) {
@@ -2757,7 +2773,7 @@ export function PhilippinesElevationExplorer() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [clearLockedTelemetry, clearSelectedPlace, lockedTelemetry, mobileControlsOpen, selectedPlace, streetViewPoint]);
+  }, [closeSurvey, clearLockedTelemetry, clearSelectedPlace, lockedTelemetry, mobileControlsOpen, selectedPlace, streetViewPoint]);
 
   // Sync map when navigating back/forward through shared URLs
   useEffect(() => {
@@ -2779,8 +2795,9 @@ export function PhilippinesElevationExplorer() {
       }
 
       if (parsed.kind === "preset") {
-        const preset = PH_TERRAIN_PRESETS.find((p) => p.id === parsed.presetId);
+        const preset = getDestinationById(parsed.presetId);
         if (preset) {
+          setExaggeration(preset.exaggeration);
           clearSelectedPlace();
           searchMarkerRef.current?.remove();
           searchMarkerRef.current = null;
@@ -3389,6 +3406,8 @@ export function PhilippinesElevationExplorer() {
 
   const handleSelectPreset = useCallback(
     (preset: TerrainPreset) => {
+      closeSurvey();
+      setExaggeration(getDestinationById(preset.id)?.exaggeration ?? 1.5);
       const map = mapRef.current;
       if (!map) return;
       clearSearchMarker();
@@ -3396,13 +3415,13 @@ export function PhilippinesElevationExplorer() {
       setActiveLabel(`${preset.name} • ${preset.region}`);
       setMobileControlsOpen(false);
       replaceUrlLocationState({
-        kind: "coordinate",
+        kind: "preset",
+        presetId: preset.id,
         lat: preset.center[1],
         lng: preset.center[0],
         zoom: preset.zoom,
         pitch: preset.pitch,
         bearing: preset.bearing,
-        label: preset.name,
       });
       map.flyTo({
         center: preset.center,
@@ -3412,10 +3431,12 @@ export function PhilippinesElevationExplorer() {
         duration: 1100,
       });
     },
-    [clearSearchMarker, clearSelectedPlace]
+    [clearSearchMarker, clearSelectedPlace, closeSurvey]
   );
 
   const handleResetOverview = useCallback(() => {
+    closeSurvey();
+    clearLockedTelemetry();
     const map = mapRef.current;
     if (!map) return;
     clearSearchMarker();
@@ -3428,7 +3449,7 @@ export function PhilippinesElevationExplorer() {
       bearing: 0,
       duration: 900,
     });
-  }, [clearSearchMarker, clearSelectedPlace]);
+  }, [clearSearchMarker, clearSelectedPlace, closeSurvey, clearLockedTelemetry]);
 
   const handleToggle3DTilt = useCallback(() => {
     const map = mapRef.current;
@@ -3525,6 +3546,21 @@ export function PhilippinesElevationExplorer() {
     });
   }, [lockedTelemetry]);
 
+  const field = useMemo<FieldProps>(() => ({
+    map: readyMap,
+    title: activeLabel,
+    unit,
+    place: selectedPlace?.boundary ?? null,
+    start(mode) {
+      clearLockedTelemetry();
+      setStreetViewMode(false);
+      setCalibratingLocation(false);
+      setHoveredPlace(null);
+      surveying.current = true;
+      setSurvey(mode);
+    },
+  }), [readyMap, activeLabel, unit, selectedPlace, clearLockedTelemetry]);
+
   const isTilted3D = camera.pitch > 15;
 
   return (
@@ -3540,19 +3576,20 @@ export function PhilippinesElevationExplorer() {
         <div className="atlas-overview" role="status">
           {rendererFailed ? (
             <div className="atlas-panel rounded-md p-4">
-              The interactive map couldn?t start. Check WebGL and your connection.
+              The interactive map could not start. Check WebGL and your connection.
               <button className="block p-2 underline" onClick={() => window.location.reload()}>Retry</button>
             </div>
-          ) : <span>Loading terrain?</span>}
+          ) : <span>Loading terrain…</span>}
         </div>
       )}
 
       {/* Floating Cartographic UI Overlay */}
       <div className="pointer-events-none fixed inset-0 z-10" inert={!maplibregl || rendererFailed}>
         {/* Left Rail: SearchBar (top) -> SubdivisionSidebar (middle, scrollable) -> HUD (bottom) */}
-        <div className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 bottom-[calc(40px+env(safe-area-inset-bottom))] left-3 flex flex-col gap-2 sm:top-5 sm:right-auto sm:bottom-10 sm:left-5 sm:w-[320px] md:w-[360px] lg:bottom-5">
+        <div className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 bottom-[calc(40px+env(safe-area-inset-bottom))] left-3 z-20 flex flex-col gap-2 sm:top-5 sm:right-auto sm:bottom-10 sm:left-5 sm:w-[320px] md:w-[360px] lg:bottom-5">
           <div className="relative z-20 shrink-0">
             <SearchBar
+              onExploreOpen={closeSurvey}
               onSelectLocation={handleSelectSearchLocation}
               onSelectPreset={handleSelectPreset}
               onResetOverview={handleResetOverview}
@@ -3563,7 +3600,7 @@ export function PhilippinesElevationExplorer() {
             />
           </div>
 
-          {subdivisionPanel && !mobileControlsOpen && (
+          {subdivisionPanel && !mobileControlsOpen && !survey && (
             <div className="flex min-h-0 flex-1 flex-col">
               <SubdivisionSidebar
                 panel={subdivisionPanel}
@@ -3596,7 +3633,7 @@ export function PhilippinesElevationExplorer() {
             </div>
           )}
 
-          <div className="mt-auto min-h-0 space-y-2 overflow-y-auto overscroll-contain pr-[52px] sm:pr-0">
+          <div hidden={Boolean(survey)} className="mt-auto min-h-0 space-y-2 overflow-y-auto overscroll-contain pr-[52px] sm:pr-0">
             {locationMode !== "off" && (
               <LocationTrackerCard
                 mode={locationMode}
@@ -3751,9 +3788,12 @@ export function PhilippinesElevationExplorer() {
           </button>
         </div>
 
+        {survey && readyMap && <Survey key={survey} mode={survey} map={readyMap} unit={unit} onClose={closeSurvey} />}
+
         {/* Desktop toolbar and mobile sheet */}
         <div className="absolute inset-x-0 bottom-0 z-30 sm:inset-auto sm:top-5 sm:right-5">
           <ControlsPanel
+            field={field}
             basemap={basemap}
             onChangeBasemap={setBasemap}
             unit={unit}
