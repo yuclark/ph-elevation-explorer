@@ -1,14 +1,7 @@
 "use client";
 
-import { memo, useCallback, useEffect, useRef, useState } from "react";
-import {
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  HelpCircle,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
+import { ChartNoAxesCombined, ExternalLink, HelpCircle, Layers, X } from "lucide-react";
 import {
   getActiveContourInterval,
   METERS_TO_FEET,
@@ -31,7 +24,12 @@ import { MAP_PLACE_LABEL_COLORS } from "@/lib/map-style";
 
 export type { PlaceLabelsMode };
 
-const AUTO_MINIMIZE_MS = 10_000;
+const tools = [
+  { name: "Layers", icon: Layers },
+  { name: "Analysis", icon: ChartNoAxesCombined },
+] as const;
+
+type Tool = (typeof tools)[number]["name"];
 
 interface ControlsPanelProps {
   basemap: BasemapId;
@@ -120,672 +118,588 @@ export const ControlsPanel = memo(function ControlsPanel({
   mobileOpen,
   onCloseMobile,
 }: ControlsPanelProps) {
-  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
+  const [active, setActive] = useState<Tool | null>(null);
   const [showTips, setShowTips] = useState(false);
-  const isHoveredRef = useRef(false);
-  const idleTimerRef = useRef<number | null>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const firstButton = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const panel = mobileOpen ? (active ?? "Layers") : active;
   const contourInterval = getActiveContourInterval(zoom, unit);
 
-  const clearIdleTimer = useCallback(() => {
-    if (idleTimerRef.current !== null) {
-      window.clearTimeout(idleTimerRef.current);
-      idleTimerRef.current = null;
-    }
-  }, []);
-
-  const scheduleAutoMinimize = useCallback(() => {
-    clearIdleTimer();
-    if (isHoveredRef.current || showTips) return;
-    idleTimerRef.current = window.setTimeout(() => {
-      idleTimerRef.current = null;
-      if (isHoveredRef.current) return;
-      if (window.innerWidth >= 640) {
-        setDesktopCollapsed(true);
-      } else {
-        onCloseMobile();
-      }
-    }, AUTO_MINIMIZE_MS);
-  }, [clearIdleTimer, onCloseMobile, showTips]);
-
-  // Auto-minimize after 10s of inactivity when open (pauses while hovering or viewing tips)
   useEffect(() => {
-    const isDesktop = typeof window !== "undefined" && window.innerWidth >= 640;
-    const isExpanded = isDesktop ? !desktopCollapsed : mobileOpen;
-    if (!isExpanded || showTips) {
-      clearIdleTimer();
-      return;
+    const desktop = window.matchMedia("(min-width: 40rem)");
+    function resetPanel() {
+      setActive(null);
+      setShowTips(false);
+      if (desktop.matches) onCloseMobile();
     }
-    scheduleAutoMinimize();
-    return clearIdleTimer;
-  }, [desktopCollapsed, mobileOpen, showTips, clearIdleTimer, scheduleAutoMinimize]);
+    desktop.addEventListener("change", resetPanel);
+    return () => desktop.removeEventListener("change", resetPanel);
+  }, [onCloseMobile]);
 
-  const handleUserInteraction = useCallback(() => {
-    scheduleAutoMinimize();
-  }, [scheduleAutoMinimize]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const opener = document.activeElement;
+    const sheet = firstButton.current?.closest("aside");
+    firstButton.current?.focus();
+    return () => {
+      setActive(null);
+      setShowTips(false);
+      if (
+        opener instanceof HTMLElement &&
+        (document.activeElement === document.body || sheet?.contains(document.activeElement))
+      ) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, [mobileOpen]);
+
+  const close = useCallback(() => {
+    if (mobileOpen) {
+      onCloseMobile();
+    } else {
+      setActive(null);
+      setShowTips(false);
+      trigger.current?.focus({ preventScroll: true });
+    }
+  }, [mobileOpen, onCloseMobile]);
+
+  useEffect(() => {
+    if (!panel) return;
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest('input:not([type="range"], [type="radio"]), textarea')
+      )
+        return;
+      event.stopPropagation();
+      close();
+    }
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [panel, close]);
 
   return (
     <aside
-      onMouseEnter={() => {
-        isHoveredRef.current = true;
-        clearIdleTimer();
-      }}
-      onMouseLeave={() => {
-        isHoveredRef.current = false;
-        if (!desktopCollapsed && !showTips) {
-          scheduleAutoMinimize();
-        }
-      }}
-      onPointerDown={handleUserInteraction}
-      onClick={handleUserInteraction}
-      onKeyDown={handleUserInteraction}
-      className={`pointer-events-auto w-full sm:w-[258px] ${
-        mobileOpen ? "block" : "hidden sm:block"
-      }`}
+      aria-label="Map controls"
+      className={`pointer-events-none w-full sm:w-[258px] ${mobileOpen ? "block" : "hidden sm:block"}`}
     >
-      <div className="atlas-panel max-h-[62dvh] overflow-y-auto rounded-[6px] sm:max-h-[calc(100dvh-20rem)] sm:overflow-y-auto">
-        {/* Header: clean sentence-case, collapses cleanly to compact bar */}
-        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+      <div className="pointer-events-auto flex items-center gap-1 rounded-t-[10px] border border-[#40565c] bg-[#10232b] p-1 text-sm font-medium text-[#f4efdf] sm:rounded-[10px]">
+        {tools.map(({ name, icon: Icon }, index) => (
           <button
+            key={name}
+            ref={index === 0 ? firstButton : undefined}
             type="button"
-            onClick={() => setDesktopCollapsed((prev) => !prev)}
-            className="hidden flex-1 items-center justify-between text-left transition-colors sm:flex"
+            aria-expanded={panel === name}
+            aria-controls={panel === name ? panelId : undefined}
+            onClick={(event) => {
+              if (!mobileOpen && panel === name) return close();
+              trigger.current = event.currentTarget;
+              setActive(name);
+              setShowTips(false);
+            }}
+            className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md hover:bg-white/5 aria-expanded:bg-[#efb574] aria-expanded:text-[#10232b] sm:min-h-9"
           >
-            <span className="flex items-center gap-2 text-[12.5px] font-semibold text-[#ede7db]">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#d4955a]" />
-              <span>Map controls</span>
-            </span>
-            {desktopCollapsed ? (
-              <ChevronDown className="h-3.5 w-3.5 text-[#8c877c]" />
-            ) : (
-              <ChevronUp className="h-3.5 w-3.5 text-[#8c877c]" />
-            )}
+            <Icon size={17} aria-hidden="true" />
+            {name}
           </button>
-
-          <span className="flex items-center gap-2 text-[12.5px] font-semibold text-[#ede7db] sm:hidden">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[#d4955a]" />
-            <span>Map controls</span>
-          </span>
-
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setDesktopCollapsed(false);
-                setShowTips((prev) => !prev);
-              }}
-              aria-label="Toggle map tips"
-              aria-expanded={showTips}
-              title="Quick map guide"
-              className={`flex h-7 w-7 items-center justify-center rounded-[4px] transition-colors sm:h-6 sm:w-6 ${
-                showTips
-                  ? "bg-[#d4955a]/20 text-[#d4955a]"
-                  : "text-[#8c877c] hover:text-[#ede7db]"
-              }`}
-            >
-              <HelpCircle className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={onCloseMobile}
-              aria-label="Close map controls"
-              className="flex h-7 w-7 items-center justify-center text-[#9c968b] active:text-[#ede7db] sm:hidden"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Optional Quick Guide box */}
-        {showTips && (
-          <div className="border-t border-[#ede7db]/10 bg-[#0d0d0c]/85 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[#cfc8ba]">
-            <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-[#d4955a]">
-              <span>Quick guide</span>
-              <button
-                type="button"
-                onClick={() => setShowTips(false)}
-                className="font-normal text-[#8c877c] hover:text-[#ede7db]"
-              >
-                Hide
-              </button>
-            </div>
-            <ul className="space-y-1.5 text-[11.5px] text-[#b4aea2]">
-              <li>
-                <span className="font-medium text-[#ede7db]">Click any province or place</span> to
-                view its color-coded cities, districts, or barangays (toggle Color map anytime).
-              </li>
-              <li>
-                <span className="font-medium text-[#ede7db]">Barangays mode</span> shows only
-                official PSA barangays (no subdivisions or puroks).
-              </li>
-              <li>
-                <span className="font-medium text-[#ede7db]">Double-click anywhere</span> to hold
-                its elevation &amp; sea distance, then click Street to open Street View directly.
-              </li>
-              <li>
-                <span className="font-medium text-[#ede7db]">Live GPS</span> tracks your position
-                and detects your current barangay.
-              </li>
-            </ul>
-          </div>
-        )}
-
-        {/* Body: always shown when mobile drawer is open; respects desktop collapse */}
-        <div
-          className={`divide-y divide-[#ede7db]/8 border-t border-[#ede7db]/10 ${
-            desktopCollapsed ? "sm:hidden" : ""
-          }`}
+        ))}
+        <button
+          type="button"
+          aria-label="Close map controls"
+          onClick={close}
+          className="grid size-11 place-items-center rounded-md sm:hidden"
         >
-          {/* Map style & Units */}
-          <div className="grid grid-cols-1 gap-3 px-3.5 py-3">
-            <div>
-              <div className="mb-1.5 flex items-center justify-between text-[11.5px] font-medium text-[#9c968b]">
-                <span>Map style</span>
-              </div>
-              <div className="grid grid-cols-2 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => onChangeBasemap("dark-topo")}
-                  className={`min-h-[34px] rounded-[4px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
-                    basemap === "dark-topo"
-                      ? "bg-[#ede7db] text-[#111110]"
-                      : "text-[#9c968b] hover:text-[#ede7db]"
-                  }`}
-                >
-                  Dark Topo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeBasemap("satellite")}
-                  className={`min-h-[34px] rounded-[4px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
-                    basemap === "satellite"
-                      ? "bg-[#ede7db] text-[#111110]"
-                      : "text-[#9c968b] hover:text-[#ede7db]"
-                  }`}
-                >
-                  Satellite
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-1.5 text-[11.5px] font-medium text-[#9c968b]">Units</div>
-              <div className="grid grid-cols-2 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => onChangeUnit("m")}
-                  className={`min-h-[34px] rounded-[4px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
-                    unit === "m"
-                      ? "bg-[#ede7db] text-[#111110]"
-                      : "text-[#9c968b] hover:text-[#ede7db]"
-                  }`}
-                >
-                  Meters (m)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeUnit("ft")}
-                  className={`min-h-[34px] rounded-[4px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
-                    unit === "ft"
-                      ? "bg-[#ede7db] text-[#111110]"
-                      : "text-[#9c968b] hover:text-[#ede7db]"
-                  }`}
-                >
-                  Feet (ft)
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Mutually exclusive Environmental Analysis switcher (Off / Flood / Heat) */}
-          <div className="px-3.5 py-3">
-            <div className="mb-1.5 flex items-center justify-between text-[11.5px]">
-              <span className="font-medium text-[#9c968b]">Analysis</span>
-              <span className="text-[11px] font-medium text-[#d4955a]">
-                {analysisMode === "flood"
-                  ? floodSubMode === "rise"
-                    ? "Inundation sim"
-                    : "Basin pooling"
-                  : analysisMode === "heat"
-                  ? "Temp / Heat Index"
-                  : "Off"}
-              </span>
-            </div>
-
-            <div
-              role="radiogroup"
-              aria-label="Environmental analysis overlay"
-              className="grid grid-cols-3 gap-0.5 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5"
+          <X size={19} />
+        </button>
+      </div>
+      {panel && (
+        <section
+          key={panel}
+          id={panelId}
+          aria-label={panel}
+          className="pointer-events-auto flex max-h-[65dvh] flex-col border-x border-[#40565c] bg-[#10232b] pb-[env(safe-area-inset-bottom)] text-[13px] leading-5 text-[#b4c4c5] sm:mt-2 sm:max-h-[calc(100dvh-100px)] sm:rounded-[10px] sm:border sm:pb-0"
+        >
+          <div className="flex shrink-0 items-center gap-1 border-b border-[#40565c] px-2">
+            <h2 className="ml-1.5 flex-1 text-sm font-semibold text-[#f4efdf]">{panel}</h2>
+            <button
+              type="button"
+              aria-expanded={showTips}
+              onClick={() => setShowTips(!showTips)}
+              className="flex min-h-11 items-center gap-1 rounded-md px-2 hover:text-[#f4efdf] aria-expanded:text-[#efb574] sm:min-h-10"
             >
-              {(
-                [
-                  { id: "off", label: "Off" },
-                  { id: "flood", label: "Flood" },
-                  { id: "heat", label: "Temp" },
-                ] as const
-              ).map((opt) => {
-                const active = analysisMode === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => onChangeAnalysisMode(opt.id)}
-                    className={`min-h-[34px] rounded-[4px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
-                      active
-                        ? "bg-[#ede7db] text-[#111110]"
-                        : "text-[#9c968b] hover:text-[#ede7db]"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Contextual Flood-Aware sub-controls */}
-            {analysisMode === "flood" && (
-              <div className="mt-2.5 space-y-2.5 border-t border-[#ede7db]/8 pt-2.5">
-                <div className="grid grid-cols-2 gap-0.5 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onChangeFloodSubMode("rise")}
-                    className={`min-h-[30px] rounded-[4px] py-1 text-[11.5px] font-medium transition-colors sm:min-h-0 ${
-                      floodSubMode === "rise"
-                        ? "bg-[#ede7db]/14 text-[#f3ede1]"
-                        : "text-[#8c877c] hover:text-[#ede7db]"
-                    }`}
-                  >
-                    Water Rise
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeFloodSubMode("susceptibility")}
-                    className={`min-h-[30px] rounded-[4px] py-1 text-[11.5px] font-medium transition-colors sm:min-h-0 ${
-                      floodSubMode === "susceptibility"
-                        ? "bg-[#ede7db]/14 text-[#f3ede1]"
-                        : "text-[#8c877c] hover:text-[#ede7db]"
-                    }`}
-                  >
-                    Basin Index
-                  </button>
+              <HelpCircle size={15} /> Guide
+            </button>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close map controls"
+              className="hidden size-9 place-items-center rounded-md hover:text-[#f4efdf] sm:grid"
+            >
+              <X size={17} />
+            </button>
+          </div>
+          <div
+            key={String(showTips)}
+            className="divide-y divide-[#40565c] overflow-y-auto overscroll-contain"
+          >
+            {showTips && (
+              <div className="px-3.5 py-3">
+                <ul className="space-y-1.5 text-[#b4c4c5]">
+                  <li>
+                    <span className="font-medium text-[#f4efdf]">Click any province or place</span>{" "}
+                    to view its color-coded cities, districts, or barangays (toggle Subdivision Map
+                    anytime).
+                  </li>
+                  <li>
+                    <span className="font-medium text-[#f4efdf]">Barangays mode</span> shows only
+                    official PSA barangays (no subdivisions or puroks).
+                  </li>
+                  <li>
+                    <span className="font-medium text-[#f4efdf]">Double-click anywhere</span> to
+                    hold its elevation &amp; sea distance, then click Street to open Street View
+                    directly.
+                  </li>
+                  <li>
+                    <span className="font-medium text-[#f4efdf]">Live GPS</span> tracks your
+                    position and detects your current barangay.
+                  </li>
+                </ul>
+              </div>
+            )}
+            {panel === "Layers" ? (
+              <>
+                <div className="space-y-3 px-3.5 py-3">
+                  <Choices
+                    label="Map style"
+                    value={basemap}
+                    onChange={onChangeBasemap}
+                    options={[
+                      ["dark-topo", "Dark Topo"],
+                      ["satellite", "Satellite"],
+                    ]}
+                  />
+                  <Choices
+                    label="Units"
+                    value={unit}
+                    onChange={onChangeUnit}
+                    options={[
+                      ["m", "Meters (m)"],
+                      ["ft", "Feet (ft)"],
+                    ]}
+                  />
                 </div>
-
-                {floodSubMode === "rise" ? (
-                  <div className="space-y-2">
-                    <div className="flex items-baseline justify-between">
-                      <span className="text-[11px] text-[#9c968b]">Water level</span>
-                      <span className="text-[12px] font-semibold tabular-nums text-[#d4955a]">
-                        +{floodDepthMeters.toFixed(1)} m
-                        {unit === "ft" && (
-                          <span className="ml-1 text-[10.5px] font-normal text-[#8c877c]">
-                            ({(floodDepthMeters * METERS_TO_FEET).toFixed(1)} ft)
-                          </span>
-                        )}
-                      </span>
-                    </div>
+                {/* Layer checklist */}
+                <div className="px-3.5 py-2.5">
+                  <div className="space-y-0.5">
+                    <LayerRow
+                      label="3D Terrain"
+                      meta={showTerrain ? "On" : "Flat 2D"}
+                      title="Toggle 3D elevation relief"
+                      checked={showTerrain}
+                      onToggle={onToggleTerrain}
+                    />
+                    <LayerRow
+                      label="Contour Lines"
+                      meta={contourInterval ?? "Zoom in"}
+                      title="Elevation contour lines (visible from zoom 9+)"
+                      checked={showContours}
+                      onToggle={onToggleContours}
+                    />
+                    <LayerRow
+                      label="Peak Heights"
+                      meta={
+                        zoom >= 11
+                          ? showTerrain
+                            ? `${spotBadgeCount} shown`
+                            : "Needs 3D"
+                          : "Zoom in"
+                      }
+                      title="Local high-point elevation badges (visible from zoom 11+)"
+                      checked={showSpotBadges}
+                      onToggle={onToggleSpotBadges}
+                    />
+                    <LayerRow
+                      label="3D Buildings"
+                      meta={!showBuildings ? "Off" : zoom >= 13.5 ? "On" : "Zoom in"}
+                      title="3D extruded building footprints (visible from zoom 13.5+)"
+                      checked={showBuildings}
+                      onToggle={onToggleBuildings}
+                    />
+                    <LayerRow
+                      label="Subdivision Map"
+                      meta={showSubdivisionMap ? "Colored" : "Off"}
+                      title="Show color-coded cities, municipalities, districts, or barangays when a place is selected"
+                      checked={showSubdivisionMap}
+                      onToggle={onToggleSubdivisionMap}
+                    />
+                    <LayerRow
+                      label="Distance to Coast"
+                      meta={!showCoastDistance ? "Off" : coastIndexReady ? "Live" : "Loading…"}
+                      title="Show live distance to the nearest Philippine shoreline"
+                      checked={showCoastDistance}
+                      onToggle={onToggleCoastDistance}
+                    />
+                  </div>
+                </div>
+                {/* Vertical Exaggeration */}
+                <div className="px-3.5 py-3">
+                  <div className="mb-2 flex items-baseline justify-between">
+                    <span className="font-medium text-[#b4c4c5]">Terrain height</span>
+                    <span className="font-semibold tabular-nums text-[#efb574]">
+                      {exaggeration.toFixed(1)}×
+                    </span>
+                  </div>
+                  <div className="py-1 sm:py-0">
                     <input
                       type="range"
-                      min={FLOOD_MIN_DEPTH_M}
-                      max={FLOOD_MAX_DEPTH_M}
+                      min={1.0}
+                      max={3.0}
                       step={0.1}
-                      value={floodDepthMeters}
-                      onChange={(e) => {
-                        handleUserInteraction();
-                        onChangeFloodDepthMeters(Number.parseFloat(e.target.value));
-                      }}
-                      aria-label="Simulated flood water level in meters"
-                      className="relief-slider w-full cursor-pointer"
+                      value={exaggeration}
+                      disabled={!showTerrain}
+                      onChange={(e) => onChangeExaggeration(Number.parseFloat(e.target.value))}
+                      aria-label="3D vertical exaggeration"
+                      className="h-11 accent-[#efb574] sm:h-7 w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
                     />
-                    <div className="grid grid-cols-4 gap-0.5 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5">
-                      {FLOOD_WATER_PRESETS.map((preset) => {
-                        const isSelected = Math.abs(floodDepthMeters - preset.depthMeters) < 0.05;
-                        return (
+                  </div>
+                  <div className="mt-1.5 flex justify-between tabular-nums text-[#b4c4c5]">
+                    <span>1.0× True</span>
+                    <span>1.5×</span>
+                    <span>2.0×</span>
+                    <span>3.0× Steep</span>
+                  </div>
+                </div>
+
+                {/* Place Labels balanced 2x2 selector (All / Provinces / Cities / Barangays) */}
+                <div className="px-3.5 py-3">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="font-medium text-[#b4c4c5]">Place labels</span>
+                    <span className="font-medium text-[#efb574]">
+                      {placeLabelsMode === "provinces"
+                        ? "83 provinces"
+                        : placeLabelsMode === "cities"
+                          ? `${officialCityCount || 149} cities`
+                          : placeLabelsMode === "barangays"
+                            ? "PSA official"
+                            : "All places"}
+                    </span>
+                  </div>
+                  <Choices
+                    label="Place labels mode"
+                    hideLabel
+                    value={placeLabelsMode}
+                    onChange={onChangePlaceLabelsMode}
+                    options={[
+                      ["all", "All"],
+                      ["provinces", "Provinces"],
+                      ["cities", "Cities"],
+                      ["barangays", "Barangays"],
+                    ]}
+                  />
+                  <div className="mt-1.5 flex items-center justify-between gap-2 leading-snug text-[#b4c4c5]">
+                    {placeLabelsMode === "provinces" ? (
+                      <>
+                        <span>All provinces shown at full zoom out</span>
+                        <button
+                          type="button"
+                          onClick={onFitAllProvinces}
+                          className="min-h-11 shrink-0 font-medium text-[#efb574] underline-offset-2 hover:underline"
+                        >
+                          Fit all
+                        </button>
+                      </>
+                    ) : placeLabelsMode === "cities" ? (
+                      officialCitiesLoading ? (
+                        <span>Loading official PSA cities…</span>
+                      ) : (
+                        <span>Official Philippine cities only</span>
+                      )
+                    ) : placeLabelsMode === "barangays" ? (
+                      zoom < 10.5 ? (
+                        <>
+                          <span>Zoom in to view official barangays</span>
                           <button
-                            key={preset.label}
                             type="button"
-                            onClick={() => onChangeFloodDepthMeters(preset.depthMeters)}
-                            title={`${preset.label} — ${preset.caption}`}
-                            className={`rounded-[3px] py-1 text-center transition-colors ${
-                              isSelected
-                                ? "bg-[#ede7db] text-[#111110]"
-                                : "text-[#9c968b] hover:text-[#ede7db]"
-                            }`}
+                            onClick={onZoomToBarangays}
+                            className="min-h-11 shrink-0 font-medium text-[#efb574] underline-offset-2 hover:underline"
                           >
-                            <span className="block text-[10.5px] font-semibold tabular-nums">
-                              {preset.label}
-                            </span>
-                            <span
-                              className={`block truncate text-[8.5px] ${
-                                isSelected ? "text-[#111110]/70" : "text-[#706b62]"
-                              }`}
-                            >
-                              {preset.caption.split("/")[0]}
-                            </span>
+                            Zoom in
                           </button>
-                        );
-                      })}
+                        </>
+                      ) : officialBarangaysLoading ? (
+                        <span>Loading official PSA barangays…</span>
+                      ) : (
+                        <span>{officialBarangayCount} official barangays in view</span>
+                      )
+                    ) : (
+                      <span>Click any name to highlight its boundary</span>
+                    )}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-[#f4efdf]/8 pt-2 text-[#b4c4c5]">
+                    {(
+                      [
+                        { label: "Province", color: MAP_PLACE_LABEL_COLORS.province },
+                        { label: "City", color: MAP_PLACE_LABEL_COLORS.city },
+                        { label: "Town", color: MAP_PLACE_LABEL_COLORS.municipality },
+                        { label: "Barangay", color: MAP_PLACE_LABEL_COLORS.barangay },
+                        { label: "Landmarks", color: MAP_PLACE_LABEL_COLORS.landmark },
+                      ] as const
+                    ).map((entry) => (
+                      <span key={entry.label} className="inline-flex items-center gap-1">
+                        <span
+                          className="h-1.5 w-1.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: entry.color }}
+                          aria-hidden="true"
+                        />
+                        <span>{entry.label}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="px-3.5 py-3">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <span className="font-medium text-[#b4c4c5]">Overlay</span>
+                  <span className="font-medium text-[#efb574]">
+                    {analysisMode === "flood"
+                      ? floodSubMode === "rise"
+                        ? "Inundation sim"
+                        : "Basin pooling"
+                      : analysisMode === "heat"
+                        ? "Temp / Heat Index"
+                        : "Off"}
+                  </span>
+                </div>
+
+                <Choices
+                  label="Environmental analysis overlay"
+                  hideLabel
+                  value={analysisMode}
+                  onChange={onChangeAnalysisMode}
+                  options={[
+                    ["off", "Off"],
+                    ["flood", "Flood"],
+                    ["heat", "Temp"],
+                  ]}
+                />
+
+                {/* Contextual Flood-Aware sub-controls */}
+                {analysisMode === "flood" && (
+                  <div className="mt-2.5 space-y-2.5 border-t border-[#f4efdf]/8 pt-2.5">
+                    <Choices
+                      label="Flood mode"
+                      hideLabel
+                      value={floodSubMode}
+                      onChange={onChangeFloodSubMode}
+                      options={[
+                        ["rise", "Water Rise"],
+                        ["susceptibility", "Basin Index"],
+                      ]}
+                    />
+
+                    {floodSubMode === "rise" ? (
+                      <div className="space-y-2">
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-[#b4c4c5]">Water level</span>
+                          <span className="font-semibold tabular-nums text-[#efb574]">
+                            +{floodDepthMeters.toFixed(1)} m
+                            {unit === "ft" && (
+                              <span className="ml-1 font-normal text-[#b4c4c5]">
+                                ({(floodDepthMeters * METERS_TO_FEET).toFixed(1)} ft)
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={FLOOD_MIN_DEPTH_M}
+                          max={FLOOD_MAX_DEPTH_M}
+                          step={0.1}
+                          value={floodDepthMeters}
+                          onChange={(e) => {
+                            onChangeFloodDepthMeters(Number.parseFloat(e.target.value));
+                          }}
+                          aria-label="Simulated flood water level in meters"
+                          className="h-11 accent-[#efb574] sm:h-7 w-full cursor-pointer"
+                        />
+                        <div className="grid grid-cols-2 gap-0.5 rounded-md border border-[#40565c] p-0.5">
+                          {FLOOD_WATER_PRESETS.map((preset) => {
+                            const isSelected =
+                              Math.abs(floodDepthMeters - preset.depthMeters) < 0.05;
+                            return (
+                              <button
+                                key={preset.label}
+                                aria-pressed={isSelected}
+                                type="button"
+                                onClick={() => onChangeFloodDepthMeters(preset.depthMeters)}
+                                title={`${preset.label} — ${preset.caption}`}
+                                className={`min-h-11 rounded-md py-1 text-center transition-colors ${
+                                  isSelected
+                                    ? "bg-[#f4efdf] text-[#10232b]"
+                                    : "text-[#b4c4c5] hover:text-[#f4efdf]"
+                                }`}
+                              >
+                                <span className="block font-semibold tabular-nums">
+                                  {preset.label}
+                                </span>
+                                <span
+                                  className={`block ${
+                                    isSelected ? "text-[#10232b]/70" : "text-[#b4c4c5]"
+                                  }`}
+                                >
+                                  {preset.caption.split("/")[0]}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div>
+                          <div
+                            className="h-1 w-full rounded-[1px]"
+                            style={{
+                              background:
+                                "linear-gradient(90deg, rgba(76,214,236,0.75) 0%, rgba(36,152,232,0.88) 45%, rgba(30,84,206,0.92) 78%, rgba(26,38,136,0.95) 100%)",
+                            }}
+                          />
+                          <div className="mt-1 flex justify-between tabular-nums text-[#b4c4c5]">
+                            <span>Shallow</span>
+                            <span>Moderate</span>
+                            <span>Deep</span>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <div className="grid h-1 w-full grid-cols-3 gap-px overflow-hidden rounded-[1px]">
+                          <span className="bg-[#d9a02e]/80" />
+                          <span className="bg-[#ea6824]/85" />
+                          <span className="bg-[#dc3030]/90" />
+                        </div>
+                        <div className="grid grid-cols-3 text-center text-[#b4c4c5]">
+                          <span className="text-left">Low</span>
+                          <span>Medium</span>
+                          <span className="text-right">High</span>
+                        </div>
+                        <p className="leading-snug text-[#b4c4c5]">
+                          Multi-scale valley confinement &amp; ≤3.5 m tidal flats (30 m DEM)
+                        </p>
+                      </div>
+                    )}
+
+                    <OverlayOpacitySlider
+                      value={overlayOpacity}
+                      onChange={onChangeOverlayOpacity}
+                    />
+
+                    <div className="space-y-1">
+                      <p className="leading-snug text-[#b4c4c5]">{FLOOD_DISCLAIMER}</p>
+                      <a
+                        href={UP_NOAH_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-11 items-center gap-1 font-medium text-[#efb574] underline-offset-2 hover:underline"
+                      >
+                        <span>Check official UP NOAH</span>
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
                     </div>
+                  </div>
+                )}
+
+                {/* Contextual Temp / Heat Index (Elevation Model) sub-controls */}
+                {analysisMode === "heat" && (
+                  <div className="mt-2.5 space-y-2.5 border-t border-[#f4efdf]/8 pt-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#b4c4c5]">Elevation Model</span>
+                      <Choices
+                        label="Temperature unit"
+                        hideLabel
+                        value={tempUnit}
+                        onChange={onChangeTempUnit}
+                        options={[
+                          ["c", "°C"],
+                          ["f", "°F"],
+                        ]}
+                      />
+                    </div>
+
                     <div>
                       <div
                         className="h-1 w-full rounded-[1px]"
                         style={{
                           background:
-                            "linear-gradient(90deg, rgba(76,214,236,0.75) 0%, rgba(36,152,232,0.88) 45%, rgba(30,84,206,0.92) 78%, rgba(26,38,136,0.95) 100%)",
+                            "linear-gradient(90deg, #3670b0 0%, #4aa29e 22%, #7eb272 42%, #deb854 60%, #e8843a 76%, #dc4c36 90%, #b22244 100%)",
                         }}
                       />
-                      <div className="mt-1 flex justify-between text-[10px] tabular-nums text-[#7c776d]">
-                        <span>Shallow</span>
-                        <span>Moderate</span>
-                        <span>Deep</span>
+                      <div className="mt-1 flex justify-between tabular-nums text-[#b4c4c5]">
+                        <span>{formatTemperature(16, tempUnit, 0)}</span>
+                        <span>{formatTemperature(26, tempUnit, 0)}</span>
+                        <span>{formatTemperature(34, tempUnit, 0)}</span>
+                        <span>{formatTemperature(42, tempUnit, 0)}+</span>
                       </div>
                     </div>
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    <div className="grid h-1 w-full grid-cols-3 gap-px overflow-hidden rounded-[1px]">
-                      <span className="bg-[#d9a02e]/80" />
-                      <span className="bg-[#ea6824]/85" />
-                      <span className="bg-[#dc3030]/90" />
-                    </div>
-                    <div className="grid grid-cols-3 text-center text-[10px] text-[#9c968b]">
-                      <span className="text-left">Low</span>
-                      <span>Medium</span>
-                      <span className="text-right">High</span>
-                    </div>
-                    <p className="text-[10px] leading-snug text-[#7c776d]">
-                      Multi-scale valley confinement &amp; ≤3.5 m tidal flats (30 m DEM)
+
+                    <OverlayOpacitySlider
+                      value={overlayOpacity}
+                      onChange={onChangeOverlayOpacity}
+                    />
+
+                    <p className="leading-snug text-[#b4c4c5]">
+                      Live Open-Meteo point air temp + PAGASA Heat Index with −6.5°C/km elevation
+                      cooling (not satellite surface heat).
                     </p>
                   </div>
                 )}
-
-                <OverlayOpacitySlider
-                  value={overlayOpacity}
-                  onChange={(val) => {
-                    handleUserInteraction();
-                    onChangeOverlayOpacity(val);
-                  }}
-                />
-
-                <div className="space-y-1">
-                  <p className="text-[9.5px] leading-snug text-[#706b62]">
-                    {FLOOD_DISCLAIMER}
-                  </p>
-                  <a
-                    href={UP_NOAH_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#d4955a] underline-offset-2 hover:underline"
-                  >
-                    <span>Check official UP NOAH</span>
-                    <ExternalLink className="h-2.5 w-2.5" />
-                  </a>
-                </div>
-              </div>
-            )}
-
-            {/* Contextual Temp / Heat Index (Elevation Model) sub-controls */}
-            {analysisMode === "heat" && (
-              <div className="mt-2.5 space-y-2.5 border-t border-[#ede7db]/8 pt-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-[#9c968b]">
-                    Elevation Model
-                  </span>
-                  <div className="inline-flex rounded-[4px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5 text-[10.5px]">
-                    <button
-                      type="button"
-                      onClick={() => onChangeTempUnit("c")}
-                      className={`rounded-[3px] px-1.5 py-0.5 font-medium transition-colors ${
-                        tempUnit === "c"
-                          ? "bg-[#ede7db] text-[#111110]"
-                          : "text-[#9c968b] hover:text-[#ede7db]"
-                      }`}
-                    >
-                      °C
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onChangeTempUnit("f")}
-                      className={`rounded-[3px] px-1.5 py-0.5 font-medium transition-colors ${
-                        tempUnit === "f"
-                          ? "bg-[#ede7db] text-[#111110]"
-                          : "text-[#9c968b] hover:text-[#ede7db]"
-                      }`}
-                    >
-                      °F
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <div
-                    className="h-1 w-full rounded-[1px]"
-                    style={{
-                      background:
-                        "linear-gradient(90deg, #3670b0 0%, #4aa29e 22%, #7eb272 42%, #deb854 60%, #e8843a 76%, #dc4c36 90%, #b22244 100%)",
-                    }}
-                  />
-                  <div className="mt-1 flex justify-between text-[10px] tabular-nums text-[#7c776d]">
-                    <span>{formatTemperature(16, tempUnit, 0)}</span>
-                    <span>{formatTemperature(26, tempUnit, 0)}</span>
-                    <span>{formatTemperature(34, tempUnit, 0)}</span>
-                    <span>{formatTemperature(42, tempUnit, 0)}+</span>
-                  </div>
-                </div>
-
-                <OverlayOpacitySlider
-                  value={overlayOpacity}
-                  onChange={(val) => {
-                    handleUserInteraction();
-                    onChangeOverlayOpacity(val);
-                  }}
-                />
-
-                <p className="text-[9.5px] leading-snug text-[#706b62]">
-                  Live Open-Meteo point air temp + PAGASA Heat Index with −6.5°C/km elevation cooling (not satellite surface heat).
-                </p>
               </div>
             )}
           </div>
-
-          {/* Place Labels balanced 2x2 selector (All / Provinces / Cities / Barangays) */}
-          <div className="px-3.5 py-3">
-            <div className="mb-1.5 flex items-center justify-between text-[11.5px]">
-              <span className="font-medium text-[#9c968b]">Place labels</span>
-              <span className="text-[11px] font-medium text-[#d4955a]">
-                {placeLabelsMode === "provinces"
-                  ? "83 provinces"
-                  : placeLabelsMode === "cities"
-                  ? `${officialCityCount || 149} cities`
-                  : placeLabelsMode === "barangays"
-                  ? "PSA official"
-                  : "All places"}
-              </span>
-            </div>
-            <div
-              role="radiogroup"
-              aria-label="Place labels mode"
-              className="grid grid-cols-2 gap-0.5 rounded-[5px] border border-[#ede7db]/12 bg-[#0c0c0b]/75 p-0.5"
-            >
-              {(
-                [
-                  { id: "all", label: "All" },
-                  { id: "provinces", label: "Provinces" },
-                  { id: "cities", label: "Cities" },
-                  { id: "barangays", label: "Barangays" },
-                ] as const
-              ).map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={placeLabelsMode === option.id}
-                  onClick={() => onChangePlaceLabelsMode(option.id)}
-                  className={`min-h-[34px] rounded-[4px] py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:py-1 ${
-                    placeLabelsMode === option.id
-                      ? "bg-[#ede7db] text-[#111110]"
-                      : "text-[#9c968b] hover:text-[#ede7db]"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] leading-snug text-[#8c877c]">
-              {placeLabelsMode === "provinces" ? (
-                <>
-                  <span>All provinces shown at full zoom out</span>
-                  <button
-                    type="button"
-                    onClick={onFitAllProvinces}
-                    className="shrink-0 font-medium text-[#d4955a] underline-offset-2 hover:underline"
-                  >
-                    Fit all
-                  </button>
-                </>
-              ) : placeLabelsMode === "cities" ? (
-                officialCitiesLoading ? (
-                  <span>Loading official PSA cities…</span>
-                ) : (
-                  <span>Official Philippine cities only</span>
-                )
-              ) : placeLabelsMode === "barangays" ? (
-                zoom < 10.5 ? (
-                  <>
-                    <span>Zoom in to view official barangays</span>
-                    <button
-                      type="button"
-                      onClick={onZoomToBarangays}
-                      className="shrink-0 font-medium text-[#d4955a] underline-offset-2 hover:underline"
-                    >
-                      Zoom in
-                    </button>
-                  </>
-                ) : officialBarangaysLoading ? (
-                  <span>Loading official PSA barangays…</span>
-                ) : (
-                  <span>{officialBarangayCount} official barangays in view</span>
-                )
-              ) : (
-                <span>Click any name to highlight its boundary</span>
-              )}
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-[#ede7db]/8 pt-2 text-[10px] text-[#9c968b]">
-              {(
-                [
-                  { label: "Province", color: MAP_PLACE_LABEL_COLORS.province },
-                  { label: "City", color: MAP_PLACE_LABEL_COLORS.city },
-                  { label: "Town", color: MAP_PLACE_LABEL_COLORS.municipality },
-                  { label: "Barangay", color: MAP_PLACE_LABEL_COLORS.barangay },
-                  { label: "Landmarks", color: MAP_PLACE_LABEL_COLORS.landmark },
-                ] as const
-              ).map((entry) => (
-                <span key={entry.label} className="inline-flex items-center gap-1">
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: entry.color }}
-                    aria-hidden="true"
-                  />
-                  <span>{entry.label}</span>
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {/* Vertical Exaggeration */}
-          <div className="px-3.5 py-3">
-            <div className="mb-2 flex items-baseline justify-between">
-              <span className="text-[11.5px] font-medium text-[#9c968b]">Terrain height</span>
-              <span className="text-[12px] font-semibold tabular-nums text-[#d4955a]">
-                {exaggeration.toFixed(1)}×
-              </span>
-            </div>
-            <div className="py-1 sm:py-0">
-              <input
-                type="range"
-                min={1.0}
-                max={3.0}
-                step={0.1}
-                value={exaggeration}
-                disabled={!showTerrain}
-                onChange={(e) => onChangeExaggeration(Number.parseFloat(e.target.value))}
-                aria-label="3D vertical exaggeration"
-                className="relief-slider w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
-              />
-            </div>
-            <div className="mt-1.5 flex justify-between text-[10.5px] tabular-nums text-[#706b62]">
-              <span>1.0× True</span>
-              <span>1.5×</span>
-              <span>2.0×</span>
-              <span>3.0× Steep</span>
-            </div>
-          </div>
-
-          {/* Layer checklist */}
-          <div className="px-3.5 py-2.5">
-            <div className="mb-1.5 text-[11.5px] font-medium text-[#9c968b]">Layers</div>
-            <div className="space-y-0.5">
-              <LayerRow
-                label="3D Terrain"
-                meta={showTerrain ? "On" : "Flat 2D"}
-                title="Toggle 3D elevation relief"
-                checked={showTerrain}
-                onToggle={onToggleTerrain}
-              />
-              <LayerRow
-                label="Contour Lines"
-                meta={contourInterval ?? "Zoom in"}
-                title="Elevation contour lines (visible from zoom 9+)"
-                checked={showContours}
-                onToggle={onToggleContours}
-              />
-              <LayerRow
-                label="Peak Heights"
-                meta={
-                  zoom >= 11
-                    ? showTerrain
-                      ? `${spotBadgeCount} shown`
-                      : "Needs 3D"
-                    : "Zoom in"
-                }
-                title="Local high-point elevation badges (visible from zoom 11+)"
-                checked={showSpotBadges}
-                onToggle={onToggleSpotBadges}
-              />
-              <LayerRow
-                label="3D Buildings"
-                meta={zoom >= 13.5 ? "On" : "Zoom in"}
-                title="3D extruded building footprints (visible from zoom 13.5+)"
-                checked={showBuildings}
-                onToggle={onToggleBuildings}
-              />
-              <LayerRow
-                label="Subdivision Map"
-                meta={showSubdivisionMap ? "Colored" : "Off"}
-                title="Show color-coded cities, municipalities, districts, or barangays when a place is selected"
-                checked={showSubdivisionMap}
-                onToggle={onToggleSubdivisionMap}
-              />
-              <LayerRow
-                label="Distance to Coast"
-                meta={
-                  !showCoastDistance
-                    ? "Off"
-                    : coastIndexReady
-                    ? "Live"
-                    : "Loading…"
-                }
-                title="Show live distance to the nearest Philippine shoreline"
-                checked={showCoastDistance}
-                onToggle={onToggleCoastDistance}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
+        </section>
+      )}
     </aside>
   );
 });
+
+function Choices<T extends string>({
+  label,
+  hideLabel,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  hideLabel?: boolean;
+  value: T;
+  options: readonly (readonly [T, string])[];
+  onChange: (value: T) => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset>
+      <legend className={hideLabel ? "sr-only" : "mb-1.5 font-medium"}>{label}</legend>
+      <div
+        className={`grid gap-0.5 rounded-md border border-[#40565c] p-0.5 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}
+      >
+        {options.map(([id, text]) => (
+          <label key={id} className="cursor-pointer">
+            <input
+              type="radio"
+              name={name}
+              className="peer sr-only"
+              checked={id === value}
+              onChange={() => onChange(id)}
+            />
+            <span className="flex min-h-11 min-w-11 items-center justify-center rounded-md px-1 font-medium hover:bg-white/5 peer-checked:bg-[#f4efdf] peer-checked:text-[#10232b] peer-focus-visible:outline-2 peer-focus-visible:outline-[#efb574] sm:min-h-8">
+              {text}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 function OverlayOpacitySlider({
   value,
@@ -796,11 +710,9 @@ function OverlayOpacitySlider({
 }) {
   return (
     <div>
-      <div className="mb-1 flex items-baseline justify-between text-[10.5px]">
-        <span className="text-[#9c968b]">Overlay opacity</span>
-        <span className="font-medium tabular-nums text-[#cfc8ba]">
-          {Math.round(value * 100)}%
-        </span>
+      <div className="mb-1 flex items-baseline justify-between">
+        <span className="text-[#b4c4c5]">Overlay opacity</span>
+        <span className="font-medium tabular-nums text-[#b4c4c5]">{Math.round(value * 100)}%</span>
       </div>
       <input
         type="range"
@@ -810,7 +722,7 @@ function OverlayOpacitySlider({
         value={value}
         onChange={(e) => onChange(Number.parseFloat(e.target.value))}
         aria-label="Analysis overlay opacity"
-        className="relief-slider w-full cursor-pointer"
+        className="h-11 accent-[#efb574] sm:h-7 w-full cursor-pointer"
       />
     </div>
   );
@@ -832,27 +744,25 @@ function LayerRow({ label, meta, title, checked, onToggle }: LayerRowProps) {
       aria-checked={checked}
       title={title}
       onClick={onToggle}
-      className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-[4px] px-1.5 py-1.5 text-left transition-colors hover:bg-[#ede7db]/[0.05] active:bg-[#ede7db]/[0.09] sm:min-h-0"
+      className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-[#f4efdf]/[0.05] active:bg-[#f4efdf]/[0.09] sm:min-h-9"
     >
       <span className="flex items-center gap-2.5">
         <span
           className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] border transition-colors ${
-            checked
-              ? "border-[#d4955a] bg-[#d4955a]"
-              : "border-[#ede7db]/30 bg-transparent"
+            checked ? "border-[#efb574] bg-[#efb574]" : "border-[#f4efdf]/30 bg-transparent"
           }`}
         >
-          {checked && <span className="h-1.5 w-1.5 rounded-[1px] bg-[#111110]" />}
+          {checked && <span className="h-1.5 w-1.5 rounded-[1px] bg-[#10232b]" />}
         </span>
         <span
-          className={`text-[12.5px] font-medium transition-colors ${
-            checked ? "text-[#ede7db]" : "text-[#7d786e]"
+          className={`font-medium transition-colors ${
+            checked ? "text-[#f4efdf]" : "text-[#b4c4c5]"
           }`}
         >
           {label}
         </span>
       </span>
-      <span className="text-[11px] tabular-nums text-[#8c877c]">{meta}</span>
+      <span className="tabular-nums text-[#b4c4c5]">{meta}</span>
     </button>
   );
 }
