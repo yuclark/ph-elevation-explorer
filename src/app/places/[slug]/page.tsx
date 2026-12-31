@@ -46,6 +46,7 @@ export default async function PlacePage(props: PlaceProps) {
   return (
     <main className="h-dvh overflow-y-auto px-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
       <div className="mx-auto max-w-5xl">
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- The offline worker serves HTML navigations, not RSC requests. */}
         <a href="/" className="inline-flex min-h-12 items-center gap-3 font-serif text-xl hover:text-(--ochre)">
           <ArrowLeft size={18} /> Mga Lupain
         </a>
