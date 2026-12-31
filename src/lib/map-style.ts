@@ -360,7 +360,7 @@ export function buildPhilippinesMapStyle({
         data: {
           type: "FeatureCollection",
           features: [
-            { name: "Philippine Sea", coordinates: [129.1, 15.7] },
+              { name: "Philippine Sea", coordinates: [126.45, 15.7] },
             { name: "Sulu Sea", coordinates: [120.6, 8.7] },
             { name: "Luzon Strait", coordinates: [120.4, 20.9] },
           ].map(({ name, coordinates }) => ({
