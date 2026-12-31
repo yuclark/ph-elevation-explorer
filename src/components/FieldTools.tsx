@@ -9,6 +9,8 @@ import { areaReport } from "@/lib/area-report";
 import { exportCartographicPng } from "@/lib/map-export";
 import { ATLAS_METHODOLOGIES } from "@/lib/methodology";
 import { Offline } from "./Offline";
+import { parseUrlLocationState } from "@/lib/url-state";
+import { getDestinationById } from "@/lib/explore-collections";
 
 export type SurveyMode = "distance" | "area" | "coast";
 export interface FieldProps {
@@ -64,7 +66,14 @@ export function FieldTools({ map, title, place, unit, start, close }: FieldProps
     setSaving(true);
     setMessage("");
     try {
-      await exportCartographicPng({ map, title, unit, center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
+      const target = parseUrlLocationState(window.location.search);
+      const anchor = place?.center ?? (target?.kind === "preset"
+        ? getDestinationById(target.presetId)?.center
+        : target && [target.lng, target.lat] as [number, number]);
+      const point = anchor && map.project(anchor);
+      const canvas = map.getCanvas();
+      const visible = point && point.x >= 0 && point.y >= 0 && point.x <= canvas.clientWidth && point.y <= canvas.clientHeight;
+      await exportCartographicPng({ map, title: visible ? title : null, unit, center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
       setMessage("PNG prepared");
     } catch {
       setMessage("Couldn’t capture the map. Wait for the tiles to load and try again.");
