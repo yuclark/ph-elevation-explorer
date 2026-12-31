@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useRef, useState } from "react";
-import { Compass, Loader2, Mountain, Search, SlidersHorizontal, X } from "lucide-react";
+import { Compass, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import type { NominatimResult } from "@/lib/geocoder";
 import {
   formatElevation,
@@ -37,14 +37,20 @@ export const SearchBar = memo(function SearchBar({
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const suppressNextFetchRef = useRef<boolean>(false);
+  const [exploring, setExploring] = useState(false);
+  const [selected, setSelected] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const exploreRef = useRef<HTMLButtonElement>(null);
+  const presets = exploring || selected || query.trim().length < 2;
+  const open = isOpen && (!presets || Boolean(onSelectPreset));
+  const count = presets ? PH_TERRAIN_PRESETS.length + Number(Boolean(onResetOverview)) : results.length;
 
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
-    };
-  }, []);
+  const openSearch = () => {
+    setExploring(false);
+    setIsOpen(true);
+    setHighlightedIndex(-1);
+  };
 
   useEffect(() => {
     const handleGlobalKey = (event: KeyboardEvent) => {
@@ -60,7 +66,8 @@ export const SearchBar = memo(function SearchBar({
       }
       event.preventDefault();
       inputRef.current?.focus();
-      setIsOpen(true);
+      inputRef.current?.select();
+      openSearch();
     };
     window.addEventListener("keydown", handleGlobalKey);
     return () => window.removeEventListener("keydown", handleGlobalKey);
@@ -81,108 +88,103 @@ export const SearchBar = memo(function SearchBar({
   }, []);
 
   useEffect(() => {
-    if (suppressNextFetchRef.current) {
-      suppressNextFetchRef.current = false;
-      return;
-    }
-
     const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      abortRef.current?.abort();
-      abortRef.current = null;
-      setResults([]);
-      setError(null);
-      setIsLoading(false);
-      return;
-    }
-
+    if (selected || trimmed.length < 2) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     const timeout = window.setTimeout(async () => {
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
-
-      setIsLoading(true);
-      setError(null);
-
       try {
         const { searchPhilippinesLocations } = await import("@/lib/geocoder");
-        if (controller.signal.aborted) return;
-        const items = await searchPhilippinesLocations(trimmed, controller.signal);
-        if (controller.signal.aborted) return;
-        setResults(items);
-        setIsOpen(true);
-        setHighlightedIndex(items.length > 0 ? 0 : -1);
+        if (signal.aborted) return;
+        const items = await searchPhilippinesLocations(trimmed, signal);
+        if (!signal.aborted) setResults(items);
       } catch (err) {
-        if ((err as Error).name !== "AbortError" && !controller.signal.aborted) {
-          const message =
-            err instanceof Error && err.name === "NominatimError"
-              ? err.message
-              : "Geocoder unavailable. Try again.";
-          setError(message);
-          setResults([]);
-          setIsOpen(true);
+        if (!signal.aborted) {
+          setError(err instanceof Error && err.name === "NominatimError"
+            ? err.message
+            : "Geocoder unavailable. Try again.");
         }
       } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
+        if (!signal.aborted) setIsLoading(false);
       }
     }, 320);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [query, selected]);
 
-    return () => window.clearTimeout(timeout);
-  }, [query]);
+  const active = highlightedIndex < 0 && !presets && count ? 0 : highlightedIndex;
 
-  const handleSelect = (item: NominatimResult) => {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    suppressNextFetchRef.current = true;
-    setQuery(item.primaryName);
-    setIsOpen(false);
-    setIsLoading(false);
-    setHighlightedIndex(-1);
-    inputRef.current?.blur();
-    onSelectLocation(item);
-  };
+  // Mobile keyboards can shrink the visual viewport without changing dvh.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const popup = popupRef.current;
+    if (!open || !viewport || !popup) return;
+    const resize = () => {
+      const space = viewport.offsetTop + viewport.height - popup.getBoundingClientRect().top;
+      popup.style.setProperty("--available", `${Math.max(48, space - 12)}px`);
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
+  }, [open]);
 
-  const handlePresetClick = (preset: TerrainPreset) => {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    suppressNextFetchRef.current = true;
-    setQuery(preset.name);
+  useEffect(() => {
+    if (!open) return;
+    const list = listRef.current;
+    if (exploring) list?.focus({ preventScroll: true });
+    list?.children[active]?.scrollIntoView({ block: "nearest" });
+  }, [open, active, exploring]);
+
+  const updateQuery = (value: string, selection = false) => {
+    setQuery(value);
+    setSelected(selection);
     setResults([]);
     setError(null);
-    setIsOpen(false);
-    setIsLoading(false);
+    setIsLoading(!selection && value.trim().length >= 2);
     setHighlightedIndex(-1);
-    inputRef.current?.blur();
-    onSelectPreset?.(preset);
+    setExploring(false);
+    setIsOpen(!selection);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const choose = (index: number) => {
+    if (index < 0 || index >= count) return;
+    inputRef.current?.blur();
+    if (exploring) exploreRef.current?.focus();
+    if (presets) {
+      const preset = PH_TERRAIN_PRESETS[index];
+      updateQuery(preset?.name ?? "", true);
+      if (preset) onSelectPreset?.(preset);
+      else onResetOverview?.();
+    } else {
+      updateQuery(results[index].primaryName, true);
+      onSelectLocation(results[index]);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
       setIsOpen(false);
-      inputRef.current?.blur();
-      return;
-    }
-
-    if (!isOpen && e.key === "Enter" && results.length > 0) {
+      if (exploring) exploreRef.current?.focus();
+      else inputRef.current?.blur();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      handleSelect(results[Math.max(0, Math.min(highlightedIndex, results.length - 1))]);
-      return;
-    }
-
-    if (!isOpen || results.length === 0) return;
-
-    if (e.key === "ArrowDown") {
+      setIsOpen(true);
+      if (!count) return;
+      setHighlightedIndex(e.key === "ArrowDown"
+        ? (active + 1) % count
+        : active <= 0 ? count - 1 : active - 1);
+    } else if (open && (e.key === "Enter" || (exploring && e.key === " "))) {
       e.preventDefault();
-      setHighlightedIndex((prev) => (prev + 1) % results.length);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setHighlightedIndex((prev) => (prev <= 0 ? results.length - 1 : prev - 1));
-    } else if (e.key === "Enter" && highlightedIndex >= 0) {
-      e.preventDefault();
-      const target = results[Math.min(highlightedIndex, results.length - 1)];
-      if (target) handleSelect(target);
+      choose(active);
     }
   };
 
@@ -195,108 +197,91 @@ export const SearchBar = memo(function SearchBar({
     return raw.replace(/_/g, " ");
   };
 
+  const activeId = open && active >= 0 ? `ph-option-${active}` : undefined;
+
   return (
-    <div ref={containerRef} className="pointer-events-auto relative w-full sm:max-w-[320px]">
-      {/* Editorial atlas masthead */}
-      <div className="mb-1.5 flex items-center gap-2 px-0.5 sm:mb-2 sm:gap-2.5">
-        <span className="flex shrink-0 items-center gap-2">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 256 256"
-            className="h-5 w-5 shrink-0 sm:h-[22px] sm:w-[22px]"
-            aria-hidden="true"
-          >
-            <path
-              fill="#ede7db"
-              d="M 27.77 168.23 A 108 108 0 1 1 232.24 156.24 L 176 100 L 146 130 L 106 90 Z"
-            />
-            <path
-              fill="#d4955a"
-              d="M 38.12 187.88 L 106 120 L 146 160 L 176 130 L 223.82 177.82 A 108 108 0 0 1 206.34 202.34 L 176 172 L 146 202 L 106 162 L 57.87 210.13 A 108 108 0 0 1 38.12 187.88 Z"
-            />
-            <path
-              fill="#ede7db"
-              d="M 75.58 222.42 L 106 192 L 148.11 234.11 A 108 108 0 0 1 75.58 222.42 Z"
-            />
+    <div
+      ref={containerRef}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          setIsOpen(false);
+        }
+      }}
+      className="pointer-events-auto relative w-full rounded-[10px] border border-[#466069] bg-[#10232b] p-2 text-[#f4efdf]"
+    >
+      <div className="mb-1.5 flex min-h-11 items-center justify-between gap-1 pl-1">
+        <h1 className="flex items-center gap-2 font-serif text-[24px] leading-none font-medium tracking-tight sm:text-[26px]">
+          <svg viewBox="0 0 40 34" className="w-9 shrink-0" aria-hidden="true">
+            <circle cx="28" cy="8" r="5" fill="#efb574" />
+            <path d="M1 27 15 4l9 15 5-6 10 14H1Z" fill="currentColor" />
+            <path d="m15 10-1 9-8 8h9l5-8Zm14 8-2 6-5 3h13Z" fill="#10232b" />
+            <path d="M5 31h30" stroke="#efb574" strokeWidth="2" />
           </svg>
-          <h1 className="whitespace-nowrap font-serif text-[20px] leading-none font-medium tracking-[-0.015em] text-[#f3ede1] sm:text-[22px]">
-            Mga Lupain
-          </h1>
-        </span>
-        <span className="h-3 w-px shrink-0 bg-[#ede7db]/20" aria-hidden="true" />
-        <p className="min-w-0 truncate text-[11px] font-medium text-[#9b9589] sm:text-[11.5px]">
-          {activeLabel ? activeLabel : "Philippine Relief & Boundary Atlas"}
-        </p>
+          Mga Lupain
+        </h1>
+        {onSelectPreset && (
+          <button
+            ref={exploreRef}
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={open && exploring}
+            aria-controls={open && exploring ? "ph-search-listbox" : undefined}
+            onClick={() => {
+              setIsOpen(!(open && exploring));
+              setExploring(true);
+              setHighlightedIndex(0);
+            }}
+            className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-[#efb574] hover:bg-white/10 aria-expanded:bg-white/10"
+          >
+            <Compass size={17} /> Explore
+          </button>
+        )}
       </div>
 
-      {/* Search row + inline mobile controls trigger */}
-      <div className="flex items-stretch gap-1.5">
-        <div className="atlas-panel flex min-h-[42px] flex-1 items-center gap-2 rounded-[3px] px-3 py-2 transition-colors focus-within:border-[#d4955a]/70 sm:min-h-0">
-          {isLoading ? (
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#d4955a] sm:h-3.5 sm:w-3.5" />
-          ) : (
-            <Search className="h-4 w-4 shrink-0 text-[#8c877c] sm:h-3.5 sm:w-3.5" />
-          )}
+      <div className="flex gap-2">
+        <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-[#526971] bg-[#0b1b22] pl-3 text-[#b4c4c5] focus-within:border-[#efb574]">
+          {isLoading ? <Loader2 size={17} className="shrink-0 animate-spin" /> : <Search size={17} className="shrink-0" />}
           <input
             ref={inputRef}
             type="search"
             role="combobox"
             aria-autocomplete="list"
-            aria-expanded={isOpen && (results.length > 0 || Boolean(error))}
-            aria-controls="ph-search-listbox"
-            aria-activedescendant={
-              isOpen && highlightedIndex >= 0 && results[highlightedIndex]
-                ? `ph-search-option-${results[highlightedIndex].placeId}`
-                : undefined
-            }
+            aria-expanded={open && !exploring}
+            aria-controls={open && !exploring ? "ph-search-listbox" : undefined}
+            aria-activedescendant={exploring ? undefined : activeId}
+            aria-keyshortcuts="/"
             maxLength={100}
             enterKeyHint="search"
             autoComplete="off"
             autoCorrect="off"
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setIsOpen(true);
+            onChange={(e) => updateQuery(e.target.value)}
+            onFocus={(event) => {
+              openSearch();
+              if (selected) event.target.select();
             }}
-            onFocus={() => {
-              setIsOpen(true);
-            }}
+            onClick={() => setIsOpen(true)}
             onKeyDown={handleKeyDown}
-            placeholder="Search city, barangay, mountain…"
+            placeholder="Search Philippines"
             aria-label="Search Philippine locations"
-            className="w-full bg-transparent text-base text-[#ede7db] placeholder:text-[#7c776d] focus:outline-none sm:text-[13px] [&::-webkit-search-cancel-button]:hidden"
+            className="min-w-0 flex-1 bg-transparent text-base text-[#f4efdf] placeholder:text-[#b4c4c5] focus:outline-none sm:text-[15px] [&::-webkit-search-cancel-button]:hidden"
           />
-          {!query && (
-            <kbd
-              title="Press / anywhere to search"
-              className="hidden shrink-0 rounded-[2px] border border-[#ede7db]/15 bg-[#0c0c0b]/70 px-1.5 py-0.5 font-mono text-[9.5px] text-[#7c776d] sm:inline-block"
-            >
-              /
-            </kbd>
-          )}
-          {query && (
+          {query ? (
             <button
               type="button"
               onClick={() => {
-                abortRef.current?.abort();
-                abortRef.current = null;
-                setQuery("");
-                setResults([]);
-                setError(null);
-                setIsLoading(false);
-                setIsOpen(true);
-                setHighlightedIndex(-1);
+                updateQuery("");
                 inputRef.current?.focus();
               }}
               aria-label="Clear search"
-              className="flex h-7 w-7 items-center justify-center text-[#8c877c] transition-colors hover:text-[#ede7db] sm:h-auto sm:w-auto sm:p-0.5"
+              className="grid size-11 shrink-0 place-items-center hover:text-white"
             >
-              <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <X size={17} />
             </button>
+          ) : (
+            <kbd className="mr-2 hidden rounded border border-[#466069] px-1.5 text-xs sm:pointer-fine:block">/</kbd>
           )}
         </div>
-
-        {/* Mobile-only compact Map & Relief drawer button */}
         {onToggleMobileControls && (
           <button
             type="button"
@@ -306,125 +291,65 @@ export const SearchBar = memo(function SearchBar({
             }}
             aria-label="Toggle map and relief controls"
             aria-expanded={mobileControlsOpen}
-            className={`atlas-panel flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[3px] transition-colors sm:hidden ${
-              mobileControlsOpen
-                ? "border-[#d4955a] bg-[#d4955a]/20 text-[#f3ede1]"
-                : "text-[#cfc8ba] active:bg-[#ede7db]/10"
-            }`}
+            className="grid size-11 shrink-0 place-items-center rounded-md border border-[#526971] aria-expanded:text-[#efb574] sm:hidden"
           >
-            {mobileControlsOpen ? (
-              <X className="h-4 w-4" />
-            ) : (
-              <SlidersHorizontal className="h-4 w-4" />
-            )}
+            {mobileControlsOpen ? <X size={19} /> : <SlidersHorizontal size={19} />}
           </button>
         )}
       </div>
-
-      {/* Quick-jump destinations when input is focused and empty */}
-      {isOpen && query.trim().length < 2 && !error && onSelectPreset && (
-        <div className="atlas-panel mt-1.5 overflow-hidden rounded-[3px]">
-          <div className="flex items-center justify-between border-b border-[#ede7db]/10 px-3 py-1.5">
-            <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#9b9589]">
-              <Mountain className="h-3 w-3 text-[#d4955a]" />
-              Quick jump
-            </span>
-            {onResetOverview && (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  setQuery("");
-                  inputRef.current?.blur();
-                  onResetOverview();
-                }}
-                className="flex items-center gap-1 text-[11px] font-medium text-[#d4955a] transition-colors hover:text-[#f3ede1]"
-              >
-                <Compass className="h-3 w-3" />
-                Full Philippines
-              </button>
-            )}
-          </div>
-          <div className="grid max-h-[42dvh] grid-cols-2 gap-px overflow-y-auto bg-[#ede7db]/8 sm:max-h-64">
-            {PH_TERRAIN_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => handlePresetClick(preset)}
-                className="flex flex-col items-start justify-between bg-[#141413]/95 px-2.5 py-2 text-left transition-colors hover:bg-[#1e1d1b] active:bg-[#262522]"
-              >
-                <span className="w-full truncate text-[12px] font-medium text-[#f3ede1]">
-                  {preset.shortName}
-                </span>
-                <span className="mt-0.5 flex w-full items-center justify-between gap-1 text-[10.5px] text-[#8c877c]">
-                  <span className="truncate">{preset.region.split("/")[0]?.trim()}</span>
-                  <span className="shrink-0 font-medium tabular-nums text-[#d4955a]">
-                    {formatElevation(preset.elevationMeters, unit)}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className="border-t border-[#ede7db]/8 bg-[#0c0c0b]/70 px-3 py-1.5 text-[10.5px] text-[#7c776d]">
-            Type any city, province, barangay, or island
-          </div>
-        </div>
+      {activeLabel && !open && (
+        <p className="max-h-12 overflow-y-auto px-1 pt-1.5 text-xs leading-5 wrap-anywhere text-[#b4c4c5]">{activeLabel}</p>
       )}
-
-      {/* Results list */}
-      {isOpen && (query.trim().length >= 2 || error) && (
-        <div className="atlas-panel mt-1.5 overflow-hidden rounded-[3px]">
-          {error ? (
-            <div className="px-3 py-3 text-xs text-[#e08a7a]">{error}</div>
-          ) : results.length === 0 && !isLoading ? (
-            <div className="px-3 py-3 text-xs text-[#8c877c]">
-              No matches in the Philippines for &ldquo;{query.trim()}&rdquo;
-            </div>
-          ) : (
-            <ul
-              id="ph-search-listbox"
-              role="listbox"
-              aria-label="Matching Philippine locations"
-              className="max-h-[45dvh] divide-y divide-[#ede7db]/8 overflow-y-auto sm:max-h-64"
-            >
-              {results.map((item, idx) => {
-                const isHighlighted = idx === highlightedIndex;
-                return (
-                  <li
-                    key={item.placeId}
-                    id={`ph-search-option-${item.placeId}`}
-                    role="option"
-                    aria-selected={isHighlighted}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => handleSelect(item)}
-                      onMouseEnter={() => setHighlightedIndex(idx)}
-                      className={`flex min-h-[46px] w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors sm:min-h-0 sm:items-baseline sm:py-2 ${
-                        isHighlighted ? "bg-[#ede7db]/10" : "hover:bg-[#ede7db]/5 active:bg-[#ede7db]/12"
-                      }`}
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px] font-medium text-[#f3ede1] sm:text-[13px]">
-                          {item.primaryName}
-                        </span>
-                        <span className="block truncate text-[11px] text-[#938d82]">
-                          {item.secondaryName}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-[11px] font-medium capitalize text-[#d4955a]/90">
-                        {formatType(item)}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <div className="flex items-center justify-between border-t border-[#ede7db]/8 bg-[#0c0c0b]/70 px-3 py-1.5 text-[10.5px] text-[#7c776d]">
-            <span>Philippines only</span>
-            <span>OpenStreetMap</span>
+      {open && (
+        <div
+          ref={popupRef}
+          className="absolute inset-x-0 top-full mt-1.5 max-h-[min(48dvh,var(--available,calc(100dvh-160px)),24rem)] overflow-y-auto overscroll-contain rounded-[10px] border border-[#466069] bg-[#10232b] text-sm"
+        >
+          <div className="flex justify-between px-3 py-2 text-xs font-medium text-[#b4c4c5]">
+            {presets ? "Explore terrain" : <>Philippines only <span>OpenStreetMap</span></>}
           </div>
+          {!presets && !count && (
+            <p role="status" className="px-3 pb-3 wrap-anywhere">
+              {error || (isLoading ? "Searching…" : `No matches in the Philippines for “${query.trim()}”`)}
+            </p>
+          )}
+          <ul
+            key={presets ? "terrain" : query}
+            ref={listRef}
+            id="ph-search-listbox"
+            role="listbox"
+            aria-label={presets ? "Terrain destinations" : "Matching Philippine locations"}
+            aria-activedescendant={exploring ? activeId : undefined}
+            tabIndex={exploring ? -1 : undefined}
+            onKeyDown={handleKeyDown}
+            className="divide-y divide-[#344952] border-t border-[#344952] outline-none"
+          >
+            {Array.from({ length: count }, (_, index) => {
+              const preset = presets ? PH_TERRAIN_PRESETS[index] : undefined;
+              const item = presets ? undefined : results[index];
+              return (
+                <li
+                  key={preset?.id ?? item?.placeId ?? "overview"}
+                  id={`ph-option-${index}`}
+                  role="option"
+                  aria-selected={active === index}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => choose(index)}
+                  className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-3 py-2 hover:bg-[#213942] aria-selected:bg-[#2c464f]"
+                >
+                  <span className="min-w-0 font-medium wrap-anywhere">
+                    {preset?.shortName ?? item?.primaryName ?? "Full Philippines"}
+                    <span className="block text-xs font-normal text-[#b4c4c5]">
+                      {preset?.region ?? item?.secondaryName}
+                    </span>
+                  </span>
+                  <span className="max-w-1/3 text-right text-[13px] font-medium wrap-anywhere text-[#efb574] capitalize tabular-nums">
+                    {preset ? formatElevation(preset.elevationMeters, unit) : item ? formatType(item) : <Compass size={17} />}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
     </div>
