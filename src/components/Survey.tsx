@@ -272,6 +272,24 @@ export function Survey({ map, unit, mode, onClose }: SurveyProps) {
   const summary = summarizeMeasurement(points, area ? "area" : "distance");
   const distance = (meters: number) => formatDistance(meters, unit);
   const complete = points.length >= (area ? 3 : 2);
+  function frameSurvey() {
+    const { clientWidth: width, clientHeight: height } = map.getContainer();
+    const narrow = width < 800;
+    const xs = points.map(([lng]) => lng);
+    const ys = points.map(([,lat]) => lat);
+    map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], {
+      padding: {
+        top: Math.min(160, Math.floor(height * 0.22)),
+        bottom: narrow ? Math.floor(height * 0.51) : 64,
+        left: narrow ? 24 : 462,
+        right: 80,
+      },
+      maxZoom: 16,
+      bearing: 0,
+      pitch: 0,
+      duration: 650,
+    });
+  }
   const last = summary.segmentDistancesMeters.at(-1);
   return (
     <aside className={styles.panel} aria-label={titles[mode]}>
@@ -315,7 +333,8 @@ export function Survey({ map, unit, mode, onClose }: SurveyProps) {
       {!area && summary.totalDistanceMeters > 0.01 && <Terrain {...{ map, unit, mode, points }} />}
       <footer className={styles.row}>
         <span>
-          {coast ? "Nearest coast" : vertices.length + (vertices.length === 1 ? " point" : " points")}
+          {complete ? <button onClick={frameSurvey}>Fit on map</button> :
+            coast ? "Nearest coast" : vertices.length + (vertices.length === 1 ? " point" : " points")}
         </span>
         {!coast && (
           <button disabled={!start} onClick={() => setVertices((v) => v.slice(0, -1))}>
