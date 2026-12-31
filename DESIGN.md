@@ -19,7 +19,9 @@ Use the national shoreline for orientation at startup, offline and on place page
 | Coordinates and samples | DM Mono or tabular numbers, 12–14 px |
 | Spacing | 4 px base, 12–20 px insets, 6 px controls and 10 px panels |
 
-Desktop puts search in the upper left, tools in the upper right and live measurements at the lower left. On phones, keep the map visible above the tools sheet. Replace the live readings with the active survey. Keep the graph cursor synchronized with a single marker on the terrain.
+Keep the masthead directly on the map. Use an ivory search field at the upper left, a dark toolbar at the upper right and live readings at the lower left. Reserve brass for active states and primary actions. Place names use Lora. Layer switches show state by position and color.
+
+A place opens with its boundary and a short summary. Let readers browse subdivisions and turn on colors independently. On phones the index takes priority over readings while open. Keep the map visible above the tools sheet and provide both a close button and a drag handle. Replace the live readings with the active survey. Keep the graph cursor synchronized with a single marker on the terrain.
 
 ## Checks
 
