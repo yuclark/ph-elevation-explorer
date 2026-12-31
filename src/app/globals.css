@@ -7,14 +7,17 @@
 }
 
 :root {
-  --ink-bg: #111110;
-  --ink-surface: rgba(16, 16, 14, 0.93);
-  --ink-surface-strong: rgba(15, 15, 13, 0.96);
-  --ink-hairline: rgba(237, 231, 219, 0.14);
-  --ink-hairline-strong: rgba(237, 231, 219, 0.24);
-  --bone: #ede7db;
-  --ash: #938d82;
-  --ochre: #d4955a;
+  --ink-bg: #071c2b;
+  --ink-surface: #10232b;
+  --ink-surface-strong: #0b1b22;
+  --ink-hairline: #40565c;
+  --ink-hairline-strong: #526971;
+  --bone: #f4efdf;
+  --ash: #b4c4c5;
+  --ochre: #efb574;
+  --map-edge: max(12px, env(safe-area-inset-right));
+  --map-bottom: calc(40px + env(safe-area-inset-bottom));
+  --map-button: 42px;
 }
 
 html,
@@ -68,18 +71,20 @@ body {
 .atlas-panel {
   background: var(--ink-surface);
   border: 1px solid var(--ink-hairline);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
   contain: layout style;
 }
 
-@media (pointer: coarse) {
-  .atlas-panel,
-  .maplibregl-ctrl-group,
-  .maplibregl-ctrl-attrib {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
+button:not(:disabled) { cursor: pointer; }
+button:focus-visible, a:focus-visible, summary:focus-visible, canvas:focus-visible,
+[role="listbox"]:focus-visible, input[type="range"]:focus-visible {
+  outline: 2px solid var(--ochre) !important;
+  outline-offset: -3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -189,69 +194,82 @@ body {
   background: #f3ede1;
 }
 
-/* Restyle MapLibre built-in navigation & attribution controls to match matte hairline aesthetic */
-.maplibregl-ctrl-bottom-right {
-  bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
-  right: 12px !important;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-}
-
+/* Align navigation and view controls on one rail, independent of attribution. */
 @media (min-width: 640px) {
-  .maplibregl-ctrl-bottom-right {
-    bottom: 16px !important;
-    right: 16px !important;
-  }
+  :root { --map-edge: 20px; --map-button: 38px; }
 }
-
-.maplibregl-ctrl-group {
-  background: rgba(16, 16, 14, 0.93) !important;
-  border: 1px solid rgba(237, 231, 219, 0.14) !important;
-  backdrop-filter: blur(6px);
-  border-radius: 3px !important;
+@media (min-width: 1024px) {
+  :root { --map-bottom: 20px; }
+}
+.maplibregl-ctrl-bottom-right, .atlas-actions {
+  bottom: var(--map-bottom) !important;
+  right: var(--map-edge) !important;
+}
+.atlas-actions {
+  margin-bottom: calc(3 * var(--map-button) + 12px);
+}
+.atlas-actions, .maplibregl-ctrl-group {
+  margin-inline: 0 !important;
+  background: var(--ink-surface) !important;
+  border: 1px solid var(--ink-hairline);
+  border-radius: 10px !important;
   overflow: hidden;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38) !important;
+  box-shadow: none !important;
+}
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { margin: 0 !important; }
+.atlas-actions button, .maplibregl-ctrl-group button {
+  width: var(--map-button) !important;
+  height: var(--map-button) !important;
+  color: var(--bone);
+}
+.atlas-actions button + button, .maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--ink-hairline) !important;
+}
+.atlas-actions button:hover, .maplibregl-ctrl-group button:hover {
+  background-color: #213942 !important;
+}
+.maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(.94) sepia(.12); }
+.maplibregl-ctrl-bottom-left {
+  left: auto !important;
+  right: 0;
+  bottom: env(safe-area-inset-bottom) !important;
+  max-width: 100%;
+}
+@media (min-width: 1024px) {
+  .maplibregl-ctrl-bottom-left { right: 78px; max-width: calc(100vw - 470px); }
+}
+.maplibregl-ctrl-bottom-left .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  margin: 0;
+  background: var(--ink-surface-strong);
+  color: var(--ash);
+  border-radius: 6px 0 0;
+  font: 11px/1.45 var(--font-sans), sans-serif;
+  padding: 3px 8px;
+}
+.maplibregl-ctrl-attrib a { color: var(--bone) !important; }
+
+@media (max-height: 460px) {
+  :root { --map-button: 32px; }
+  .atlas-actions { flex-direction: row; margin-bottom: 110px; }
+  .atlas-actions button + button { border: 0 !important; }
 }
 
-.maplibregl-ctrl-group button {
-  background-color: transparent !important;
-  border-color: rgba(237, 231, 219, 0.1) !important;
-  width: 36px !important;
-  height: 36px !important;
+/* Coastline silhouette plotted from public/data/ph-coastline.json in Mercator. */
+.atlas-overview {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  padding: 0 16px max(146px, 15dvh);
+  background: #071c2b url("/archipelago.png") center / min(78vw, 41dvh) auto no-repeat;
+  color: #f4efdf;
+  font-size: 14px;
 }
-
-@media (min-width: 640px) {
-  .maplibregl-ctrl-group button {
-    width: 30px !important;
-    height: 30px !important;
-  }
-}
-
-.maplibregl-ctrl-group button:hover {
-  background-color: rgba(237, 231, 219, 0.1) !important;
-}
-
-.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
-  filter: invert(0.92) sepia(0.12);
-}
-
-.maplibregl-ctrl-attrib {
-  background: rgba(16, 16, 14, 0.88) !important;
-  color: #938d82 !important;
-  border: 1px solid rgba(237, 231, 219, 0.12) !important;
-  border-radius: 2px !important;
-  backdrop-filter: blur(4px);
-  font-size: 9.5px !important;
-  font-family: var(--font-mono), monospace !important;
-}
-
-.maplibregl-ctrl-attrib a {
-  color: #d4955a !important;
-}
-
-.maplibregl-ctrl-attrib-button {
-  background-color: rgba(18, 18, 16, 0.9) !important;
-  filter: invert(0.88) sepia(0.1);
+.atlas-overview > * {
+  pointer-events: auto;
+  background-color: #10232b;
+  padding: 8px 14px;
+  border-radius: 6px;
 }

@@ -109,6 +109,7 @@ export const CLICKABLE_PLACE_LAYER_IDS = [
 ] as const;
 
 export const NON_BARANGAY_PLACE_LAYER_IDS = [
+  "overview-seas",
   LAYER_IDS.waterLabels,
   LAYER_IDS.roadLabels,
   LAYER_IDS.placeLabelsIsland,
@@ -354,6 +355,21 @@ export function buildPhilippinesMapStyle({
       "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 5, 0.72, 12, 0.38],
     },
     sources: {
+      "overview-seas": {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: [
+            { name: "Philippine Sea", coordinates: [129.1, 15.7] },
+            { name: "Sulu Sea", coordinates: [120.6, 8.7] },
+            { name: "Luzon Strait", coordinates: [120.4, 20.9] },
+          ].map(({ name, coordinates }) => ({
+            type: "Feature",
+            properties: { name },
+            geometry: { type: "Point", coordinates },
+          })),
+        },
+      },
       [SOURCE_IDS.darkTopo]: {
         type: "raster",
         tiles: DARK_TOPO_BASE_TILES,
@@ -489,12 +505,14 @@ export function buildPhilippinesMapStyle({
       {
         id: LAYER_IDS.darkTopo,
         type: "raster",
+        // The national view already has coastlines and relief. Fetch road detail at regional scale.
+        minzoom: 7,
         source: SOURCE_IDS.darkTopo,
         layout: {
           visibility: isSatellite ? "none" : "visible",
         },
         paint: {
-          "raster-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0.18, 12, 0.34, 16, 0.52],
+          "raster-opacity": ["interpolate", ["linear"], ["zoom"], 7, 0, 8, 0.24, 12, 0.34, 16, 0.52],
           "raster-brightness-min": 0.03,
           "raster-brightness-max": 0.86,
           "raster-contrast": 0.14,
@@ -917,6 +935,26 @@ export function buildPhilippinesMapStyle({
       },
       // Non-clickable water & road context labels (replaces Esri reference raster when clickable places is ON)
       {
+        id: "overview-seas",
+        type: "symbol",
+        source: "overview-seas",
+        maxzoom: 6.5,
+        layout: {
+          visibility: nonBarangayVisibility,
+          "text-field": ["upcase", ["get", "name"]],
+          "text-font": ["Noto Sans Regular"],
+          "text-letter-spacing": 0.24,
+          "text-size": ["interpolate", ["linear"], ["zoom"], 4, 10, 6, 13],
+          "text-padding": 10,
+          "text-max-width": 9,
+        },
+        paint: {
+          "text-color": "#8eb5c4",
+          "text-halo-color": "#071c2b",
+          "text-halo-width": 1,
+        },
+      },
+      {
         id: LAYER_IDS.waterLabels,
         type: "symbol",
         source: SOURCE_IDS.buildings,
@@ -1043,7 +1081,7 @@ export function buildPhilippinesMapStyle({
         type: "symbol",
         source: SOURCE_IDS.buildings,
         "source-layer": "place",
-        minzoom: 4.5,
+        minzoom: 4,
         maxzoom: 15.5,
         filter: [
           "all",

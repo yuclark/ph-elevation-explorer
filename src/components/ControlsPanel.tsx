@@ -248,7 +248,7 @@ export const ControlsPanel = memo(function ControlsPanel({
               <div className="px-3.5 py-3">
                 <ul className="space-y-1.5 text-[#b4c4c5]">
                   <li>
-                    <span className="font-medium text-[#f4efdf]">Click any province or place</span>{" "}
+                    <span className="font-medium text-[#f4efdf]">Select a province or place</span>{" "}
                     to view its color-coded cities, districts, or barangays (toggle Subdivision Map
                     anytime).
                   </li>
@@ -257,8 +257,8 @@ export const ControlsPanel = memo(function ControlsPanel({
                     official PSA barangays (no subdivisions or puroks).
                   </li>
                   <li>
-                    <span className="font-medium text-[#f4efdf]">Double-click anywhere</span> to
-                    hold its elevation &amp; sea distance, then click Street to open Street View
+                    <span className="font-medium text-[#f4efdf]">Double-click or double-tap</span> to
+                    hold its elevation &amp; sea distance, then select Street to open Street View
                     directly.
                   </li>
                   <li>
@@ -276,7 +276,7 @@ export const ControlsPanel = memo(function ControlsPanel({
                     value={basemap}
                     onChange={onChangeBasemap}
                     options={[
-                      ["dark-topo", "Dark Topo"],
+                      ["dark-topo", "Relief"],
                       ["satellite", "Satellite"],
                     ]}
                   />
@@ -312,7 +312,7 @@ export const ControlsPanel = memo(function ControlsPanel({
                       meta={
                         zoom >= 11
                           ? showTerrain
-                            ? `${spotBadgeCount} shown`
+                            ? `${spotBadgeCount} sampled`
                             : "Needs 3D"
                           : "Zoom in"
                       }
@@ -434,7 +434,7 @@ export const ControlsPanel = memo(function ControlsPanel({
                         <span>{officialBarangayCount} official barangays in view</span>
                       )
                     ) : (
-                      <span>Click any name to highlight its boundary</span>
+                      <span>Select a place to see its boundary</span>
                     )}
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-[#f4efdf]/8 pt-2 text-[#b4c4c5]">

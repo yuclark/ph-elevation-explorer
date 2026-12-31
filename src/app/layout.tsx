@@ -39,10 +39,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
-  themeColor: "#111110",
+  themeColor: "#071c2b",
 };
 
 export default function RootLayout({
@@ -62,9 +60,10 @@ export default function RootLayout({
         <link rel="dns-prefetch" href="https://s3.amazonaws.com" />
         <link rel="preconnect" href="https://tiles.openfreemap.org" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://tiles.openfreemap.org" />
+        <link rel="preload" as="image" href="/archipelago.png" />
         <link rel="modulepreload" href="/maplibre-gl-worker.mjs" />
       </head>
-      <body className="bg-[#111110] font-sans text-[#ede7db] antialiased selection:bg-[#d4955a]/30 selection:text-[#f7f2e8]">
+      <body className="bg-[#071c2b] font-sans text-[#ede7db] antialiased selection:bg-[#d4955a]/30 selection:text-[#f7f2e8]">
         {children}
       </body>
     </html>

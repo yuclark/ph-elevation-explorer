@@ -26,7 +26,7 @@ registerHooks({
   },
 });
 
-const { PH_MAX_BOUNDS } = await import("../src/lib/ph-presets.ts");
+const { PH_MAX_BOUNDS, PH_MIN_ZOOM } = await import("../src/lib/ph-presets.ts");
 const { PH_PROVINCE_LABELS_GEOJSON } = await import("../src/lib/ph-provinces.ts");
 const { isGeographicZoneResult } = await import("../src/lib/geocoder.ts");
 const { parseUrlLocationState, sanitizeUrlText } = await import("../src/lib/url-state.ts");
@@ -1361,6 +1361,26 @@ test("clicking a district loads encompassing barangays and builds a labeled past
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("national relief keeps city labels on small screens and defers street rasters", () => {
+  const style = buildPhilippinesMapStyle({
+    contourTileUrl: "https://example.com/{z}/{x}/{y}",
+    basemap: "dark-topo",
+    unit: "m",
+    exaggeration: 1.5,
+    showTerrain: true,
+    showContours: true,
+    showSpotBadges: true,
+    showBuildings: true,
+    showSubdivisionMap: true,
+    clickablePlaces: true,
+  });
+  const layers = new Map(style.layers.map(layer => [layer.id, layer]));
+  assert.ok(layers.has(LAYER_IDS.placeLabelsCity));
+  assert.ok((layers.get(LAYER_IDS.placeLabelsCity)?.minzoom ?? 0) <= PH_MIN_ZOOM);
+  assert.ok((layers.get(LAYER_IDS.darkTopo)?.minzoom ?? 0) > 6);
+  assert.equal(layers.get("relief-water")?.source, layers.get(LAYER_IDS.placeLabelsCity)?.source);
 });
 
 test("map place labels assign distinct color codes for provinces, cities, towns, and barangays, with plain white for landmarks", () => {
