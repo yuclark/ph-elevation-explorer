@@ -345,11 +345,11 @@ export function buildPhilippinesMapStyle({
       position: [1.15, 210, 35],
     },
     sky: {
-      "sky-color": "#0d0e0d",
+      "sky-color": "#071722",
       "sky-horizon-blend": 0.42,
-      "horizon-color": "#1c1b18",
+      "horizon-color": "#183642",
       "horizon-fog-blend": 0.62,
-      "fog-color": "#151513",
+      "fog-color": "#102832",
       "fog-ground-blend": 0.68,
       "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 5, 0.72, 12, 0.38],
     },
@@ -480,10 +480,10 @@ export function buildPhilippinesMapStyle({
       : undefined,
     layers: [
       {
-        id: "background-ocean",
+        id: "relief-land",
         type: "background",
         paint: {
-          "background-color": "#101110",
+          "background-color": "#769581",
         },
       },
       {
@@ -494,10 +494,33 @@ export function buildPhilippinesMapStyle({
           visibility: isSatellite ? "none" : "visible",
         },
         paint: {
+          "raster-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0.18, 12, 0.34, 16, 0.52],
           "raster-brightness-min": 0.03,
           "raster-brightness-max": 0.86,
           "raster-contrast": 0.14,
           "raster-saturation": -0.35,
+        },
+      },
+      {
+        // Reuse OpenFreeMap polygons below imagery so satellite switches cover both fills.
+        id: "relief-woodland",
+        type: "fill",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "landcover",
+        minzoom: 7,
+        filter: ["==", ["get", "class"], "wood"],
+        paint: {
+          "fill-color": "#174638",
+          "fill-opacity": ["interpolate", ["linear"], ["zoom"], 7, 0, 9, 0.52, 14, 0.38],
+        },
+      },
+      {
+        id: "relief-water",
+        type: "fill",
+        source: SOURCE_IDS.buildings,
+        "source-layer": "water",
+        paint: {
+          "fill-color": ["match", ["get", "class"], "ocean", "#071c2b", "#113846"],
         },
       },
       {
@@ -519,9 +542,9 @@ export function buildPhilippinesMapStyle({
         paint: {
           "hillshade-exaggeration": isSatellite ? 0.34 : 0.78,
           "hillshade-illumination-direction": 315,
-          "hillshade-shadow-color": "#090908",
-          "hillshade-highlight-color": isSatellite ? "#f5ebd6" : "#dfd4be",
-          "hillshade-accent-color": "#1a1916",
+          "hillshade-shadow-color": "#061d1b",
+          "hillshade-highlight-color": isSatellite ? "#f5ebd6" : "#fff1cf",
+          "hillshade-accent-color": "#193e32",
         },
       },
       // Analytical overlays sit above basemap/hillshade and below boundaries, 3D buildings, and labels
@@ -630,7 +653,8 @@ export function buildPhilippinesMapStyle({
           "line-color": isSatellite
             ? "rgba(248, 236, 206, 0.38)"
             : "rgba(222, 198, 164, 0.24)",
-          "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.5, 13, 0.8, 15, 1.0],
+          "line-opacity": ["interpolate", ["linear"], ["zoom"], 9, 0.28, 13, 0.68, 15, 0.85],
+          "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.45, 13, 0.7, 15, 0.9],
         },
       },
       // Major index contour lines (warm ochre)
@@ -650,7 +674,8 @@ export function buildPhilippinesMapStyle({
           "line-color": isSatellite
             ? "rgba(242, 198, 118, 0.88)"
             : "rgba(216, 154, 94, 0.76)",
-          "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.0, 13, 1.45, 15, 1.75],
+          "line-opacity": ["interpolate", ["linear"], ["zoom"], 9, 0.42, 13, 0.72, 15, 0.86],
+          "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.75, 13, 1.05, 15, 1.3],
         },
       },
       // Neutral cartographic backdrop filling any unsubdivided park/forestland/reclaimed area inside the parent boundary
