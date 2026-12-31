@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { GeoJSONSource, Map, MapMouseEvent } from "maplibre-gl";
 import { Undo2, X } from "lucide-react";
 import {
@@ -227,6 +227,7 @@ function Terrain({ map, unit, points, mode }: Omit<SurveyProps, "onClose"> & { p
 }
 
 export function Survey({ map, unit, mode, onClose }: SurveyProps) {
+  const panel = useRef<HTMLElement>(null);
   const [vertices, setVertices] = useState<Point[]>([]);
   const [shore, setShore] = useState<{ start: Point; result: CoastDistanceResult | null }>();
   const area = mode === "area";
@@ -275,12 +276,16 @@ export function Survey({ map, unit, mode, onClose }: SurveyProps) {
   function frameSurvey() {
     const { clientWidth: width, clientHeight: height } = map.getContainer();
     const narrow = width < 800;
+    const bounds = panel.current?.getBoundingClientRect();
+    const occupied = bounds ? height - bounds.top : height / 2;
+    const top = Math.min(180, Math.floor(height * 0.24));
+    panel.current?.scrollTo(0, 0);
     const xs = points.map(([lng]) => lng);
     const ys = points.map(([,lat]) => lat);
     map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], {
       padding: {
-        top: Math.min(160, Math.floor(height * 0.22)),
-        bottom: narrow ? Math.floor(height * 0.51) : 64,
+        top,
+        bottom: narrow ? Math.min(height - top - 64, Math.ceil(occupied + 30)) : 64,
         left: narrow ? 24 : 462,
         right: 80,
       },
@@ -292,7 +297,7 @@ export function Survey({ map, unit, mode, onClose }: SurveyProps) {
   }
   const last = summary.segmentDistancesMeters.at(-1);
   return (
-    <aside className={styles.panel} aria-label={titles[mode]}>
+    <aside ref={panel} className={styles.panel} aria-label={titles[mode]}>
       <header className={styles.row}>
         <h2>{titles[mode]}</h2>
         <button aria-label="Close survey" onClick={onClose}>

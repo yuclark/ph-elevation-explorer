@@ -312,11 +312,11 @@ export const SearchBar = memo(function SearchBar({
           unit={unit}
           onClose={closeBrowser}
           onVisit={(preset) => {
-            updateQuery(preset.name, "tour");
+            updateQuery(preset.shortName, "tour");
             onSelectPreset(preset);
           }}
           onChoose={(preset) => {
-            updateQuery(preset.name, "selection");
+            updateQuery(preset.shortName, "selection");
             closeBrowser();
             onSelectPreset(preset);
           }}
