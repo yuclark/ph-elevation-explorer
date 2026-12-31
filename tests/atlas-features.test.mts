@@ -52,6 +52,17 @@ const { PH_MAX_BOUNDS } = await import("../src/lib/ph-presets.ts");
 const { t, TRANSLATIONS } = await import("../src/lib/i18n.ts");
 const { ATLAS_METHODOLOGIES } = await import("../src/lib/methodology.ts");
 const { slugifyFilename } = await import("../src/lib/map-export.ts");
+const { interiorGrid } = await import("../src/lib/area-report.ts");
+
+test("local statistics exclude polygon holes and gaps between islands", () => {
+  const ring = (a: number, b: number) => [[a,a],[b,a],[b,b],[a,b],[a,a]];
+  const points = interiorGrid({
+    bounds: [[0,0],[8,8]],
+    geometry: { type: "MultiPolygon", coordinates: [[ring(0,4),ring(1,3)],[ring(6,8)]] },
+  });
+  assert.equal(points.length, 16);
+  assert.ok(points.every(([x,y]) => x < 4 && y < 4 || x > 6 && y > 6));
+});
 
 test("measure-math computes accurate geodesic distances and spherical polygon areas", () => {
   // ~1 degree latitude along equator/PH ≈ 111.2 km
