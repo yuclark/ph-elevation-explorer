@@ -1,0 +1,137 @@
+﻿.panel {
+  position: fixed;
+  z-index: 35;
+  left: 16px;
+  bottom: var(--map-bottom, 40px);
+  width: 420px;
+  max-height: 62dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 18px 0;
+  border: 1px solid var(--ink-hairline);
+  background: var(--ink-surface);
+  color: var(--ash);
+  font:
+    12px/1.55 var(--font-sans),
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.panel h2,
+.value {
+  color: var(--bone);
+  font:
+    500 21px/1.35 var(--font-serif),
+    Georgia,
+    serif;
+}
+
+.panel .value {
+  font-size: 27px;
+  color: var(--ochre);
+}
+
+.panel p {
+  margin: 6px 0 12px;
+}
+.panel button {
+  display: inline-flex;
+  gap: 6px;
+  min-height: 40px;
+  min-width: 40px;
+  justify-content: center;
+  align-items: center;
+  color: var(--bone);
+  font-weight: 600;
+}
+
+.panel header button {
+  margin-right: -10px;
+}
+.panel button:disabled {
+  opacity: 0.45;
+}
+.panel button:hover:enabled,
+.section output {
+  color: var(--ochre);
+}
+.panel footer,
+.section {
+  margin-top: 12px;
+  border-top: 1px solid var(--ink-hairline);
+}
+
+.panel footer span {
+  margin-right: auto;
+}
+.section {
+  padding-top: 12px;
+}
+.section strong,
+.section dd {
+  color: var(--bone);
+}
+.section dl {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 12px;
+  margin: 10px 0;
+}
+
+.section dd,
+.section output {
+  font-family: var(--font-mono), monospace;
+}
+.plot {
+  position: relative;
+  margin: 6px 0;
+}
+.plot svg {
+  width: 100%;
+  height: 94px;
+  overflow: visible;
+}
+.plot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  opacity: 0;
+  touch-action: pan-y;
+}
+
+.plot:focus-within {
+  outline: 1px solid var(--ochre);
+}
+.marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  border-radius: 50%;
+  border: 3px solid #10232b;
+  background: #efb574;
+  box-shadow: 0 0 0 2px #f4efdf;
+}
+
+@media (max-width: 520px) {
+  .panel {
+    left: 12px;
+    right: 64px;
+    width: auto;
+    max-width: 420px;
+    max-height: 50dvh;
+    padding-inline: 12px;
+  }
+}
