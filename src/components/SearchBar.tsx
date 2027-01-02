@@ -219,95 +219,97 @@ export const SearchBar = memo(function SearchBar({
       }}
       className="pointer-events-auto relative w-full text-[#f4efdf]"
     >
-      <div className="atlas-masthead mb-2 flex min-h-11 items-center justify-between gap-1">
-        <h1 className="flex items-center gap-2 font-serif text-[24px] leading-none font-medium tracking-tight sm:text-[26px]">
-          <svg viewBox="0 0 40 34" className="w-9 shrink-0" aria-hidden="true">
-            <circle cx="28" cy="8" r="5" fill="#efb574" />
-            <path d="M1 27 15 4l9 15 5-6 10 14H1Z" fill="currentColor" />
-            <path d="m15 10-1 9-8 8h9l5-8Zm14 8-2 6-5 3h13Z" fill="#10232b" />
-            <path d="M5 31h30" stroke="#efb574" strokeWidth="2" />
-          </svg>
-          Mga Lupain
-        </h1>
-        {onSelectPreset && (
-          <button
-            ref={exploreRef}
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={browsing}
-            aria-controls={browsing ? "explore-browser" : undefined}
-            onClick={() => {
-              if (mobileControlsOpen) onToggleMobileControls?.();
-              if (!browsing) onExploreOpen?.();
-              setIsOpen(!browsing);
-              setExploring(true);
-              setHighlightedIndex(-1);
-            }}
-            className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-white hover:bg-[#10232b] aria-expanded:bg-[#10232b]"
-          >
-            <Compass size={17} /> Explore
-          </button>
-        )}
-      </div>
+      <div className="map-instrument rounded-md">
+        <div className="flex border-b border-(--ink-hairline) pl-3 pr-1 min-h-11 items-center justify-between gap-1">
+          <h1 className="flex items-center gap-2 font-serif text-[19px] leading-none font-semibold tracking-tight sm:text-[21px]">
+            <svg viewBox="0 0 40 34" className="w-7 shrink-0" aria-hidden="true">
+              <circle cx="28" cy="8" r="5" fill="var(--ochre)" />
+              <path d="M1 27 15 4l9 15 5-6 10 14H1Z" fill="currentColor" />
+              <path d="m15 10-1 9-8 8h9l5-8Zm14 8-2 6-5 3h13Z" fill="white" />
+              <path d="M5 31h30" stroke="var(--ochre)" strokeWidth="2" />
+            </svg>
+            Mga Lupain
+          </h1>
+          {onSelectPreset && (
+            <button
+              ref={exploreRef}
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={browsing}
+              aria-controls={browsing ? "explore-browser" : undefined}
+              onClick={() => {
+                if (mobileControlsOpen) onToggleMobileControls?.();
+                if (!browsing) onExploreOpen?.();
+                setIsOpen(!browsing);
+                setExploring(true);
+                setHighlightedIndex(-1);
+              }}
+              className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-(--ochre) hover:bg-(--recess) aria-expanded:bg-(--recess)"
+            >
+              <Compass size={17} /> Explore
+            </button>
+          )}
+        </div>
 
-      <div className="flex gap-2">
-        <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg bg-[#f7f8f3] pl-4 text-[#354e58] shadow-md focus-within:ring-2 focus-within:ring-[#efb574]">
-          {isLoading ? <Loader2 size={17} className="shrink-0 animate-spin" /> : <Search size={17} className="shrink-0" />}
-          <input
-            ref={inputRef}
-            type="search"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={open}
-            aria-controls={open ? "ph-search-listbox" : undefined}
-            aria-activedescendant={activeId}
-            aria-keyshortcuts="/"
-            maxLength={100}
-            enterKeyHint="search"
-            autoComplete="off"
-            autoCorrect="off"
-            value={displayQuery}
-            onChange={(e) => updateQuery(e.target.value)}
-            onFocus={(event) => {
-              openSearch();
-              if (selected) event.target.select();
-            }}
-            onClick={() => setIsOpen(true)}
-            onKeyDown={handleKeyDown}
-            placeholder="Search the Philippines"
-            aria-label="Search Philippine locations"
-            className="min-w-0 flex-1 bg-transparent text-base text-[#10232b] placeholder:text-[#47606a] focus:outline-none sm:text-[15px] [&::-webkit-search-cancel-button]:hidden"
-          />
-          {displayQuery ? (
+        <div className="flex gap-2">
+          <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-b-md pl-3 text-(--ash) focus-within:inset-ring-2 focus-within:inset-ring-(--ochre)">
+            {isLoading ? <Loader2 size={17} className="shrink-0 animate-spin" /> : <Search size={17} className="shrink-0" />}
+            <input
+              ref={inputRef}
+              type="search"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={open}
+              aria-controls={open ? "ph-search-listbox" : undefined}
+              aria-activedescendant={activeId}
+              aria-keyshortcuts="/"
+              maxLength={100}
+              enterKeyHint="search"
+              autoComplete="off"
+              autoCorrect="off"
+              value={displayQuery}
+              onChange={(e) => updateQuery(e.target.value)}
+              onFocus={(event) => {
+                openSearch();
+                if (selected) event.target.select();
+              }}
+              onClick={() => setIsOpen(true)}
+              onKeyDown={handleKeyDown}
+              placeholder="Search the Philippines"
+              aria-label="Search Philippine locations"
+              className="min-w-0 flex-1 bg-transparent text-base text-[#10232b] placeholder:text-[#47606a] focus:outline-none sm:text-[15px] [&::-webkit-search-cancel-button]:hidden"
+            />
+            {displayQuery ? (
+              <button
+                type="button"
+                onClick={() => {
+                  updateQuery("");
+                  inputRef.current?.focus();
+                }}
+                aria-label="Clear search"
+                className="grid size-11 shrink-0 place-items-center hover:text-black"
+              >
+                <X size={17} />
+              </button>
+            ) : (
+              <kbd className="mr-2 hidden rounded border border-(--ink-hairline) px-1.5 text-xs sm:pointer-fine:block">/</kbd>
+            )}
+          </div>
+          {onToggleMobileControls && (
             <button
               type="button"
               onClick={() => {
-                updateQuery("");
-                inputRef.current?.focus();
+                setIsOpen(false);
+                onToggleMobileControls();
               }}
-              aria-label="Clear search"
-              className="grid size-11 shrink-0 place-items-center hover:text-black"
+              aria-label="Toggle map and relief controls"
+              aria-expanded={mobileControlsOpen}
+              className="grid size-11 shrink-0 place-items-center border-l border-(--ink-hairline) aria-expanded:text-(--ochre) sm:hidden"
             >
-              <X size={17} />
+              {mobileControlsOpen ? <X size={19} /> : <SlidersHorizontal size={19} />}
             </button>
-          ) : (
-            <kbd className="mr-2 hidden rounded border border-[#466069] px-1.5 text-xs sm:pointer-fine:block">/</kbd>
           )}
         </div>
-        {onToggleMobileControls && (
-          <button
-            type="button"
-            onClick={() => {
-              setIsOpen(false);
-              onToggleMobileControls();
-            }}
-            aria-label="Toggle map and relief controls"
-            aria-expanded={mobileControlsOpen}
-            className="grid size-11 shrink-0 place-items-center rounded-lg bg-[#10232b] shadow-md aria-expanded:text-[#efb574] sm:hidden"
-          >
-            {mobileControlsOpen ? <X size={19} /> : <SlidersHorizontal size={19} />}
-          </button>
-        )}
       </div>
       {browsing && onSelectPreset && (
         <ExploreBrowser

@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { FieldProps } from "./FieldTools";
-import { Ruler, ChartNoAxesCombined, ExternalLink, HelpCircle, Layers, X } from "lucide-react";
+import { Check, Ruler, ChartNoAxesCombined, ExternalLink, HelpCircle, Layers, X } from "lucide-react";
 import {
   getActiveContourInterval,
   METERS_TO_FEET,
@@ -192,7 +192,7 @@ export const ControlsPanel = memo(function ControlsPanel({
     <aside
       key={mobileOpen ? "sheet" : "toolbar"}
       aria-label="Map controls"
-      className={`pointer-events-none w-full transition-transform duration-200 ease-out sm:w-[285px] md:w-[320px] ${mobileOpen ? "block" : "hidden sm:block"}`}
+      className={`map-instrument pointer-events-none w-full rounded-t-xl sm:rounded-md transition-transform duration-200 ease-out sm:w-[285px] md:w-[320px] ${mobileOpen ? "block" : "hidden sm:block"}`}
     >
       {mobileOpen && (
         <div
@@ -232,7 +232,7 @@ export const ControlsPanel = memo(function ControlsPanel({
           <span className="h-1 w-12 rounded-full bg-(--ash)" />
         </div>
       )}
-      <div className="pointer-events-auto flex items-center gap-1 bg-(--ink-surface) px-2 text-sm font-medium text-(--bone) sm:rounded-lg sm:shadow-md">
+      <div className="pointer-events-auto flex items-center gap-1 bg-(--ink-surface) px-2 text-sm font-medium text-(--bone) sm:rounded-md">
         {tools.map(({ name, icon: Icon }, index) => (
           <button
             key={name}
@@ -246,7 +246,7 @@ export const ControlsPanel = memo(function ControlsPanel({
               setActive(name);
               setShowTips(false);
             }}
-            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 border-b-2 border-transparent text-[13px] hover:bg-white/5 aria-expanded:border-(--ochre) aria-expanded:text-(--ochre) sm:min-h-12"
+            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 border-b-2 border-transparent text-[13px] hover:bg-black/5 aria-expanded:border-(--ochre) aria-expanded:text-(--ochre) sm:min-h-12"
           >
             <Icon className="hidden min-[380px]:block" size={16} aria-hidden="true" />
             {name}
@@ -266,15 +266,15 @@ export const ControlsPanel = memo(function ControlsPanel({
           key={panel}
           id={panelId}
           aria-label={panel}
-          className="pointer-events-auto flex max-h-[min(58dvh,calc(100dvh-128px))] flex-col border-x border-[#40565c] bg-[#10232b] pb-[env(safe-area-inset-bottom)] text-[13px] leading-5 text-[#b4c4c5] sm:mt-2 sm:max-h-[calc(100dvh-100px)] sm:rounded-lg sm:border sm:pb-0"
+          className="pointer-events-auto flex max-h-[min(58dvh,calc(100dvh-128px))] flex-col border-t border-(--ink-hairline) pb-[env(safe-area-inset-bottom)] text-[13px] leading-5 text-(--ash) sm:max-h-[calc(100dvh-100px)] sm:pb-0"
         >
-          <div className="flex shrink-0 items-center gap-1 border-b border-[#40565c] px-2">
-            <h2 className="ml-1.5 flex-1 font-serif text-xl text-(--bone)">{panel}</h2>
+          <div className="flex shrink-0 items-center gap-1 border-b border-(--ink-hairline) px-2">
+            <h2 className="ml-1.5 flex-1 text-base font-bold text-(--bone)">{panel}</h2>
             <button
               type="button"
               aria-expanded={showTips}
               onClick={() => setShowTips(!showTips)}
-              className="flex min-h-11 items-center gap-1 rounded-md px-2 hover:text-[#f4efdf] aria-expanded:text-[#efb574] sm:min-h-10"
+              className="flex min-h-11 items-center gap-1 rounded-md px-2 hover:text-(--bone) aria-expanded:text-(--ochre) sm:min-h-10"
             >
               <HelpCircle size={15} /> Guide
             </button>
@@ -282,33 +282,33 @@ export const ControlsPanel = memo(function ControlsPanel({
               type="button"
               onClick={close}
               aria-label="Close map controls"
-              className="hidden size-9 place-items-center rounded-md hover:text-[#f4efdf] sm:grid"
+              className="hidden size-9 place-items-center rounded-md hover:text-(--bone) sm:grid"
             >
               <X size={17} />
             </button>
           </div>
           <div
             key={String(showTips)}
-            className="divide-y divide-[#40565c] overflow-y-auto overscroll-contain"
+            className="divide-y divide-(--ink-hairline) overflow-y-auto overscroll-contain"
           >
             {showTips && (
               <div className="px-3.5 py-3">
-                <ul className="space-y-1.5 text-[#b4c4c5]">
+                <ul className="space-y-1.5 text-(--ash)">
                   <li>
-                    <span className="font-medium text-[#f4efdf]">Select a province or place</span>{" "}
+                    <span className="font-medium text-(--bone)">Select a province or place</span>{" "}
                     to see its boundary. Choose Color map to distinguish cities, districts, or barangays.
                   </li>
                   <li>
-                    <span className="font-medium text-[#f4efdf]">Barangays mode</span> shows only
+                    <span className="font-medium text-(--bone)">Barangays mode</span> shows only
                     official PSA barangays (no subdivisions or puroks).
                   </li>
                   <li>
-                    <span className="font-medium text-[#f4efdf]">Double-click or double-tap</span> to
+                    <span className="font-medium text-(--bone)">Double-click or double-tap</span> to
                     hold its elevation &amp; sea distance, then select Street to open Street View
                     directly.
                   </li>
                   <li>
-                    <span className="font-medium text-[#f4efdf]">Live GPS</span> tracks your
+                    <span className="font-medium text-(--bone)">Live GPS</span> tracks your
                     position and detects your current barangay.
                   </li>
                 </ul>
@@ -337,7 +337,7 @@ export const ControlsPanel = memo(function ControlsPanel({
                   />
                 </div>
                 {/* Layer checklist */}
-                <div className="px-3.5 py-2.5">
+                <div className="px-2 py-2">
                   <div className="space-y-0.5">
                     <LayerRow
                       label="3D terrain"
@@ -392,8 +392,8 @@ export const ControlsPanel = memo(function ControlsPanel({
                 {/* Vertical Exaggeration */}
                 <div className="px-3.5 py-3">
                   <div className="mb-2 flex items-baseline justify-between">
-                    <span className="font-medium text-[#b4c4c5]">Terrain height</span>
-                    <span className="font-semibold tabular-nums text-[#efb574]">
+                    <span className="font-medium text-(--ash)">Terrain height</span>
+                    <span className="font-semibold tabular-nums text-(--ochre)">
                       {exaggeration.toFixed(1)}×
                     </span>
                   </div>
@@ -407,10 +407,10 @@ export const ControlsPanel = memo(function ControlsPanel({
                       disabled={!showTerrain}
                       onChange={(e) => onChangeExaggeration(Number.parseFloat(e.target.value))}
                       aria-label="3D vertical exaggeration"
-                      className="h-11 accent-[#efb574] sm:h-7 w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
+                      className="h-11 accent-(--ochre) sm:h-7 w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
                     />
                   </div>
-                  <div className="mt-1.5 flex justify-between tabular-nums text-[#b4c4c5]">
+                  <div className="mt-1.5 flex justify-between tabular-nums text-(--ash)">
                     <span>1.0× True</span>
                     <span>1.5×</span>
                     <span>2.0×</span>
@@ -421,8 +421,8 @@ export const ControlsPanel = memo(function ControlsPanel({
                 {/* Place Labels balanced 2x2 selector (All / Provinces / Cities / Barangays) */}
                 <div className="px-3.5 py-3">
                   <div className="mb-1.5 flex items-center justify-between">
-                    <span className="font-medium text-[#b4c4c5]">Place labels</span>
-                    <span className="font-medium text-[#efb574]">
+                    <span className="font-medium text-(--ash)">Place labels</span>
+                    <span className="font-medium text-(--ochre)">
                       {placeLabelsMode === "provinces"
                         ? "83 provinces"
                         : placeLabelsMode === "cities"
@@ -444,14 +444,14 @@ export const ControlsPanel = memo(function ControlsPanel({
                       ["barangays", "Barangays"],
                     ]}
                   />
-                  <div className="mt-1.5 flex items-center justify-between gap-2 leading-snug text-[#b4c4c5]">
+                  <div className="mt-1.5 flex items-center justify-between gap-2 leading-snug text-(--ash)">
                     {placeLabelsMode === "provinces" ? (
                       <>
                         <span>All provinces shown at full zoom out</span>
                         <button
                           type="button"
                           onClick={onFitAllProvinces}
-                          className="min-h-11 shrink-0 font-medium text-[#efb574] underline-offset-2 hover:underline"
+                          className="min-h-11 shrink-0 font-medium text-(--ochre) underline-offset-2 hover:underline"
                         >
                           Fit all
                         </button>
@@ -469,7 +469,7 @@ export const ControlsPanel = memo(function ControlsPanel({
                           <button
                             type="button"
                             onClick={onZoomToBarangays}
-                            className="min-h-11 shrink-0 font-medium text-[#efb574] underline-offset-2 hover:underline"
+                            className="min-h-11 shrink-0 font-medium text-(--ochre) underline-offset-2 hover:underline"
                           >
                             Zoom in
                           </button>
@@ -483,7 +483,7 @@ export const ControlsPanel = memo(function ControlsPanel({
                       <span>Select a place to see its boundary</span>
                     )}
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-[#f4efdf]/8 pt-2 text-[#b4c4c5]">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-(--bone)/8 pt-2 text-(--ash)">
                     {(
                       [
                         { label: "Province", color: MAP_PLACE_LABEL_COLORS.province },
@@ -495,7 +495,7 @@ export const ControlsPanel = memo(function ControlsPanel({
                     ).map((entry) => (
                       <span key={entry.label} className="inline-flex items-center gap-1">
                         <span
-                          className="h-1.5 w-1.5 shrink-0 rounded-full"
+                          className="size-2 shrink-0 rounded-full ring-1 ring-slate-500"
                           style={{ backgroundColor: entry.color }}
                           aria-hidden="true"
                         />
@@ -508,8 +508,8 @@ export const ControlsPanel = memo(function ControlsPanel({
             ) : (
               <div className="px-3.5 py-3">
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="font-medium text-[#b4c4c5]">Overlay</span>
-                  <span className="font-medium text-[#efb574]">
+                  <span className="font-medium text-(--ash)">Overlay</span>
+                  <span className="font-medium text-(--ochre)">
                     {analysisMode === "flood"
                       ? floodSubMode === "rise"
                         ? "Inundation sim"
@@ -534,7 +534,7 @@ export const ControlsPanel = memo(function ControlsPanel({
 
                 {/* Contextual Flood-Aware sub-controls */}
                 {analysisMode === "flood" && (
-                  <div className="mt-2.5 space-y-2.5 border-t border-[#f4efdf]/8 pt-2.5">
+                  <div className="mt-2.5 space-y-2.5 border-t border-(--bone)/8 pt-2.5">
                     <Choices
                       label="Flood mode"
                       hideLabel
@@ -549,11 +549,11 @@ export const ControlsPanel = memo(function ControlsPanel({
                     {floodSubMode === "rise" ? (
                       <div className="space-y-2">
                         <div className="flex items-baseline justify-between">
-                          <span className="text-[#b4c4c5]">Water level</span>
-                          <span className="font-semibold tabular-nums text-[#efb574]">
+                          <span className="text-(--ash)">Water level</span>
+                          <span className="font-semibold tabular-nums text-(--ochre)">
                             +{floodDepthMeters.toFixed(1)} m
                             {unit === "ft" && (
-                              <span className="ml-1 font-normal text-[#b4c4c5]">
+                              <span className="ml-1 font-normal text-(--ash)">
                                 ({(floodDepthMeters * METERS_TO_FEET).toFixed(1)} ft)
                               </span>
                             )}
@@ -569,9 +569,9 @@ export const ControlsPanel = memo(function ControlsPanel({
                             onChangeFloodDepthMeters(Number.parseFloat(e.target.value));
                           }}
                           aria-label="Simulated flood water level in meters"
-                          className="h-11 accent-[#efb574] sm:h-7 w-full cursor-pointer"
+                          className="h-11 accent-(--ochre) sm:h-7 w-full cursor-pointer"
                         />
-                        <div className="grid grid-cols-2 gap-0.5 rounded-md border border-[#40565c] p-0.5">
+                        <div className="grid grid-cols-2 gap-0.5 rounded-md border border-(--ink-hairline) p-0.5">
                           {FLOOD_WATER_PRESETS.map((preset) => {
                             const isSelected =
                               Math.abs(floodDepthMeters - preset.depthMeters) < 0.05;
@@ -584,8 +584,8 @@ export const ControlsPanel = memo(function ControlsPanel({
                                 title={`${preset.label} — ${preset.caption}`}
                                 className={`min-h-11 rounded-md py-1 text-center transition-colors ${
                                   isSelected
-                                    ? "bg-[#f4efdf] text-[#10232b]"
-                                    : "text-[#b4c4c5] hover:text-[#f4efdf]"
+                                    ? "bg-(--bone) text-(--ink-surface)"
+                                    : "text-(--ash) hover:text-(--bone)"
                                 }`}
                               >
                                 <span className="block font-semibold tabular-nums">
@@ -593,7 +593,7 @@ export const ControlsPanel = memo(function ControlsPanel({
                                 </span>
                                 <span
                                   className={`block ${
-                                    isSelected ? "text-[#10232b]/70" : "text-[#b4c4c5]"
+                                    isSelected ? "text-(--ink-surface)/70" : "text-(--ash)"
                                   }`}
                                 >
                                   {preset.caption.split("/")[0]}
@@ -610,7 +610,7 @@ export const ControlsPanel = memo(function ControlsPanel({
                                 "linear-gradient(90deg, rgba(76,214,236,0.75) 0%, rgba(36,152,232,0.88) 45%, rgba(30,84,206,0.92) 78%, rgba(26,38,136,0.95) 100%)",
                             }}
                           />
-                          <div className="mt-1 flex justify-between tabular-nums text-[#b4c4c5]">
+                          <div className="mt-1 flex justify-between tabular-nums text-(--ash)">
                             <span>Shallow</span>
                             <span>Moderate</span>
                             <span>Deep</span>
@@ -624,12 +624,12 @@ export const ControlsPanel = memo(function ControlsPanel({
                           <span className="bg-[#ea6824]/85" />
                           <span className="bg-[#dc3030]/90" />
                         </div>
-                        <div className="grid grid-cols-3 text-center text-[#b4c4c5]">
+                        <div className="grid grid-cols-3 text-center text-(--ash)">
                           <span className="text-left">Low</span>
                           <span>Medium</span>
                           <span className="text-right">High</span>
                         </div>
-                        <p className="leading-snug text-[#b4c4c5]">
+                        <p className="leading-snug text-(--ash)">
                           Multi-scale valley confinement &amp; ≤3.5 m tidal flats (30 m DEM)
                         </p>
                       </div>
@@ -641,12 +641,12 @@ export const ControlsPanel = memo(function ControlsPanel({
                     />
 
                     <div className="space-y-1">
-                      <p className="leading-snug text-[#b4c4c5]">{FLOOD_DISCLAIMER}</p>
+                      <p className="leading-snug text-(--ash)">{FLOOD_DISCLAIMER}</p>
                       <a
                         href={UP_NOAH_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center gap-1 font-medium text-[#efb574] underline-offset-2 hover:underline"
+                        className="inline-flex min-h-11 items-center gap-1 font-medium text-(--ochre) underline-offset-2 hover:underline"
                       >
                         <span>Check official UP NOAH</span>
                         <ExternalLink className="h-2.5 w-2.5" />
@@ -657,9 +657,9 @@ export const ControlsPanel = memo(function ControlsPanel({
 
                 {/* Contextual Temp / Heat Index (Elevation Model) sub-controls */}
                 {analysisMode === "heat" && (
-                  <div className="mt-2.5 space-y-2.5 border-t border-[#f4efdf]/8 pt-2.5">
+                  <div className="mt-2.5 space-y-2.5 border-t border-(--bone)/8 pt-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#b4c4c5]">Elevation Model</span>
+                      <span className="text-(--ash)">Elevation Model</span>
                       <Choices
                         label="Temperature unit"
                         hideLabel
@@ -680,7 +680,7 @@ export const ControlsPanel = memo(function ControlsPanel({
                             "linear-gradient(90deg, #3670b0 0%, #4aa29e 22%, #7eb272 42%, #deb854 60%, #e8843a 76%, #dc4c36 90%, #b22244 100%)",
                         }}
                       />
-                      <div className="mt-1 flex justify-between tabular-nums text-[#b4c4c5]">
+                      <div className="mt-1 flex justify-between tabular-nums text-(--ash)">
                         <span>{formatTemperature(16, tempUnit, 0)}</span>
                         <span>{formatTemperature(26, tempUnit, 0)}</span>
                         <span>{formatTemperature(34, tempUnit, 0)}</span>
@@ -693,7 +693,7 @@ export const ControlsPanel = memo(function ControlsPanel({
                       onChange={onChangeOverlayOpacity}
                     />
 
-                    <p className="leading-snug text-[#b4c4c5]">
+                    <p className="leading-snug text-(--ash)">
                       Live Open-Meteo point air temp + PAGASA Heat Index with −6.5°C/km elevation
                       cooling (not satellite surface heat).
                     </p>
@@ -726,7 +726,7 @@ function Choices<T extends string>({
     <fieldset>
       <legend className={hideLabel ? "sr-only" : "mb-1.5 font-medium"}>{label}</legend>
       <div
-        className={`grid gap-0.5 rounded-md border border-[#40565c] p-0.5 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}
+        className={`grid gap-0.5 rounded-md bg-(--recess) p-0.5 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}
       >
         {options.map(([id, text]) => (
           <label key={id} className="cursor-pointer">
@@ -737,7 +737,7 @@ function Choices<T extends string>({
               checked={id === value}
               onChange={() => onChange(id)}
             />
-            <span className="flex min-h-11 min-w-11 items-center justify-center rounded-md px-0.5 font-medium hover:bg-white/5 peer-checked:bg-[#f4efdf] peer-checked:text-[#10232b] peer-focus-visible:outline-2 peer-focus-visible:outline-[#efb574] sm:min-h-8">
+            <span className="flex min-h-11 min-w-11 items-center justify-center rounded-md px-0.5 font-medium hover:bg-black/5 peer-checked:bg-white peer-checked:text-(--ochre) peer-checked:font-bold peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-(--ochre) sm:min-h-8">
               {text}
             </span>
           </label>
@@ -757,8 +757,8 @@ function OverlayOpacitySlider({
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between">
-        <span className="text-[#b4c4c5]">Overlay opacity</span>
-        <span className="font-medium tabular-nums text-[#b4c4c5]">{Math.round(value * 100)}%</span>
+        <span className="text-(--ash)">Overlay opacity</span>
+        <span className="font-medium tabular-nums text-(--ash)">{Math.round(value * 100)}%</span>
       </div>
       <input
         type="range"
@@ -768,7 +768,7 @@ function OverlayOpacitySlider({
         value={value}
         onChange={(e) => onChange(Number.parseFloat(e.target.value))}
         aria-label="Analysis overlay opacity"
-        className="h-11 accent-[#efb574] sm:h-7 w-full cursor-pointer"
+        className="h-11 accent-(--ochre) sm:h-7 w-full cursor-pointer"
       />
     </div>
   );
@@ -786,17 +786,17 @@ function LayerRow({ label, meta, title, checked, onToggle }: LayerRowProps) {
   return (
     <button
       type="button"
-      role="switch"
+      role="checkbox"
       aria-checked={checked}
       title={title}
       onClick={onToggle}
-      className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-[#f4efdf]/[0.05] active:bg-[#f4efdf]/[0.09] sm:min-h-9"
+      className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-(--bone)/[0.05] active:bg-(--bone)/[0.09] sm:min-h-9"
     >
-      <span className="flex-1 font-medium text-(--bone)">{label}</span>
-      <span className="text-xs tabular-nums text-(--ash)">{meta}</span>
-      <span aria-hidden="true" className={`flex h-5 w-8 items-center rounded-full p-1 ${checked ? "bg-(--ochre)" : "bg-[#536a72]"}`}>
-        <span className={`size-3 rounded-full transition-transform ${checked ? "translate-x-3 bg-(--ink-bg)" : "bg-white"}`} />
+      <span aria-hidden="true" className={`grid size-4 place-items-center rounded-[3px] border ${checked ? "border-(--ochre) bg-(--ochre) text-white" : "border-(--ink-hairline-strong)"}`}>
+        {checked && <Check size={13} strokeWidth={3} />}
       </span>
+      <span className="flex-1 font-medium text-(--bone)">{label}</span>
+      {meta !== "On" && meta !== "Off" && <span className="text-xs tabular-nums text-(--ash)">{meta}</span>}
     </button>
   );
 }
