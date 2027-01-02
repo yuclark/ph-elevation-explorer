@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { FieldProps } from "./FieldTools";
-import { Check, Ruler, ChartNoAxesCombined, ExternalLink, HelpCircle, Layers, X } from "lucide-react";
+import { Check, ExternalLink, HelpCircle, X } from "lucide-react";
 import {
   getActiveContourInterval,
   METERS_TO_FEET,
@@ -28,13 +28,9 @@ export type { PlaceLabelsMode };
 
 const FieldTools = dynamic(() => import("./FieldTools").then(m => m.FieldTools), { loading: () => <p className="p-4">Loading tools…</p> });
 
-const tools = [
-  { name: "Layers", icon: Layers },
-  { name: "Tools", icon: Ruler },
-  { name: "Analysis", icon: ChartNoAxesCombined },
-] as const;
+const tools = ["Layers", "Tools", "Analysis"] as const;
 
-type Tool = (typeof tools)[number]["name"];
+type Tool = (typeof tools)[number];
 
 interface ControlsPanelProps {
   field: FieldProps;
@@ -192,7 +188,7 @@ export const ControlsPanel = memo(function ControlsPanel({
     <aside
       key={mobileOpen ? "sheet" : "toolbar"}
       aria-label="Map controls"
-      className={`map-instrument pointer-events-none w-full rounded-t-xl sm:rounded-md transition-transform duration-200 ease-out sm:w-[285px] md:w-[320px] ${mobileOpen ? "block" : "hidden sm:block"}`}
+      className={`map-instrument atlas-tools pointer-events-none w-full rounded-t-xl sm:rounded-md transition-transform duration-200 ease-out sm:w-[285px] md:w-[320px] ${mobileOpen ? "block" : "hidden sm:block"}`}
     >
       {mobileOpen && (
         <div
@@ -232,8 +228,8 @@ export const ControlsPanel = memo(function ControlsPanel({
           <span className="h-1 w-12 rounded-full bg-(--ash)" />
         </div>
       )}
-      <div className="pointer-events-auto flex items-center gap-1 bg-(--ink-surface) px-2 text-sm font-medium text-(--bone) sm:rounded-md">
-        {tools.map(({ name, icon: Icon }, index) => (
+      <div className="pointer-events-auto flex items-center gap-1 bg-(--ink-surface) px-2 text-sm font-normal text-(--bone) sm:rounded-md">
+        {tools.map((name, index) => (
           <button
             key={name}
             ref={index === 0 ? firstButton : undefined}
@@ -246,9 +242,8 @@ export const ControlsPanel = memo(function ControlsPanel({
               setActive(name);
               setShowTips(false);
             }}
-            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 border-b-2 border-transparent text-[13px] hover:bg-white/10 aria-expanded:border-(--ochre) aria-expanded:text-(--ochre) sm:min-h-11"
+            className="flex min-h-11 flex-1 items-center justify-center border-b-2 border-transparent hover:bg-white/10 aria-expanded:border-(--ochre) aria-expanded:text-(--ochre) lg:min-h-14"
           >
-            <Icon className="hidden min-[380px]:block" size={16} aria-hidden="true" />
             {name}
           </button>
         ))}
