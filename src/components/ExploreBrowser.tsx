@@ -101,7 +101,7 @@ export function ExploreBrowser({ unit, onVisit, onChoose, onOverview, onClose }:
             }}>
             <Play size={18} className="shrink-0 text-(--ochre)" />
             <span>
-              <span className="block font-serif text-lg">{fil ? route.titleFil : route.titleEn}</span>
+              <span className="block font-semibold text-base">{fil ? route.titleFil : route.titleEn}</span>
               <span className="text-xs leading-5 text-(--ash)">{fil ? route.subtitleFil : route.subtitleEn}</span>
             </span>
           </button>
@@ -112,7 +112,7 @@ export function ExploreBrowser({ unit, onVisit, onChoose, onOverview, onClose }:
             <div key={place.id} className="flex items-center border-b border-(--ink-hairline) pr-1">
               <button className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-[#213942]" onClick={() => onChoose(place)}>
                 <span>
-                  <span className="block font-serif text-[17px]">{place.shortName}</span>
+                  <span className="block font-semibold text-base">{place.shortName}</span>
                   <span className="text-xs text-(--ash)">{place.region}</span>
                 </span>
                 <span className="text-[13px] text-(--ochre) tabular-nums">{formatElevation(place.elevationMeters, unit)}</span>
@@ -164,7 +164,7 @@ function ExplorePlayer({ tour, locale, onVisit }: { tour: GuidedTour; locale: Lo
         <span className="shrink-0 tabular-nums">{index + 1} / {tour.stops.length}</span>
       </div>
       <div aria-live="polite" aria-atomic="true">
-        <h2 className="my-1 font-serif text-xl">{getDestinationById(stop.destinationId)?.shortName}</h2>
+        <h2 className="my-1 font-semibold text-xl">{getDestinationById(stop.destinationId)?.shortName}</h2>
         <p className="text-[13px] leading-5 text-(--ash)">{fil ? stop.narrationFil : stop.narrationEn}</p>
       </div>
       <div className="mt-3 flex items-center justify-between">
