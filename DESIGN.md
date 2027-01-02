@@ -11,15 +11,15 @@ Use the national shoreline for orientation at startup, offline and on place page
 | Element | Treatment |
 | --- | --- |
 | Water and background | Marine #071c2b |
-| Instruments | #10232b with a single #40565c edge |
-| Text | Ivory #f4efdf and secondary #b4c4c5 |
-| Measurements and selection | Brass #efb574 with text or geometry indicating state |
+| Search, controls and readings | White surface, charcoal text, slate secondary text, pale gray rules |
+| Active controls | Survey blue oklch(48% 0.15 252) with a check, underline or selection fill |
+| Other overlays | Marine #10232b, ivory #f4efdf and brass #efb574 |
 | Place titles | Lora, 17–26 px on the map and up to 60 px on a place page |
 | Controls | Plus Jakarta Sans, 13–16 px |
 | Coordinates and samples | DM Mono or tabular numbers, 12–14 px |
 | Spacing | 4 px base, 12–20 px insets, 6 px controls and 10 px panels |
 
-Keep the masthead directly on the map. Use an ivory search field at the upper left, a dark toolbar at the upper right and live readings at the lower left. Reserve brass for active states and primary actions. Place names use Lora. Layer switches show state by position and color.
+Use a compact survey sheet layout. Join the Lora wordmark and search field with one rule. Pair tabular elevation and coast readings on a common baseline. Align layer checkboxes on the left and zoom thresholds on the right. Keep the toolbar attached to the open panel.
 
 A place opens with its boundary and a short summary. Let readers browse subdivisions and turn on colors independently. On phones the index takes priority over readings while open. Keep the map visible above the tools sheet and provide both a close button and a drag handle. Replace the live readings with the active survey. Keep the graph cursor synchronized with a single marker on the terrain.
 
