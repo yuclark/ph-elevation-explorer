@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Mono, Lora, Plus_Jakarta_Sans } from "next/font/google";
+import { DM_Mono, Lora, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const sourceSans = Source_Sans_3({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "variable",
   variable: "--font-sans",
   display: "swap",
 });
@@ -51,7 +51,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakarta.variable} ${dmMono.variable} ${lora.variable} dark`}
+      className={`${sourceSans.variable} ${dmMono.variable} ${lora.variable} dark`}
     >
       <head>
         <link rel="preconnect" href="https://server.arcgisonline.com" crossOrigin="anonymous" />

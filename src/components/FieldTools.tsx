@@ -98,14 +98,14 @@ export function FieldTools({ map, title, place, unit, start, close }: FieldProps
       <p role="status" className="px-2">{message}</p>
     </div>
     <div className="space-y-2 p-4">
-      <h3 className="font-serif text-lg text-(--bone)">{place?.name ?? "Local statistics"}</h3>
+      <h3 className="font-semibold text-lg text-(--bone)">{place?.name ?? "Local statistics"}</h3>
       {place && !place.isApproximate ? <LocalReport key={place.id} place={place} unit={unit} /> :
         <p>Select a city, municipality or barangay on the map to sample its terrain.</p>}
     </div>
     <div className="p-4"><Offline /></div>
     <div className="p-4" lang={fil ? "fil" : "en"}>
       <button className="float-right min-h-8 text-(--ochre)" onClick={() => setFil(!fil)}>{fil ? "English" : "Filipino"}</button>
-      <h3 className="mb-2 font-serif text-lg leading-8 text-(--bone)">{fil ? "Mga sanggunian" : "Data & methods"}</h3>
+      <h3 className="mb-2 font-semibold text-lg leading-8 text-(--bone)">{fil ? "Mga sanggunian" : "Data & methods"}</h3>
       {ATLAS_METHODOLOGIES.map(m => <details key={m.id} className="py-1">
         <summary className="cursor-pointer py-1 text-(--bone)">{fil ? m.titleFil : m.titleEn}</summary>
         <p className="my-2 text-xs text-(--ochre)">{m.source} · {m.resolution}</p>

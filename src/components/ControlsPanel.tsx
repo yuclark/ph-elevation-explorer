@@ -261,7 +261,7 @@ export const ControlsPanel = memo(function ControlsPanel({
           key={panel}
           id={panelId}
           aria-label={panel}
-          className="pointer-events-auto flex max-h-[min(58dvh,calc(100dvh-128px))] flex-col border-t border-(--ink-hairline) pb-[env(safe-area-inset-bottom)] text-[13px] leading-5 text-(--ash) sm:max-h-[calc(100dvh-100px)] sm:pb-0"
+          className="pointer-events-auto flex max-h-[min(58dvh,calc(100dvh-128px))] flex-col border-t border-(--ink-hairline) pb-[env(safe-area-inset-bottom)] text-sm leading-5 text-(--ash) sm:max-h-[calc(100dvh-100px)] sm:pb-0"
         >
           <div className="flex shrink-0 items-center gap-1 border-b border-(--ink-hairline) px-2">
             <h2 className="ml-1.5 flex-1 text-base font-bold text-(--bone)">{panel}</h2>
@@ -311,7 +311,7 @@ export const ControlsPanel = memo(function ControlsPanel({
             )}
             {panel === "Tools" ? <FieldTools {...field} close={close} /> : panel === "Layers" ? (
               <>
-                <div className="grid grid-cols-2 gap-2 px-3 py-3 text-xs md:text-[13px]">
+                <div className="grid grid-cols-2 gap-2 px-3 py-3 text-sm">
                   <Choices
                     label="Map style"
                     value={basemap}
