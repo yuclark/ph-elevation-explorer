@@ -88,6 +88,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, canvas:focus-visib
   }
 }
 
+canvas.maplibregl-canvas:focus-visible { outline-color: #92dcc6 !important; }
+
 /* Precision hairline range slider */
 .relief-slider {
   -webkit-appearance: none;
@@ -212,7 +214,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, canvas:focus-visib
   margin-inline: 0 !important;
   background: var(--ink-surface) !important;
   border: 1px solid var(--ink-hairline);
-  border-radius: 10px !important;
+  border-radius: 6px !important;
   overflow: hidden;
   box-shadow: none !important;
 }
@@ -236,7 +238,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, canvas:focus-visib
   max-width: 100%;
 }
 @media (min-width: 1024px) {
-  .maplibregl-ctrl-bottom-left { right: 78px; max-width: calc(100vw - 470px); }
+  .maplibregl-ctrl-bottom-left { right: 78px; max-width: calc(100vw - 560px); }
 }
 .maplibregl-ctrl-bottom-left .maplibregl-ctrl.maplibregl-ctrl-attrib {
   margin: 0;
@@ -277,19 +279,52 @@ button:focus-visible, a:focus-visible, summary:focus-visible, canvas:focus-visib
 /* Leave the map visible behind the collection index, including short screens. */
 main:has(#explore-browser) [aria-label="Map readings"] { display: none; }
 
-/* Local light palette for the map instruments over either basemap. */
-.map-instrument {
-  color-scheme: light;
-  --ink-surface: white;
-  --ink-hairline: oklch(89% 0.01 245);
-  --ink-hairline-strong: oklch(58% 0.025 245);
-  --bone: oklch(25% 0.022 245);
-  --ash: oklch(45% 0.026 245);
-  --ochre: oklch(48% 0.15 252);
-  --recess: oklch(95% 0.008 245);
+/* Keep the controls distinct from the water without obscuring the relief. */
+.map-instrument, .atlas-actions, .maplibregl-ctrl-group {
+  --ink-surface: #142b39;
+  --ink-hairline: #35505e;
+  --ink-hairline-strong: #8099a5;
+  --bone: #f2f6f8;
+  --ash: #b2c6d0;
+  --ochre: #92dcc6;
+  --recess: #0b202d;
   color: var(--bone);
   background: var(--ink-surface);
-  box-shadow: 0 1px 5px rgb(0 0 0 / 22%);
+  border: 1px solid var(--ink-hairline);
+}
+
+@media (min-width: 1024px) {
+  .atlas-search {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    align-items: center;
+    padding-inline: 14px 4px;
+  }
+  .atlas-search > header { display: contents; }
+  .atlas-search > header button { grid-column: 3; grid-row: 1; }
+  .atlas-search > div {
+    margin-inline: 14px 4px;
+    border-left: 1px solid var(--ink-hairline);
+  }
+  .atlas-readings[data-analysis="off"] {
+    display: grid;
+    grid-template-columns: 1fr 128px;
+    align-items: center;
+    padding-right: 4px;
+    column-gap: 16px;
+  }
+  .atlas-readings[data-analysis="off"] > :last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    grid-template-columns: 1fr;
+    border-top: 0;
+    border-left: 1px solid var(--ink-hairline);
+    padding-left: 4px;
+  }
+  .atlas-readings[data-analysis="off"] > :last-child button {
+    justify-content: start;
+    padding-left: 12px;
+  }
 }
 
 .map-instrument * {

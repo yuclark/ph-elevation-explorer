@@ -219,13 +219,13 @@ export const SearchBar = memo(function SearchBar({
       }}
       className="pointer-events-auto relative w-full text-[#f4efdf]"
     >
-      <div className="map-instrument rounded-md">
-        <div className="flex border-b border-(--ink-hairline) pl-3 pr-1 min-h-11 items-center justify-between gap-1">
+      <div className="map-instrument atlas-search rounded-md">
+        <header className="flex border-b border-(--ink-hairline) pl-3 pr-1 min-h-11 items-center justify-between gap-1">
           <h1 className="flex items-center gap-2 font-serif text-[19px] leading-none font-semibold tracking-tight sm:text-[21px]">
             <svg viewBox="0 0 40 34" className="w-7 shrink-0" aria-hidden="true">
               <circle cx="28" cy="8" r="5" fill="var(--ochre)" />
               <path d="M1 27 15 4l9 15 5-6 10 14H1Z" fill="currentColor" />
-              <path d="m15 10-1 9-8 8h9l5-8Zm14 8-2 6-5 3h13Z" fill="white" />
+              <path d="m15 10-1 9-8 8h9l5-8Zm14 8-2 6-5 3h13Z" fill="var(--ink-surface)" />
               <path d="M5 31h30" stroke="var(--ochre)" strokeWidth="2" />
             </svg>
             Mga Lupain
@@ -244,15 +244,15 @@ export const SearchBar = memo(function SearchBar({
                 setExploring(true);
                 setHighlightedIndex(-1);
               }}
-              className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-(--ochre) hover:bg-(--recess) aria-expanded:bg-(--recess)"
+              className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-(--bone) hover:bg-(--recess) aria-expanded:bg-(--recess)"
             >
-              <Compass size={17} /> Explore
+              <Compass className="text-(--ochre)" size={17} /> Explore
             </button>
           )}
-        </div>
+        </header>
 
         <div className="flex gap-2">
-          <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-b-md pl-3 text-(--ash) focus-within:inset-ring-2 focus-within:inset-ring-(--ochre)">
+          <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-b-md lg:rounded-none pl-3 text-(--ash) focus-within:inset-ring-2 focus-within:inset-ring-(--ochre)">
             {isLoading ? <Loader2 size={17} className="shrink-0 animate-spin" /> : <Search size={17} className="shrink-0" />}
             <input
               ref={inputRef}
@@ -277,7 +277,7 @@ export const SearchBar = memo(function SearchBar({
               onKeyDown={handleKeyDown}
               placeholder="Search the Philippines"
               aria-label="Search Philippine locations"
-              className="min-w-0 flex-1 bg-transparent text-base text-[#10232b] placeholder:text-[#47606a] focus:outline-none sm:text-[15px] [&::-webkit-search-cancel-button]:hidden"
+              className="min-w-0 flex-1 bg-transparent text-base text-(--bone) placeholder:text-(--ash) focus:outline-none sm:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
             {displayQuery ? (
               <button
@@ -287,7 +287,7 @@ export const SearchBar = memo(function SearchBar({
                   inputRef.current?.focus();
                 }}
                 aria-label="Clear search"
-                className="grid size-11 shrink-0 place-items-center hover:text-black"
+                className="grid size-11 shrink-0 place-items-center hover:text-(--ochre)"
               >
                 <X size={17} />
               </button>
