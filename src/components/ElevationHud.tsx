@@ -118,7 +118,9 @@ export const ElevationHud = memo(function ElevationHud({
     ? null
     : formatElevation(isSea ? 0 : clampedMeters, unit).replace(/(m|ft)$/, "");
   const coast = showCoastDistance && coastIndexReady ? cursor?.coast : null;
-  const distance = coast && formatCoastDistance(coast.distanceMeters, unit).replace(/(km|mi|m|ft)$/, " $1");
+  const [distance, distanceUnit] = coast
+    ? formatCoastDistance(coast.distanceMeters, unit).split(/(km|mi|m|ft)$/)
+    : [];
   const elevationCaption = cursor?.source === "gps" ? "GPS elevation" : isSea ? "Sea level" : "Elevation";
 
   const formattedCoords = cursor
@@ -138,7 +140,7 @@ export const ElevationHud = memo(function ElevationHud({
   return (
     <section
       aria-label="Map readings"
-      className="pointer-events-auto @container w-full rounded-lg bg-(--ink-surface) px-4 shadow-md text-xs text-[#b4c4c5] tabular-nums"
+      className="map-instrument pointer-events-auto @container w-full rounded-md px-4 text-xs tabular-nums"
     >
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2 py-3">
         <div className="flex-1">
@@ -147,37 +149,37 @@ export const ElevationHud = memo(function ElevationHud({
             {showTerrain ? elevationCaption : "Map view"}
           </div>
           {showTerrain && elevation === null ? (
-            <p className="mt-1 text-sm font-medium text-[#f4efdf]">
+            <p className="mt-1 text-sm font-medium text-(--bone)">
               {cursor ? "Elevation unavailable" : (
                 <>
                   <span className="sm:pointer-fine:hidden">Tap the map to check elevation</span>
-                  <span className="hidden sm:pointer-fine:inline">Hover for elevation or double-click to pin</span>
+                  <span className="hidden sm:pointer-fine:inline">Hover to read, double-click to pin</span>
                 </>
               )}
             </p>
           ) : (
-            <p className="mt-1 font-serif text-[26px] leading-none font-medium tracking-tight whitespace-nowrap text-[#f4efdf] @min-[280px]:text-[30px]">
-              {showTerrain ? <>{elevation} <span className="text-lg font-medium text-[#efb574]">{unit}</span></> : "2D"}
+            <p className="mt-1 text-xl leading-7 font-semibold whitespace-nowrap @min-[280px]:text-[23px]">
+              {showTerrain ? <>{elevation} <span className="text-sm font-medium text-(--ash)">{unit}</span></> : "2D"}
             </p>
           )}
         </div>
         {showCoastDistance && cursor && (
-          <div className="flex-1 border-l border-[#405760] pl-3" title="Distance to nearest shoreline">
+          <div className="flex-1 border-l border-(--ink-hairline) pl-3" title="Distance to nearest shoreline">
             <div className="flex items-center gap-1.5 font-medium whitespace-nowrap">
               <Waves size={15} className="text-(--ash)" />
               {coast ? (coast.onLand ? `${coast.cardinal} coast` : "Offshore") : "Nearest coast"}
             </div>
             <p className={distance
-              ? "mt-1 text-xl leading-[26px] font-medium whitespace-nowrap text-[#f4efdf] @min-[280px]:text-[23px] @min-[280px]:leading-[30px]"
+              ? "mt-1 text-xl leading-7 font-semibold whitespace-nowrap @min-[280px]:text-[23px]"
               : "mt-1 text-sm"}>
-              {distance ?? (coastIndexReady ? "Unavailable" : "Loading…")}
+              {distance ? <>{distance} <span className="text-sm font-medium text-(--ash)">{distanceUnit}</span></> : (coastIndexReady ? "Unavailable" : "Loading…")}
             </p>
           </div>
         )}
       </div>
 
       {cursor && (
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-1 font-mono" title={formattedCoordsFull}>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-1 font-mono text-(--ash)" title={formattedCoordsFull}>
           <span>{formattedCoords}</span>
           {isLocked && onUnlock ? (
             <button
@@ -185,7 +187,7 @@ export const ElevationHud = memo(function ElevationHud({
               onClick={onUnlock}
               aria-label="Release pinned elevation"
               title="Release held point (Esc)"
-              className="-my-1 flex min-h-10 items-center gap-1 rounded-md px-1 font-sans font-medium text-[#efb574] hover:bg-white/10"
+              className="-my-1 flex min-h-10 items-center gap-1 rounded-md px-1 font-sans font-medium text-(--ochre) hover:bg-black/5"
             >
               Pinned <X size={15} />
             </button>
@@ -198,7 +200,7 @@ export const ElevationHud = memo(function ElevationHud({
       )}
 
       {analysisMode === "flood" && floodExposure && (
-        <div className="border-t border-[#405760] py-2">
+        <div className="border-t border-(--ink-hairline) py-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <div className="flex items-baseline gap-1.5">
               <span
@@ -206,7 +208,7 @@ export const ElevationHud = memo(function ElevationHud({
                 style={{ backgroundColor: floodExposure.overallColor }}
                 aria-hidden="true"
               />
-              <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-[#f4efdf]">
+              <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-(--bone)">
                 {floodExposure.inundatedAtWaterLevel
                   ? `${floodExposure.inundationDepthMeters.toFixed(1)} m`
                   : floodExposure.overallTier}
@@ -218,7 +220,7 @@ export const ElevationHud = memo(function ElevationHud({
             {weather ? (
               <span className="text-xs">
                 {weather.precipitationMmHr.toFixed(1)} mm/h ·{" "}
-                <span className="text-[#f4efdf]">{weather.rainfallAdvisory.shortLabel}</span>
+                <span className="text-(--bone)">{weather.rainfallAdvisory.shortLabel}</span>
               </span>
             ) : (
               <span className="text-xs">
@@ -236,7 +238,7 @@ export const ElevationHud = memo(function ElevationHud({
       )}
 
       {analysisMode === "heat" && (
-        <div className="border-t border-[#405760] py-2">
+        <div className="border-t border-(--ink-hairline) py-2">
           {heatSummary ? (
             <>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -246,12 +248,12 @@ export const ElevationHud = memo(function ElevationHud({
                     style={{ backgroundColor: heatSummary.category.color }}
                     aria-hidden="true"
                   />
-                  <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-[#f4efdf]">
+                  <span className="text-[14px] leading-none font-semibold tracking-[-0.015em] text-(--bone)">
                     {formatTemperature(heatSummary.heatIndexC, tempUnit, 0)}
                   </span>
                   <span className="text-xs">heat index</span>
                 </div>
-                <span className="text-xs font-medium text-[#f4efdf]">
+                <span className="text-xs font-medium text-(--bone)">
                   {heatSummary.category.label}
                 </span>
               </div>
@@ -283,12 +285,12 @@ export const ElevationHud = memo(function ElevationHud({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-1 border-t border-[#405760] py-1 text-[13px] font-medium text-[#f4efdf]">
+      <div className="grid grid-cols-2 gap-1 border-t border-(--ink-hairline) py-1 text-[13px] font-medium text-(--bone)">
         <button
           type="button"
           onClick={() => void handleCopyShareLink()}
           title="Copy shareable link"
-          className="flex min-h-10 items-center justify-center gap-2 rounded-md hover:bg-white/10 pointer-coarse:min-h-11"
+          className="flex min-h-10 items-center justify-center gap-2 rounded-md hover:bg-black/5 pointer-coarse:min-h-11"
         >
           {copiedLink ? <Check size={16} className="text-(--ash)" /> : <Link2 size={16} className="text-(--ash)" />}
           <span aria-live="polite">{copiedLink ? "Copied" : "Share"}</span>
@@ -298,9 +300,9 @@ export const ElevationHud = memo(function ElevationHud({
           onClick={onToggleStreetViewMode}
           aria-pressed={streetViewMode}
           title={isLocked ? "Open Street View at this held point" : "Open 3D Street Level & 360° Google Street View"}
-          className="flex min-h-10 items-center justify-center gap-2 rounded-md hover:bg-white/10 aria-pressed:bg-[#efb574] aria-pressed:text-[#10232b] pointer-coarse:min-h-11"
+          className="flex min-h-10 items-center justify-center gap-2 rounded-md hover:bg-black/5 aria-pressed:bg-(--ochre) aria-pressed:text-(--ink-surface) pointer-coarse:min-h-11"
         >
-          <Eye size={16} className={streetViewMode ? undefined : "text-[#efb574]"} />
+          <Eye size={16} />
           Street view
         </button>
       </div>

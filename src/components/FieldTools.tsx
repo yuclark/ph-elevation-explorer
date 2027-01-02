@@ -44,13 +44,13 @@ function LocalReport({ place, unit }: { place: ResolvedPlaceBoundary; unit: Elev
   return <div className="space-y-3">
     <dl className="grid grid-cols-[1fr_auto] gap-y-1 tabular-nums">
       {rows.map(([label, value]) => value && <div key={String(label)} className="contents">
-        <dt>{label}</dt><dd className="text-right text-[#f4efdf]">{value}</dd>
+        <dt>{label}</dt><dd className="text-right text-(--bone)">{value}</dd>
       </div>)}
     </dl>
     {heights.length ? <>
       <label className="block">Below {formatElevation(level, unit)}
-        <strong className="float-right text-[#efb574]">{heights.filter(h => h < level).length} of {heights.length} points</strong>
-        <input aria-label="Elevation threshold in meters" className="block h-9 w-full accent-[#efb574]" type="range" min={1} max={Math.max(10,Math.ceil(heights.at(-1) ?? 0))} value={level} onChange={e => setLevel(e.target.valueAsNumber)} />
+        <strong className="float-right text-(--ochre)">{heights.filter(h => h < level).length} of {heights.length} points</strong>
+        <input aria-label="Elevation threshold in meters" className="block h-9 w-full accent-(--ochre)" type="range" min={1} max={Math.max(10,Math.ceil(heights.at(-1) ?? 0))} value={level} onChange={e => setLevel(e.target.valueAsNumber)} />
       </label>
       <p className="text-xs leading-5">Sampled {heights.length} land points from {data.attempted} grid locations. Water and missing data are excluded. Elevation alone cannot predict flooding.</p>
     </> : <p>No land samples available for this boundary.</p>}
@@ -89,26 +89,26 @@ export function FieldTools({ map, title, place, unit, start, close }: FieldProps
         ["area", LandPlot, "Area & perimeter"],
       ] as const).map(([mode, Icon, label]) =>
         <button key={mode} disabled={!map} onClick={() => { close(); start(mode); }}
-          className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-[#f4efdf] hover:bg-white/5 disabled:opacity-50">
-          <Icon size={17} color="#efb574" />{label}<ArrowUpRight className="ml-auto" size={14} />
+          className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-(--bone) hover:bg-black/5 disabled:opacity-50">
+          <Icon size={17} color="var(--ochre)" />{label}<ArrowUpRight className="ml-auto" size={14} />
         </button>)}
-      <button disabled={!map || saving} onClick={save} className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-[#f4efdf] hover:bg-white/5 disabled:opacity-50">
-        <Download size={17} color="#efb574" />{saving ? "Preparing map…" : "Save map as PNG"}
+      <button disabled={!map || saving} onClick={save} className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-(--bone) hover:bg-black/5 disabled:opacity-50">
+        <Download size={17} color="var(--ochre)" />{saving ? "Preparing map…" : "Save map as PNG"}
       </button>
       <p role="status" className="px-2">{message}</p>
     </div>
     <div className="space-y-2 p-4">
-      <h3 className="font-serif text-lg text-[#f4efdf]">{place?.name ?? "Local statistics"}</h3>
+      <h3 className="font-serif text-lg text-(--bone)">{place?.name ?? "Local statistics"}</h3>
       {place && !place.isApproximate ? <LocalReport key={place.id} place={place} unit={unit} /> :
         <p>Select a city, municipality or barangay on the map to sample its terrain.</p>}
     </div>
     <div className="p-4"><Offline /></div>
     <div className="p-4" lang={fil ? "fil" : "en"}>
-      <button className="float-right min-h-8 text-[#efb574]" onClick={() => setFil(!fil)}>{fil ? "English" : "Filipino"}</button>
-      <h3 className="mb-2 font-serif text-lg leading-8 text-[#f4efdf]">{fil ? "Mga sanggunian" : "Data & methods"}</h3>
+      <button className="float-right min-h-8 text-(--ochre)" onClick={() => setFil(!fil)}>{fil ? "English" : "Filipino"}</button>
+      <h3 className="mb-2 font-serif text-lg leading-8 text-(--bone)">{fil ? "Mga sanggunian" : "Data & methods"}</h3>
       {ATLAS_METHODOLOGIES.map(m => <details key={m.id} className="py-1">
-        <summary className="cursor-pointer py-1 text-[#f4efdf]">{fil ? m.titleFil : m.titleEn}</summary>
-        <p className="my-2 text-xs text-[#efb574]">{m.source} · {m.resolution}</p>
+        <summary className="cursor-pointer py-1 text-(--bone)">{fil ? m.titleFil : m.titleEn}</summary>
+        <p className="my-2 text-xs text-(--ochre)">{m.source} · {m.resolution}</p>
         <p>{fil ? m.summaryFil : m.summaryEn}</p>
         <p className="my-2">{fil ? m.limitationFil : m.limitationEn}</p>
       </details>)}
