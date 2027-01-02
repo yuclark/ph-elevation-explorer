@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useRef, useState } from "react";
-import { Check, Eye, Link2, Mountain, Waves, X } from "lucide-react";
+import { X } from "lucide-react";
 import {
   formatElevation,
   getActiveContourInterval,
@@ -145,8 +145,7 @@ export const ElevationHud = memo(function ElevationHud({
     >
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3">
         <div className="flex-1">
-          <div className={`flex items-center gap-1.5 font-medium whitespace-nowrap ${!cursor && showTerrain ? "sr-only" : ""}`}>
-            <Mountain size={15} className="text-(--ash)" />
+          <div className={`text-(--ash) whitespace-nowrap ${!cursor && showTerrain ? "sr-only" : ""}`}>
             {showTerrain ? elevationCaption : "Map view"}
           </div>
           {showTerrain && elevation === null ? (
@@ -159,19 +158,18 @@ export const ElevationHud = memo(function ElevationHud({
               )}
             </p>
           ) : (
-            <p className="mt-1 text-xl leading-7 font-semibold whitespace-nowrap @min-[280px]:text-[23px]">
+            <p className="text-xl leading-7 font-medium whitespace-nowrap @min-[280px]:text-[22px]">
               {showTerrain ? <>{elevation} <span className="text-sm font-medium text-(--ash)">{unit}</span></> : "2D"}
             </p>
           )}
         </div>
         {showCoastDistance && cursor && (
-          <div className="flex-1 border-l border-(--ink-hairline) pl-3" title="Distance to nearest shoreline">
-            <div className="flex items-center gap-1.5 font-medium whitespace-nowrap">
-              <Waves size={15} className="text-(--ash)" />
+          <div className="flex-1" title="Distance to nearest shoreline">
+            <div className="text-(--ash) whitespace-nowrap">
               {coast ? (coast.onLand ? `${coast.cardinal} coast` : "Offshore") : "Nearest coast"}
             </div>
             <p className={distance
-              ? "mt-1 text-xl leading-7 font-semibold whitespace-nowrap @min-[280px]:text-[23px]"
+              ? "text-xl leading-7 font-medium whitespace-nowrap @min-[280px]:text-[22px]"
               : "mt-1 text-sm leading-7 text-(--ash)"}>
               {distance ? <>{distance} <span className="text-sm font-medium text-(--ash)">{distanceUnit}</span></> : (coastIndexReady ? "Unavailable" : "Loading…")}
             </p>
@@ -286,14 +284,13 @@ export const ElevationHud = memo(function ElevationHud({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-1 border-t border-(--ink-hairline) py-1 text-[13px] font-medium text-(--bone)">
+      <div className="grid grid-cols-2 gap-1 border-t border-(--ink-hairline) py-1 text-[13px] font-normal text-(--bone) underline underline-offset-4 decoration-(--ink-hairline-strong)">
         <button
           type="button"
           onClick={() => void handleCopyShareLink()}
           title="Copy shareable link"
           className="flex min-h-10 items-center justify-center gap-2 rounded-md hover:bg-white/10 pointer-coarse:min-h-11"
         >
-          {copiedLink ? <Check size={16} className="text-(--ash)" /> : <Link2 size={16} className="text-(--ash)" />}
           <span aria-live="polite">{copiedLink ? "Copied" : "Share"}</span>
         </button>
         <button
@@ -303,7 +300,6 @@ export const ElevationHud = memo(function ElevationHud({
           title={isLocked ? "Open Street View at this held point" : "Open 3D Street Level & 360° Google Street View"}
           className="flex min-h-10 items-center justify-center gap-2 rounded-md hover:bg-white/10 aria-pressed:bg-(--ochre) aria-pressed:text-(--ink-surface) pointer-coarse:min-h-11"
         >
-          <Eye size={16} />
           Street view
         </button>
       </div>

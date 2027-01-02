@@ -3627,8 +3627,8 @@ export function PhilippinesElevationExplorer() {
       {/* Floating Cartographic UI Overlay */}
       <div className="pointer-events-none fixed inset-0 z-10" inert={!maplibregl || rendererFailed}>
         {/* Left Rail: SearchBar (top) -> SubdivisionSidebar (middle, scrollable) -> HUD (bottom) */}
-        <div className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 bottom-[calc(40px+env(safe-area-inset-bottom))] left-3 z-20 flex flex-col gap-2 sm:top-5 sm:right-auto sm:bottom-10 sm:left-5 sm:w-[300px] min-[704px]:w-[320px] min-[800px]:w-[360px] lg:bottom-5">
-          <div className="relative z-20 shrink-0 lg:w-[532px]">
+        <div className="pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 bottom-[calc(40px+env(safe-area-inset-bottom))] left-3 z-20 flex flex-col gap-2 sm:top-5 lg:top-0 sm:right-auto sm:bottom-10 sm:left-5 sm:w-[300px] min-[704px]:w-[320px] min-[800px]:w-[360px] lg:bottom-5">
+          <div className="relative z-20 shrink-0 lg:w-[510px]">
             <SearchBar
               onExploreOpen={closeSurvey}
               onSelectLocation={handleSelectSearchLocation}
@@ -3676,7 +3676,7 @@ export function PhilippinesElevationExplorer() {
             </div>
           )}
 
-          <div hidden={Boolean(survey)} className="mt-auto min-h-0 space-y-2 lg:w-[448px] overflow-y-auto overscroll-contain pr-[52px] sm:pr-0">
+          <div hidden={Boolean(survey)} className="mt-auto min-h-0 space-y-2 lg:w-[404px] overflow-y-auto overscroll-contain pr-[52px] sm:pr-0">
             {locationMode !== "off" && (
               <LocationTrackerCard
                 mode={locationMode}
@@ -3834,7 +3834,7 @@ export function PhilippinesElevationExplorer() {
         {survey && readyMap && <Survey key={survey} mode={survey} map={readyMap} unit={unit} onClose={closeSurvey} />}
 
         {/* Desktop toolbar and mobile sheet */}
-        <div className="absolute inset-x-0 bottom-0 z-30 sm:inset-auto sm:top-5 sm:right-5">
+        <div className="absolute inset-x-0 bottom-0 z-30 sm:inset-auto sm:top-5 sm:right-5 lg:top-0">
           <ControlsPanel
             field={field}
             basemap={basemap}
@@ -3883,7 +3883,7 @@ export function PhilippinesElevationExplorer() {
 
         {/* Calibration / Street View drop-mode prompt banner OR Barangays zoom-in hint OR hover place hint */}
         {calibratingLocation ? (
-          <div className="pointer-events-auto absolute top-[calc(11rem+env(safe-area-inset-top))] left-1/2 w-max max-w-[94vw] -translate-x-1/2 2xl:top-5">
+          <div className="pointer-events-auto absolute top-[calc(11rem+env(safe-area-inset-top))] left-1/2 w-max max-w-[94vw] -translate-x-1/2 2xl:top-16">
             <div className="atlas-panel flex items-center gap-3 rounded-[6px] border-[#d4955a]/60 px-3.5 py-1.5 text-[12px] text-[#f3ede1]">
               <span>Click your exact building or street to calibrate your location</span>
               <button
@@ -3896,7 +3896,7 @@ export function PhilippinesElevationExplorer() {
             </div>
           </div>
         ) : streetViewMode ? (
-          <div className="pointer-events-auto absolute top-[calc(11rem+env(safe-area-inset-top))] left-1/2 w-max max-w-[94vw] -translate-x-1/2 2xl:top-5">
+          <div className="pointer-events-auto absolute top-[calc(11rem+env(safe-area-inset-top))] left-1/2 w-max max-w-[94vw] -translate-x-1/2 2xl:top-16">
             <div className="atlas-panel flex items-center gap-3 rounded-[3px] border-[#d4955a]/60 px-3 py-1.5 font-mono text-[11px] text-[#f3ede1]">
               <span>Tap any road or place for Street View</span>
               <button
@@ -3909,7 +3909,7 @@ export function PhilippinesElevationExplorer() {
             </div>
           </div>
         ) : placeLabelsMode === "barangays" && camera.zoom < 10.5 && !mobileControlsOpen ? (
-          <div className="pointer-events-auto absolute top-[calc(11rem+env(safe-area-inset-top))] left-1/2 w-max max-w-[94vw] -translate-x-1/2 2xl:top-5">
+          <div className="pointer-events-auto absolute top-[calc(11rem+env(safe-area-inset-top))] left-1/2 w-max max-w-[94vw] -translate-x-1/2 2xl:top-16">
             <div className="atlas-panel flex items-center gap-2.5 rounded-[3px] border-[#d4955a]/50 px-3 py-1.5 font-mono text-[10.5px] text-[#f3ede1]">
               <span>Zoom in to view official PSA barangays</span>
               <button
@@ -3980,7 +3980,7 @@ export function PhilippinesElevationExplorer() {
             </div>
           </div>
         ) : hoveredPlace ? (
-          <div className="pointer-events-none absolute top-40 left-1/2 hidden -translate-x-1/2 sm:block 2xl:top-5">
+          <div className="pointer-events-none absolute top-40 left-1/2 hidden -translate-x-1/2 sm:block 2xl:top-16">
             <div className="atlas-panel flex items-center gap-2 rounded-[3px] border-[#f26b55]/45 px-3 py-1.5 font-mono text-[10.5px] text-[#f3ede1]">
               <span
                 className="h-1.5 w-1.5 rounded-full"

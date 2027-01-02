@@ -88,7 +88,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, canvas:focus-visib
   }
 }
 
-canvas.maplibregl-canvas:focus-visible { outline-color: #92dcc6 !important; }
+canvas.maplibregl-canvas:focus-visible { outline-color: #d5e6b8 !important; }
 
 /* Precision hairline range slider */
 .relief-slider {
@@ -281,34 +281,48 @@ main:has(#explore-browser) [aria-label="Map readings"] { display: none; }
 
 /* Keep the controls distinct from the water without obscuring the relief. */
 .map-instrument, .atlas-actions, .maplibregl-ctrl-group {
-  --ink-surface: #142b39;
-  --ink-hairline: #35505e;
-  --ink-hairline-strong: #8099a5;
-  --bone: #f2f6f8;
-  --ash: #b2c6d0;
-  --ochre: #92dcc6;
-  --recess: #0b202d;
+  --ink-surface: #202425;
+  --ink-hairline: #424849;
+  --ink-hairline-strong: #89918f;
+  --bone: #fafaf7;
+  --ash: #bcc3bf;
+  --ochre: #d5e6b8;
+  --recess: #303536;
   color: var(--bone);
   background: var(--ink-surface);
   border: 1px solid var(--ink-hairline);
 }
 
 @media (min-width: 1024px) {
+  .atlas-search, .atlas-tools { border: 0; border-radius: 0; }
+  .atlas-search::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: 57px;
+    z-index: -1;
+    background: var(--ink-surface);
+    border-bottom: 1px solid var(--ink-hairline);
+  }
+  .atlas-tools > section { border: 1px solid var(--ink-hairline); }
   .atlas-search {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr) auto;
     align-items: center;
-    padding-inline: 14px 4px;
+    height: 56px;
   }
   .atlas-search > header { display: contents; }
   .atlas-search > header button { grid-column: 3; grid-row: 1; }
   .atlas-search > div {
-    margin-inline: 14px 4px;
-    border-left: 1px solid var(--ink-hairline);
+    margin-inline: 24px 12px;
+    background: var(--recess);
+    border-radius: 3px;
   }
+  .atlas-search input { height: 36px; }
+  .atlas-search > div > div { min-height: 36px; }
   .atlas-readings[data-analysis="off"] {
     display: grid;
-    grid-template-columns: 1fr 128px;
+    grid-template-columns: 1fr 96px;
     align-items: center;
     padding-right: 4px;
     column-gap: 16px;
@@ -318,12 +332,11 @@ main:has(#explore-browser) [aria-label="Map readings"] { display: none; }
     grid-row: 1 / span 2;
     grid-template-columns: 1fr;
     border-top: 0;
-    border-left: 1px solid var(--ink-hairline);
-    padding-left: 4px;
+    padding-left: 0;
   }
   .atlas-readings[data-analysis="off"] > :last-child button {
-    justify-content: start;
-    padding-left: 12px;
+    justify-content: end;
+    padding-right: 12px;
   }
 }
 
