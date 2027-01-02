@@ -15,7 +15,7 @@ Use the national shoreline for orientation at startup, offline and on place page
 | Active controls | Pale lime #d5e6b8 with a check, underline or selection fill |
 | Other overlays | Marine #10232b, ivory #f4efdf and brass #efb574 |
 | Place titles | Lora, 17–26 px on the map and up to 60 px on a place page |
-| Controls | Plus Jakarta Sans, 13–16 px |
+| Controls | Source Sans 3, 14–16 px with 12 px annotations |
 | Coordinates and samples | DM Mono or tabular numbers, 12–14 px |
 | Spacing | 4 px base, 12–20 px insets, 6 px controls and 10 px panels |
 
