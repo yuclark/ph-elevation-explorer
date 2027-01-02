@@ -89,10 +89,10 @@ export function FieldTools({ map, title, place, unit, start, close }: FieldProps
         ["area", LandPlot, "Area & perimeter"],
       ] as const).map(([mode, Icon, label]) =>
         <button key={mode} disabled={!map} onClick={() => { close(); start(mode); }}
-          className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-(--bone) hover:bg-black/5 disabled:opacity-50">
+          className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-(--bone) hover:bg-white/10 disabled:opacity-50">
           <Icon size={17} color="var(--ochre)" />{label}<ArrowUpRight className="ml-auto" size={14} />
         </button>)}
-      <button disabled={!map || saving} onClick={save} className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-(--bone) hover:bg-black/5 disabled:opacity-50">
+      <button disabled={!map || saving} onClick={save} className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-(--bone) hover:bg-white/10 disabled:opacity-50">
         <Download size={17} color="var(--ochre)" />{saving ? "Preparing map…" : "Save map as PNG"}
       </button>
       <p role="status" className="px-2">{message}</p>

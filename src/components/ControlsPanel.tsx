@@ -246,7 +246,7 @@ export const ControlsPanel = memo(function ControlsPanel({
               setActive(name);
               setShowTips(false);
             }}
-            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 border-b-2 border-transparent text-[13px] hover:bg-black/5 aria-expanded:border-(--ochre) aria-expanded:text-(--ochre) sm:min-h-12"
+            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 border-b-2 border-transparent text-[13px] hover:bg-white/10 aria-expanded:border-(--ochre) aria-expanded:text-(--ochre) sm:min-h-11"
           >
             <Icon className="hidden min-[380px]:block" size={16} aria-hidden="true" />
             {name}
@@ -737,7 +737,7 @@ function Choices<T extends string>({
               checked={id === value}
               onChange={() => onChange(id)}
             />
-            <span className="flex min-h-11 min-w-11 items-center justify-center rounded-md px-0.5 font-medium hover:bg-black/5 peer-checked:bg-white peer-checked:text-(--ochre) peer-checked:font-bold peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-(--ochre) sm:min-h-8">
+            <span className="flex min-h-11 min-w-11 items-center justify-center rounded-md px-0.5 font-medium hover:bg-white/10 peer-checked:bg-(--ink-hairline) peer-checked:text-(--ochre) peer-checked:font-bold peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-(--ochre) sm:min-h-8">
               {text}
             </span>
           </label>
@@ -792,7 +792,7 @@ function LayerRow({ label, meta, title, checked, onToggle }: LayerRowProps) {
       onClick={onToggle}
       className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-(--bone)/[0.05] active:bg-(--bone)/[0.09] sm:min-h-9"
     >
-      <span aria-hidden="true" className={`grid size-4 place-items-center rounded-[3px] border ${checked ? "border-(--ochre) bg-(--ochre) text-white" : "border-(--ink-hairline-strong)"}`}>
+      <span aria-hidden="true" className={`grid size-4 place-items-center rounded-[3px] border ${checked ? "border-(--ochre) bg-(--ochre) text-(--ink-surface)" : "border-(--ink-hairline-strong)"}`}>
         {checked && <Check size={13} strokeWidth={3} />}
       </span>
       <span className="flex-1 font-medium text-(--bone)">{label}</span>

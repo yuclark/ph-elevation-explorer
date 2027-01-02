@@ -140,9 +140,10 @@ export const ElevationHud = memo(function ElevationHud({
   return (
     <section
       aria-label="Map readings"
-      className="map-instrument pointer-events-auto @container w-full rounded-md px-4 text-xs tabular-nums"
+      data-analysis={analysisMode}
+      className="map-instrument atlas-readings pointer-events-auto @container w-full rounded-md px-4 text-xs tabular-nums"
     >
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2 py-3">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3">
         <div className="flex-1">
           <div className={`flex items-center gap-1.5 font-medium whitespace-nowrap ${!cursor && showTerrain ? "sr-only" : ""}`}>
             <Mountain size={15} className="text-(--ash)" />
@@ -171,7 +172,7 @@ export const ElevationHud = memo(function ElevationHud({
             </div>
             <p className={distance
               ? "mt-1 text-xl leading-7 font-semibold whitespace-nowrap @min-[280px]:text-[23px]"
-              : "mt-1 text-sm"}>
+              : "mt-1 text-sm leading-7 text-(--ash)"}>
               {distance ? <>{distance} <span className="text-sm font-medium text-(--ash)">{distanceUnit}</span></> : (coastIndexReady ? "Unavailable" : "Loading…")}
             </p>
           </div>
@@ -187,7 +188,7 @@ export const ElevationHud = memo(function ElevationHud({
               onClick={onUnlock}
               aria-label="Release pinned elevation"
               title="Release held point (Esc)"
-              className="-my-1 flex min-h-10 items-center gap-1 rounded-md px-1 font-sans font-medium text-(--ochre) hover:bg-black/5"
+              className="-my-1 flex min-h-10 items-center gap-1 rounded-md px-1 font-sans font-medium text-(--ochre) hover:bg-white/10"
             >
               Pinned <X size={15} />
             </button>
@@ -290,7 +291,7 @@ export const ElevationHud = memo(function ElevationHud({
           type="button"
           onClick={() => void handleCopyShareLink()}
           title="Copy shareable link"
-          className="flex min-h-10 items-center justify-center gap-2 rounded-md hover:bg-black/5 pointer-coarse:min-h-11"
+          className="flex min-h-10 items-center justify-center gap-2 rounded-md hover:bg-white/10 pointer-coarse:min-h-11"
         >
           {copiedLink ? <Check size={16} className="text-(--ash)" /> : <Link2 size={16} className="text-(--ash)" />}
           <span aria-live="polite">{copiedLink ? "Copied" : "Share"}</span>
@@ -300,7 +301,7 @@ export const ElevationHud = memo(function ElevationHud({
           onClick={onToggleStreetViewMode}
           aria-pressed={streetViewMode}
           title={isLocked ? "Open Street View at this held point" : "Open 3D Street Level & 360° Google Street View"}
-          className="flex min-h-10 items-center justify-center gap-2 rounded-md hover:bg-black/5 aria-pressed:bg-(--ochre) aria-pressed:text-(--ink-surface) pointer-coarse:min-h-11"
+          className="flex min-h-10 items-center justify-center gap-2 rounded-md hover:bg-white/10 aria-pressed:bg-(--ochre) aria-pressed:text-(--ink-surface) pointer-coarse:min-h-11"
         >
           <Eye size={16} />
           Street view
